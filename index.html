@@ -157,6 +157,7 @@ th{font-weight:600;color:var(--muted);font-size:.8rem;text-transform:uppercase;l
 .live-h{margin:18px 0 -6px;font-size:.75rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .notes-list li::marker{color:var(--accent)}
 .fig .barf{fill:var(--line)}
+.fig .errf{fill:var(--err)}
 .fig .barf2{fill:color-mix(in srgb, var(--accent) 35%, var(--line))}
 textarea.notes{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 12px;resize:vertical;outline:none}
 textarea.notes:focus{border-color:var(--accent)}
@@ -267,6 +268,13 @@ const alpha = m => m === "al" ? 0.00403 : 0.00393;
 const deg = r => r*180/Math.PI;
 const STD_SIZES = [0.75,1,1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300];
 const MAT = [["cu","Copper"],["al","Aluminium"]];
+// IEEE 519-2022 Table 2 — current distortion limits (% of IL), 120 V – 69 kV
+const IEEE519_ROWS=[{row:"< 20",max:20,v:[4.0,2.0,1.5,0.6,0.3],tdd:5.0},{row:"20 – < 50",max:50,v:[7.0,3.5,2.5,1.0,0.5],tdd:8.0},
+  {row:"50 – < 100",max:100,v:[10.0,4.5,4.0,1.5,0.7],tdd:12.0},{row:"100 – < 1000",max:1000,v:[12.0,5.5,5.0,2.0,1.0],tdd:15.0},{row:"≥ 1000",max:Infinity,v:[15.0,7.0,6.0,2.5,1.4],tdd:20.0}];
+const ieee519=r=>IEEE519_ROWS.find(x=>r<x.max);
+function ieee519h(lim,h){ if(h<2||h>50) return null; let L=lim.v[h<11?0:h<17?1:h<23?2:h<35?3:4]; if(h%2===0&&h<=6) L*=0.5; return L; }
+// |Z| of (R + jhXs) in parallel with (−jXc/h)
+function hZ(h,Xs,Xc,R){const b=h*Xs, d=-Xc/h; return Math.hypot(-b*d,R*d)/Math.hypot(R,b+d);}
 function fail(msg){ throw new Error(msg); }
 function pfCheck(pf, name){ if(pf <= 0 || pf > 1) fail((name||"Power factor") + " must be between 0 and 1."); }
 
@@ -1078,6 +1086,138 @@ const SECTIONS = [
   tips:["Validated range: three-phase, ≤ 600 V, 16 – 50 kA bolted fault current, working distance ≥ 18 in (457 mm).","Results are maximum values from the tests and therefore include some conservatism.","Distances are in inches in the original equations; the calculator converts from mm."]
 },
 
+/* ---------------- HARMONICS (IEEE 3002.8 / IEEE 519) ---------------- */
+{
+  id:"harmonic-distortion", g:"Harmonics", t:"Harmonic Distortion & IEEE 519 Limits",
+  kw:"harmonics thd tdd k-factor ieee 519 3002.8 vfd drive rectifier spectrum distortion rms pcc",
+  intro:"THD, TDD, true rms current and K-factor from a harmonic current spectrum, checked against the IEEE 519-2022 current limits.",
+  f:[
+    ["THD<sub>I</sub> = √(I<sub>2</sub><sup>2</sup> + I<sub>3</sub><sup>2</sup> + … + I<sub>h</sub><sup>2</sup>) / I<sub>1</sub>","Total harmonic distortion — relative to the present fundamental current"],
+    ["TDD = √(I<sub>2</sub><sup>2</sup> + I<sub>3</sub><sup>2</sup> + … + I<sub>h</sub><sup>2</sup>) / I<sub>L</sub>","Total demand distortion — relative to the maximum demand current (used by IEEE 519)"],
+    ["I<sub>rms</sub> = √(I<sub>1</sub><sup>2</sup> + Σ I<sub>h</sub><sup>2</sup>) = I<sub>1</sub> · √(1 + THD<sup>2</sup>)","True rms current"],
+    ["K = Σ (I<sub>h</sub> / I<sub>rms</sub>)<sup>2</sup> · h<sup>2</sup>","K-factor — extra heating in transformers from harmonic eddy-current losses"],
+    ["h = k · p ± 1 &nbsp;&nbsp;&nbsp; I<sub>h</sub> ≈ I<sub>1</sub> / h","Characteristic harmonics of a p-pulse converter (5, 7, 11, 13 … for 6-pulse) and their ideal size"]
+  ],
+  vars:[["h","Harmonic order (frequency = h · f<sub>1</sub>)","—"],["I<sub>1</sub>","Fundamental current (50/60 Hz)","A"],["I<sub>h</sub>","Current at harmonic order h","A"],["I<sub>L</sub>","Maximum demand load current (fundamental) at the PCC","A"],["I<sub>SC</sub>","Maximum short-circuit current at the PCC","A"],["THD<sub>I</sub>","Total harmonic distortion of current","%"],["TDD","Total demand distortion","%"],["I<sub>rms</sub>","True rms current including harmonics","A"],["K","K-factor","—"],["p","Pulse number of the converter (6, 12, 18 …)","—"],["k","1, 2, 3 …","—"],["PCC","Point of common coupling — where the facility connects to the utility","—"]],
+  calc:{
+    hint:"Enter each harmonic order with its magnitude in % of I<sub>1</sub> — same count in both lists. Defaults: a typical 6-pulse drive.",
+    inputs:[
+      {k:"I1",label:"Fundamental current I<sub>1</sub>",unit:"A",def:100},
+      {k:"h",label:"Harmonic orders",type:"list",p:false,def:"5 7 11 13 17 19"},
+      {k:"m",label:"Magnitudes",unit:"% of I₁",type:"list",def:"30 12 7 5 3 2.5"},
+      {k:"IL",label:"Max demand current I<sub>L</sub> at PCC",unit:"A",def:250},
+      {k:"Isc",label:"Short-circuit current I<sub>SC</sub> at PCC",unit:"A",def:"15k"}
+    ],
+    compute(v){
+      if(v.h.length!==v.m.length) fail("The two lists must have the same number of values.");
+      if(v.h.some(h=>h<2||h>100||!Number.isInteger(h))) fail("Harmonic orders must be whole numbers from 2 to 100.");
+      if(!(v.I1>0&&v.IL>0&&v.Isc>0)) fail("Currents must be greater than zero.");
+      const Ih=v.m.map(x=>x/100*v.I1), S=Math.sqrt(Ih.reduce((s,i)=>s+i*i,0)), Irms=Math.sqrt(v.I1**2+S*S);
+      const K=[[1,v.I1],...v.h.map((h,i)=>[h,Ih[i]])].reduce((s,[h,i])=>s+(i/Irms)**2*h*h,0);
+      const lim=ieee519(v.Isc/v.IL), checks=v.h.map((h,i)=>({h,pct:Ih[i]/v.IL*100,lim:ieee519h(lim,h)})).filter(c=>c.lim!=null);
+      const worst=checks.reduce((w,c)=>(!w||c.pct/c.lim>w.pct/w.lim)?c:w,null), tdd=S/v.IL*100;
+      const out=[{l:"THD<sub>I</sub>",v:S/v.I1*100,u:"%",e:0},{l:"TDD",v:tdd,u:"%",e:0,b:1},{l:"True rms current",v:Irms,u:"A"},{l:"K-factor",v:K,u:"",e:0},
+        {l:"I<sub>SC</sub> / I<sub>L</sub>",v:v.Isc/v.IL,u:"",e:0},
+        {l:`IEEE 519 TDD limit (${lim.row})`,v:`${lim.tdd} % — ${tdd<=lim.tdd?"✓ within limit":"✗ exceeded"}`,b:1}];
+      if(worst) out.push({l:"Worst individual harmonic",v:`h = ${worst.h}: ${fmt(worst.pct,"",0)} % of I_L vs limit ${worst.lim} % — ${worst.pct<=worst.lim?"✓":"✗ exceeded"}`.replace("I_L","IL")});
+      out.plot={hs:v.h,pct:v.h.map((h,i)=>Ih[i]/v.IL*100),lims:v.h.map(h=>ieee519h(lim,h)),I1:v.I1,Ih,tdd,limT:lim.tdd};
+      return out;
+    }
+  },
+  ex:`<p>A drive draws I<sub>1</sub> = 100 A with 30 % 5th, 12 % 7th, 7 % 11th, 5 % 13th, 3 % 17th and 2.5 % 19th harmonic. THD<sub>I</sub> = √(30² + 12² + 7² + 5² + 3² + 2.5²) ≈ <b>33.7 %</b> and the true rms current is 105.5 A.</p><p>At the PCC the maximum demand current is 250 A and I<sub>SC</sub> = 15 kA, so I<sub>SC</sub>/I<sub>L</sub> = 60 → TDD limit 12 %. TDD = 33.66 A / 250 A = <b>13.5 % — exceeded</b>, and the 5th harmonic (12 % of I<sub>L</sub>) exceeds its 10 % limit. Mitigation is needed, e.g. a line reactor, an active filter or a tuned filter.</p>`,
+  text:`<p>Non-linear loads — drives, rectifiers, UPS systems, LED drivers, chargers — draw current in pulses rather than as a smooth sine wave. Any repeating waveform can be split into a fundamental plus <b>harmonics</b> at whole multiples of the fundamental frequency (250 Hz is the 5th harmonic at 50 Hz). The harmonic currents flow back through the supply impedance and distort the voltage for everyone connected to it.</p>
+  <p>IEEE Std 3002.8-2018 is the recommended practice for <b>harmonic studies</b> in industrial and commercial systems. It describes when a study is needed, what data to collect, how to model sources and network components, and how to analyse the results. A typical study:</p>
+  <ol><li>Identify harmonic sources and their spectra (from manufacturer data or measurements).</li>
+  <li>Model the network over the harmonic frequency range — utility, transformers, cables, capacitors, motors.</li>
+  <li>Run a <a href="#harmonic-resonance">frequency scan</a> to find resonances.</li>
+  <li>Run a harmonic load flow to get the voltage and current distortion at each bus.</li>
+  <li>Compare with limits (normally IEEE 519 at the PCC) and design <a href="#harmonic-filter">mitigation</a> if needed.</li></ol>
+  <p><b>IEEE 519-2022 voltage limits</b> at the PCC: ≤ 1 kV — 5 % individual, 8 % THD; 1–69 kV — 3 % individual, 5 % THD; 69–161 kV — 1.5 % / 2.5 %; above 161 kV — 1 % / 1.5 %.</p>
+  <table><tr><th>I<sub>SC</sub>/I<sub>L</sub></th><th>2 ≤ h &lt; 11</th><th>11 ≤ h &lt; 17</th><th>17 ≤ h &lt; 23</th><th>23 ≤ h &lt; 35</th><th>35 ≤ h ≤ 50</th><th>TDD</th></tr>
+  ${IEEE519_ROWS.map(r=>`<tr><td>${r.row}</td>${r.v.map(x=>`<td>${x.toFixed(1)}</td>`).join("")}<td><b>${r.tdd.toFixed(1)}</b></td></tr>`).join("")}</table>
+  <p class="small">IEEE 519-2022 current distortion limits (% of I<sub>L</sub>) for 120 V – 69 kV. Even harmonics up to h = 6 are limited to 50 % of the values shown.</p>`,
+  tips:["TDD is measured against the maximum demand current, so a lightly loaded drive with high THD can still meet the TDD limit — that is intentional in IEEE 519.","Triplen harmonics (3, 9, 15 …) from single-phase loads add up in the neutral of a four-wire system and can overload it.","Transformers feeding non-linear loads may need derating or a K-rated design; the K-factor shows the extra heating.","Spectra and phase angles matter: several drives with different phase shifts can partly cancel each other (this is how 12- and 18-pulse drives work)."]
+},
+{
+  id:"harmonic-resonance", g:"Harmonics", t:"Resonance & Frequency Scan",
+  kw:"parallel resonance capacitor bank harmonic amplification frequency scan impedance ieee 3002.8 short circuit kvar tuning",
+  intro:"Find the parallel resonance between the supply and a power factor correction capacitor bank, and see the impedance a harmonic current source sees.",
+  f:[
+    ["h<sub>r</sub> = √(S<sub>sc</sub> / Q<sub>C</sub>) &nbsp;&nbsp;&nbsp; f<sub>r</sub> = h<sub>r</sub> · f<sub>1</sub>","Parallel resonant harmonic order and frequency"],
+    ["S<sub>sc</sub> = 1 / (1/S″<sub>kQ</sub> + u<sub>k</sub> / S<sub>rT</sub>)","Short-circuit power at the LV bus: upstream network in series with the transformer"],
+    ["Z(h) = (R + jhX<sub>s</sub>) ∥ (−jX<sub>C</sub>/h) &nbsp;&nbsp;&nbsp; X<sub>s</sub> = U<sup>2</sup>/S<sub>sc</sub>, &nbsp; X<sub>C</sub> = U<sup>2</sup>/Q<sub>C</sub>","Frequency scan: impedance seen from the bus at each harmonic order"]
+  ],
+  vars:[["h<sub>r</sub>","Parallel resonant harmonic order","—"],["f<sub>r</sub>","Resonant frequency","Hz"],["f<sub>1</sub>","Fundamental frequency","Hz"],["S<sub>sc</sub>","Short-circuit power at the capacitor bus","VA"],["S″<sub>kQ</sub>","Short-circuit power of the upstream network","VA"],["S<sub>rT</sub>, u<sub>k</sub>","Transformer rating and short-circuit voltage","VA, %"],["Q<sub>C</sub>","Capacitor bank rating (connected)","var"],["U","Bus voltage, line-to-line","V"],["X<sub>s</sub>, R","Source reactance and resistance at the fundamental","Ω"],["X<sub>C</sub>","Capacitor bank reactance at the fundamental","Ω"],["Z(h)","Impedance seen by a harmonic current source at order h","Ω"]],
+  calc:{
+    hint:"LV bus fed by one transformer, with a capacitor bank on the same bus.",
+    inputs:[
+      {k:"U",label:"Bus voltage U",unit:"V",def:()=>S.voltage3},
+      {k:"Sk",label:"Upstream network S″<sub>kQ</sub>",unit:"VA",def:"250M"},
+      {k:"ST",label:"Transformer S<sub>rT</sub>",unit:"VA",def:"1M"},
+      {k:"uk",label:"Transformer u<sub>k</sub>",unit:"%",p:false,def:6},
+      {k:"Qc",label:"Capacitor bank Q<sub>C</sub>",unit:"var",def:"300k"},
+      {k:"xr",label:"Source X/R ratio",p:false,def:8,hint:"Sets the damping of the resonance peak"},
+      {k:"f",label:"Frequency f<sub>1</sub>",unit:"Hz",def:()=>S.freq}
+    ],
+    compute(v){
+      if(!(v.Sk>0&&v.ST>0&&v.uk>0&&v.Qc>0&&v.U>0&&v.xr>0)) fail("All values must be greater than zero.");
+      const Ssc=1/(1/v.Sk+v.uk/100/v.ST), hr=Math.sqrt(Ssc/v.Qc), Xs=v.U*v.U/Ssc, Xc=v.U*v.U/v.Qc, R=Xs/v.xr;
+      const ch=[5,7,11,13,17,19], near=ch.reduce((a,b)=>Math.abs(b-hr)<Math.abs(a-hr)?b:a), d=Math.abs(hr-near)/near*100;
+      const Zr=hZ(hr,Xs,Xc,R);
+      const out=[{l:"Short-circuit power at bus S<sub>sc</sub>",v:Ssc,u:"VA"},{l:"Resonant order h<sub>r</sub>",v:hr,u:"",e:0,b:1},{l:"Resonant frequency f<sub>r</sub>",v:hr*v.f,u:"Hz",b:1},
+        {l:"Nearest characteristic harmonic",v:`${near} (${fmt(d,"",0)} % away)`},
+        {l:"Risk",v:d<10?"✗ High — resonance close to a characteristic harmonic; consider a detuned or tuned filter":d<20?"⚠ Moderate — check with a harmonic study":"✓ Low for 6-pulse harmonics"},
+        {l:"Impedance at resonance |Z(h<sub>r</sub>)|",v:Zr,u:"Ω"},{l:"Amplification vs. no capacitor",v:Zr/(hr*Xs),u:"×",e:0}];
+      out.plot={Xs,Xc,R,hr,f:v.f};
+      return out;
+    }
+  },
+  ex:`<p>400 V bus fed by a 1000 kVA, 6 % transformer from a 250 MVA network: S<sub>sc</sub> = 1 / (1/250 + 0.06/1) ≈ 15.6 MVA. Adding a 300 kvar capacitor bank gives h<sub>r</sub> = √(15.6 / 0.3) ≈ <b>7.2</b>, i.e. about 361 Hz — right next to the 7th harmonic produced by drives. Harmonic currents at 350 Hz will be strongly amplified.</p>`,
+  text:`<p>A capacitor bank and the inductive supply form a parallel LC circuit. At the resonant frequency the two reactances are equal and the impedance seen from the bus becomes very large — limited only by resistance. A harmonic current injected at that frequency then produces a high harmonic voltage and large currents circulating between the capacitor and the supply. Typical symptoms are blown capacitor fuses, failing capacitors, overheating transformers and nuisance tripping.</p>
+  <p>The resonant order depends on the ratio of short-circuit power to capacitor size, so it moves as the network changes: switching capacitor steps in and out, running with one of two transformers, or switching to a generator all shift h<sub>r</sub>. IEEE 3002.8 recommends a <b>frequency scan</b> — impedance against frequency at each bus — for every relevant operating case, before running a harmonic load flow.</p>
+  <p>Series resonance can also occur, where a transformer's leakage inductance and a downstream capacitor form a low-impedance path that draws harmonic currents from the upstream network.</p>`,
+  tips:["Check every capacitor step: with fewer steps in service h<sub>r</sub> is higher, with all steps in it is lower.","A common remedy is a detuned capacitor bank (series reactor, tuning around h = 4.2–4.7, e.g. 7 % reactor) that moves the resonance below the 5th harmonic.","Generator operation has much lower S<sub>sc</sub>, which lowers h<sub>r</sub> — check island and backup modes too."]
+},
+{
+  id:"harmonic-filter", g:"Harmonics", t:"Single-Tuned Harmonic Filter",
+  kw:"passive harmonic filter tuned 4.7 5th detuned reactor capacitor quality factor design ieee 3002.8 1531 mitigation",
+  intro:"Size the capacitor, reactor and resistance of a single-tuned (notch) filter for a chosen tuning order and reactive power.",
+  f:[
+    ["X<sub>eff</sub> = U<sup>2</sup> / Q<sub>eff</sub>","Net filter reactance at the fundamental (capacitive)"],
+    ["X<sub>C</sub> = X<sub>eff</sub> · h<sub>n</sub><sup>2</sup> / (h<sub>n</sub><sup>2</sup> − 1) &nbsp;&nbsp;&nbsp; X<sub>L</sub> = X<sub>C</sub> / h<sub>n</sub><sup>2</sup>","Capacitor and reactor reactance (series resonance at h<sub>n</sub>)"],
+    ["C = 1 / (2π f<sub>1</sub> X<sub>C</sub>) &nbsp;&nbsp;&nbsp; L = X<sub>L</sub> / (2π f<sub>1</sub>) &nbsp;&nbsp;&nbsp; R = X<sub>n</sub> / Q, &nbsp; X<sub>n</sub> = X<sub>C</sub> / h<sub>n</sub>","Component values (per phase, star equivalent)"],
+    ["U<sub>C</sub> = U · h<sub>n</sub><sup>2</sup> / (h<sub>n</sub><sup>2</sup> − 1)","Fundamental voltage across the capacitor — higher than the bus voltage"]
+  ],
+  vars:[["Q<sub>eff</sub>","Effective reactive power delivered by the filter at the fundamental","var"],["U","Bus voltage, line-to-line","V"],["h<sub>n</sub>","Tuning order (e.g. 4.7 for a 5th harmonic filter)","—"],["X<sub>eff</sub>","Net filter reactance at the fundamental","Ω"],["X<sub>C</sub>, X<sub>L</sub>","Capacitor and reactor reactance at the fundamental","Ω"],["X<sub>n</sub>","Characteristic reactance at the tuning frequency","Ω"],["C, L, R","Capacitance, inductance and resistance per phase (star)","F, H, Ω"],["Q","Filter quality factor (sharpness of tuning), typically 20–100","—"],["U<sub>C</sub>","Capacitor voltage at the fundamental","V"],["f<sub>1</sub>","Fundamental frequency","Hz"]],
+  calc:{
+    hint:"Three-phase filter; values are per phase of the star equivalent. Add the bus short-circuit power to see the filter in the system.",
+    inputs:[
+      {k:"U",label:"Bus voltage U",unit:"V",def:()=>S.voltage3},
+      {k:"Q",label:"Effective reactive power Q<sub>eff</sub>",unit:"var",def:"200k"},
+      {k:"hn",label:"Tuning order h<sub>n</sub>",p:false,def:4.7},
+      {k:"qf",label:"Quality factor Q",p:false,def:30},
+      {k:"f",label:"Frequency f<sub>1</sub>",unit:"Hz",def:()=>S.freq},
+      {k:"Ssc",label:"Bus short-circuit power S<sub>sc</sub>",unit:"VA",opt:1,def:"15.6M",hint:"Optional — for the system response"}
+    ],
+    compute(v){
+      if(!(v.hn>1)) fail("Tuning order must be greater than 1.");
+      if(!(v.Q>0&&v.U>0&&v.qf>0)) fail("Values must be greater than zero.");
+      const w=PI2*v.f, Xe=v.U*v.U/v.Q, Xc=Xe*v.hn**2/(v.hn**2-1), Xl=Xc/v.hn**2, R=(Xc/v.hn)/v.qf, k=v.hn**2/(v.hn**2-1);
+      const out=[{l:"Tuning frequency f<sub>n</sub>",v:v.hn*v.f,u:"Hz"},{l:"Capacitor reactance X<sub>C</sub>",v:Xc,u:"Ω"},{l:"Reactor reactance X<sub>L</sub>",v:Xl,u:"Ω"},
+        {l:"Capacitance C (per phase, star)",v:1/(w*Xc),u:"F",b:1},{l:"Inductance L (per phase)",v:Xl/w,u:"H",b:1},{l:"Resistance R (per phase)",v:R,u:"Ω"},
+        {l:"Capacitor voltage U<sub>C</sub>",v:`${fmt(v.U*k,"V")} (+${fmt((k-1)*100,"",0)} %)`},{l:"Capacitor rating at U<sub>C</sub>",v:v.Q*k,u:"var"},{l:"Reactor rating",v:v.Q*k/v.hn**2,u:"var"}];
+      if(v.Ssc>0){const Xs=v.U*v.U/v.Ssc, hp=Math.sqrt((Xc)/(Xs+Xl)); out.push({l:"New parallel resonance (system + filter)",v:hp,u:"",e:0,b:1});}
+      out.plot={Xc,Xl,R,hn:v.hn,Xs:v.Ssc>0?v.U*v.U/v.Ssc:null,f:v.f};
+      return out;
+    }
+  },
+  ex:`<p>400 V bus, 200 kvar effective, tuned to h<sub>n</sub> = 4.7 (235 Hz) with Q = 30: X<sub>eff</sub> = 400²/200 000 = 0.80 Ω; X<sub>C</sub> = 0.80 · 4.7²/(4.7² − 1) = 0.838 Ω → <b>C ≈ 3799 µF</b> per phase (star); X<sub>L</sub> = 0.838/4.7² = 0.0379 Ω → <b>L ≈ 0.121 mH</b>. The capacitor sees 4.7 % more voltage than the bus (419 V), so it must be rated about 210 kvar at that voltage.</p>`,
+  text:`<p>A single-tuned filter is a capacitor in series with a reactor, connected in parallel with the harmonic source. At the tuning frequency the two reactances cancel, leaving only the small resistance R — a low-impedance path that diverts the harmonic current away from the supply. At the fundamental the filter is capacitive and supplies reactive power, so it also corrects the power factor.</p>
+  <p>Filters are normally tuned slightly <b>below</b> the target harmonic (e.g. 4.7 instead of 5) because capacitance decreases with age and temperature, which would push the tuning upwards towards resonance; and because the filter creates a new <b>parallel resonance</b> with the supply below its tuning frequency, which must not coincide with any harmonic present.</p>
+  <p>IEEE 3002.8 treats filter design as part of the harmonic study: the filter must be checked in the frequency scan and harmonic load flow for all operating cases, and its components rated for the combined fundamental and harmonic duty (IEEE 18 for capacitors, IEEE 1531 for filter application).</p>`,
+  tips:["Rate the capacitor for the voltage rise U<sub>C</sub> plus the harmonic voltage, and check rms current and peak voltage limits.","A filter absorbs harmonics from the whole network, not only from your load — check that it won't be overloaded by background distortion.","When several filters are used (5th, 7th, 11th), switch them on from the lowest order upwards and off in the reverse order.","A detuned capacitor bank (reactor without the aim of absorbing harmonics, tuned around h = 3.8–4.3) is the simpler option when only power factor correction without resonance is needed."]
+},
+
 /* ---------------- ENERGY ---------------- */
 {
   id:"energy-cost", g:"Energy", t:"Energy Use & Cost",
@@ -1719,6 +1859,70 @@ FIGS["arc-flash-doughty"]={
   dfig(v,res){const p=res.plot; if(!p) return "";
     return EPLOT([[p.Efn,"a thick2",p.cfg==="box"?"in a box":"open air"],[p.Ofn,"dash",p.cfg==="box"?"open air":"in a box"]],p.D,[[p.Db,"boundary "+fmt(p.Db/1000,"m",0)]],"Incident energy against distance for the selected configuration (solid) and the other one (dashed).",300);}
 };
+/* ---- Harmonics figures ---- */
+// Log-scale impedance scan. curves: [[fn(h)→Ω, class, label]]
+function ZPLOT(curves,hmax,marks,cap){
+  const X=h=>70+(h-1)/(hmax-1)*380; let lo=Infinity,hi=0;
+  curves.forEach(([fn])=>{for(let h=1;h<=hmax;h+=0.05){const z=fn(h);if(z>0&&isFinite(z)){lo=Math.min(lo,z);hi=Math.max(hi,z);}}});
+  if(!(hi>0)) return ""; const l0=Math.floor(Math.log10(lo)), l1=Math.ceil(Math.log10(hi)); const Y=z=>Math.max(24,Math.min(195,195-(Math.log10(z)-l0)/(l1-l0||1)*170));
+  let b=P("M70 24V195H458","m")+T(462,199,"h","tb","start");
+  for(let h=1;h<=hmax;h+=(hmax>15?2:1)) b+=P(`M${X(h)} 195v5`,"m")+T(X(h),212,h,"ts m");
+  for(let d=l0;d<=l1;d++) b+=T(64,Y(10**d)+4,fmt(10**d,"Ω"),"ts m","end");
+  [5,7,11,13,17,19,23,25].filter(h=>h<=hmax).forEach(h=>b+=P(`M${X(h)} 24V195`,"dash m thin"));
+  curves.forEach(([fn,c])=>b+=P(curve(fn,1,hmax,X,Y,600),c));
+  marks.forEach(([h,l,fn])=>{if(h>=1&&h<=hmax)b+=`<circle class="accf" cx="${X(h).toFixed(1)}" cy="${Y(fn(h)).toFixed(1)}" r="5"/>`+T(X(h)+8,Y(fn(h))+(Y(fn(h))<40?16:-6),l,"ts ta","start");});
+  const leg=curves.filter(c=>c[2]); if(leg.length) b+=LEG(70,240,leg.map(c=>[c[1],c[2]]),leg.length>2?140:220);
+  return FIG(520,leg.length?252:222,b,cap);
+}
+const HSGN=h=>{const k=Math.round(h/6); return (k*6+1===h||k*6-1===h)?(k%2?-1:1):1;};   // six-pulse phase pattern
+
+FIGS["harmonic-distortion"]={
+  fig:(()=>{const X0=[20,190,360], W=140, Y=y=>100-y*38;
+    const pl=(x,fn,c)=>P(curve(t=>fn(t),0,2*Math.PI,t=>x+t/(2*Math.PI)*W,Y,200),c);
+    return FIG(520,175,P("M20 100H160M190 100H330M360 100H500","m thin")+pl(X0[0],t=>Math.sin(t),"thick2")+pl(X0[1],t=>-0.3*Math.sin(5*t),"a thick2")+pl(X0[2],t=>Math.sin(t)-0.3*Math.sin(5*t),"thick2")+
+      T(175,106,"+","tl")+T(345,106,"=","tl")+T(90,160,"fundamental (50 Hz)","ts")+T(260,160,"5th harmonic (250 Hz)","ts ta")+T(430,160,"distorted current","ts"),
+      "Any repeating distorted waveform is the sum of a fundamental and harmonics at whole multiples of its frequency.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return "";
+    const n=p.hs.length, mx=Math.max(...p.pct,...p.lims.filter(x=>x!=null))*1.2||1, bw=Math.min(40,340/n), X=i=>90+i*(380/n), Y=y=>190-y/mx*160;
+    let b=P("M70 24V190H470","m")+T(66,20,"% of I_L","ts m","start");
+    for(let k=0;k<=3;k++){const y=mx/1.2*k/3; b+=T(64,Y(y)+4,fmt(y,"",0),"ts m","end");}
+    p.hs.forEach((h,i)=>{const over=p.lims[i]!=null&&p.pct[i]>p.lims[i], x=X(i);
+      b+=`<rect class="${over?"errf":"accf"}" x="${x.toFixed(1)}" y="${Y(p.pct[i]).toFixed(1)}" width="${bw.toFixed(1)}" height="${(190-Y(p.pct[i])).toFixed(1)}" rx="2"/>`+T(x+bw/2,206,h,"ts m");
+      if(p.lims[i]!=null) b+=P(`M${(x-4).toFixed(1)} ${Y(p.lims[i]).toFixed(1)}h${(bw+8).toFixed(1)}`,"thick2");});
+    b+=LEG(90,232,[["thick2","IEEE 519 limit"]])+`<rect class="errf" x="250" y="226" width="14" height="12"/>`+T(270,236,"exceeds limit","ts","start")+T(470,206,"h","tb","end");
+    const spec=FIG(520,245,b,`Harmonic currents in % of I<sub>L</sub> with the IEEE 519 limit for each order. TDD ${fmt(p.tdd,"",0)} % (limit ${p.limT} %).`);
+    const w=t=>p.I1*Math.sin(t)+p.hs.reduce((s,h,i)=>s+HSGN(h)*p.Ih[i]*Math.sin(h*t),0), A=Math.max(...Array.from({length:400},(_,k)=>Math.abs(w(k/400*4*Math.PI))))*1.1;
+    const Xw=t=>70+t/(4*Math.PI)*400, Yw=y=>100-y/A*75;
+    const wave=FIG(520,190,P("M70 100H475","m")+P("M70 22V178","m")+P(curve(t=>p.I1*Math.sin(t),0,4*Math.PI,Xw,Yw),"dash m")+P(curve(w,0,4*Math.PI,Xw,Yw,800),"a thick2")+
+      LEG(90,178+2,[["a thick2","total current"],["dash m","fundamental only"]],170),"Resulting current waveform (phase angles assumed as for a six-pulse rectifier).");
+    return spec+wave;}
+};
+
+FIGS["harmonic-resonance"]={
+  fig:FIG(520,215,P("M80 40H440M80 170H440")+P("M120 40V170M260 40V170M400 40V170")+LV(120,105)+CV(260,105)+
+    `<circle class="w bg" cx="400" cy="105" r="20"/>`+AR(400,120,400,90,1)+DOT(120,40)+DOT(260,40)+DOT(400,40)+DOT(120,170)+DOT(260,170)+DOT(400,170)+
+    T(140,100,"X_s","tb","start")+T(140,120,"supply","ts m","start")+T(282,100,"X_C","tb","start")+T(282,120,"capacitor bank","ts m","start")+T(426,100,"I_h","tb ta","start")+T(426,120,"drives","ts m","start")+
+    T(260,28,"LV bus","ts m")+T(260,200,"at f_r the supply and capacitor form a parallel resonant circuit","ts m"),
+    "Equivalent circuit for harmonics: the harmonic source sees the supply reactance in parallel with the capacitor bank."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const hmax=Math.max(25,Math.ceil(p.hr*1.4));
+    return ZPLOT([[h=>hZ(h,p.Xs,p.Xc,p.R),"a thick2","with capacitor bank"],[h=>Math.hypot(p.R,h*p.Xs),"dash","supply only"]],hmax,
+      [[p.hr,`h_r = ${fmt(p.hr,"",0)}`,h=>hZ(h,p.Xs,p.Xc,p.R)]],"Frequency scan (log scale). Dashed grid lines mark the characteristic harmonics 5, 7, 11, 13 …");}
+};
+
+FIGS["harmonic-filter"]={
+  fig:FIG(520,215,P("M60 40H460")+ACS(60,95)+P("M60 40V77M60 113V180")+P("M250 40V70")+LV(250,100)+P("M250 125V140")+CV(250,146)+P("M250 152V180")+
+    P("M60 180H250")+`<rect class="w bg" x="380" y="70" width="80" height="44" rx="6"/>`+P("M420 40V70")+T(420,97,"drive","ts")+
+    AR(395,58,280,58,1)+T(338,76,"I_h","ts ta")+T(270,105,"L","tb","start")+T(272,151,"C","tb","start")+T(200,128,"tuned to","ts m","end")+T(200,144,"h_n · f₁","ts m","end")+
+    T(84,100,"supply","ts m","start")+T(260,206,"the filter offers a low-impedance path at h_n, so harmonic current stays local","ts m"),
+    "A single-tuned filter (series L–C) connected next to the harmonic source."),
+  dfig(v,res){const p=res.plot; if(!p) return "";
+    const Zf=h=>Math.hypot(p.R,h*p.Xl-p.Xc/h), Zs=h=>p.Xs*h, Zsys=h=>{const a=p.R,b=h*p.Xl-p.Xc/h,c=p.Xs*h/10,d=p.Xs*h; // (a+jb)∥(c+jd)
+      const nr=a*c-b*d, ni=a*d+b*c, dr=a+c, di=b+d; return Math.hypot(nr,ni)/Math.hypot(dr,di);};
+    const curves=[[Zf,"a thick2","filter alone"]]; const marks=[[p.hn,`h_n = ${p.hn}`,Zf]];
+    if(p.Xs){curves.push([Zsys,"thick2","system + filter"],[Zs,"dash m","supply only"]); const hp=Math.sqrt(p.Xc/(p.Xs+p.Xl)); marks.push([hp,`new resonance ${fmt(hp,"",0)}`,Zsys]);}
+    return ZPLOT(curves,15,marks,"Impedance against harmonic order (log scale): a deep notch at the tuning order, and a new parallel resonance just below it.");}
+};
+
 
 /* =====================================================================
    RENDERING
