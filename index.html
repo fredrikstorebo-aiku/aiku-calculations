@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electrical Calculations</title>
+<!--
+  ELECTRICAL CALCULATIONS — single-file website
+  ------------------------------------------------
+  How to customise:
+   • In the page: click "Customize" (top right) to change title, colours, theme,
+     font size, number format, default voltages/frequency, resistivity, energy price,
+     and which sections are shown. Settings are stored in the viewer's browser.
+   • In the code: every section lives in the SECTIONS array below. Copy one entry,
+     change id/title/formulas/text, and (optionally) give it a `calc` with
+     `inputs` and a `compute(v)` function that returns [{l:label, v:value, u:unit}].
+   • Colours and spacing are CSS variables at the top of <style>.
+-->
+<style>
+:root{
+  --accent:#2563eb;
+  --bg:#fafaf9; --panel:#ffffff; --text:#1c1917; --muted:#6b6862;
+  --line:#e7e5e4; --soft:#f4f4f2; --err:#b91c1c; --hh:58px;
+  --soft-accent:color-mix(in srgb, var(--accent) 10%, transparent);
+}
+[data-theme="dark"]{
+  --bg:#131313; --panel:#1b1b1b; --text:#ececea; --muted:#a3a19c;
+  --line:#2d2d2b; --soft:#222220; --err:#f87171;
+  --soft-accent:color-mix(in srgb, var(--accent) 18%, transparent);
+}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+button,input,select,textarea{font:inherit;color:inherit}
+
+/* Header */
+header{position:sticky;top:0;z-index:20;height:var(--hh);display:flex;align-items:center;gap:14px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;white-space:nowrap;color:var(--text)}
+.brand:hover{text-decoration:none}
+.logo{width:28px;height:28px;border-radius:7px;background:var(--accent);display:grid;place-items:center;color:#fff;flex:none}
+.search{flex:1;max-width:420px;margin-left:auto;position:relative}
+.search input{width:100%;padding:8px 12px 8px 34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);outline:none}
+.search input:focus{border-color:var(--accent)}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.menu-btn{display:none}
+
+/* Layout */
+.layout{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1180px;margin:0 auto}
+nav{position:sticky;top:var(--hh);height:calc(100vh - var(--hh));overflow:auto;padding:18px 12px 40px;border-right:1px solid var(--line)}
+nav .grp{font-size:.72rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 10px 4px}
+nav .grp:first-child{margin-top:0}
+nav a{display:block;padding:5px 10px;border-radius:6px;color:var(--text);font-size:.93rem}
+nav a:hover{background:var(--soft);text-decoration:none}
+nav a.on{background:var(--soft-accent);color:var(--accent);font-weight:600}
+nav .empty{color:var(--muted);font-size:.9rem;padding:6px 10px}
+main{padding:30px 40px 90px;max-width:840px;min-width:0}
+
+/* Typography */
+h1{font-size:1.9rem;line-height:1.2;margin:.2em 0 .3em;letter-spacing:-.01em}
+h2{font-size:1.15rem;margin:2em 0 .6em;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.lead{color:var(--muted);font-size:1.07rem;margin:0 0 8px}
+.crumb{font-size:.85rem;color:var(--muted);margin:0}
+p{margin:.6em 0}
+ul{padding-left:1.2em}
+li{margin:.3em 0}
+code,kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--soft);padding:1px 5px;border-radius:4px}
+
+/* Formulas */
+.formulas{display:grid;gap:8px}
+.f{font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif;font-size:1.22rem;padding:10px 16px;background:var(--soft);border-left:3px solid var(--accent);border-radius:4px;overflow-x:auto;white-space:nowrap}
+.f .d{display:block;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:.8rem;color:var(--muted);white-space:normal}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+.vars{margin-top:12px}
+.vars .sym{font-family:"Cambria Math","Times New Roman",serif;font-size:1.05rem;width:70px}
+.vars .unit{color:var(--muted);white-space:nowrap;text-align:right}
+
+/* Calculator */
+.calc{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:18px 20px;margin:24px 0}
+.calc-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.calc-h strong{font-size:1rem}
+.calc-h .btn{font-size:.82rem;padding:4px 10px}
+.hint{font-size:.83rem;color:var(--muted);margin:0 0 10px}
+.row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.6fr);gap:12px;align-items:center;margin:8px 0}
+.row label{font-size:.93rem}
+.row label small{display:block;color:var(--muted);font-size:.78rem;line-height:1.3}
+.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.inp:focus-within{border-color:var(--accent)}
+.inp input,.inp select{flex:1;min-width:0;border:0;background:transparent;padding:8px 10px;outline:none}
+.inp select{cursor:pointer}
+.inp .u{padding:0 11px;color:var(--muted);font-size:.88rem;white-space:nowrap}
+.out{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.res{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.res:last-child{border-bottom:0}
+.res .l{color:var(--muted)}
+.res .v{font-variant-numeric:tabular-nums;text-align:right}
+.res.b .l{color:var(--text)}
+.res.b .v{font-weight:650;color:var(--accent);font-size:1.08rem}
+.err{color:var(--err);font-size:.93rem}
+
+.ex{background:var(--soft-accent);border-radius:10px;padding:14px 18px;margin:18px 0}
+.ex strong{display:block;margin-bottom:4px}
+textarea.notes{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 12px;resize:vertical;outline:none}
+textarea.notes:focus{border-color:var(--accent)}
+.small{font-size:.83rem;color:var(--muted)}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-top:40px}
+.pager a{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--panel)}
+.pager a:hover{border-color:var(--accent);text-decoration:none}
+.pager a span{display:block;font-size:.78rem;color:var(--muted)}
+.pager a.nx{text-align:right}
+
+/* Home */
+.hero{padding:10px 0 4px}
+.hero h1{font-size:2.2rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.card{display:block;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel);color:var(--text)}
+.card:hover{border-color:var(--accent);text-decoration:none}
+.card b{display:block;margin-bottom:2px}
+.card .cf{font-family:"Cambria Math","Times New Roman",serif;color:var(--accent);font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .cd{font-size:.84rem;color:var(--muted);line-height:1.45;margin-top:4px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line);vertical-align:-2px;margin-right:6px}
+footer{margin-top:50px;font-size:.8rem;color:var(--muted)}
+
+/* Settings panel */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:none}
+.overlay.open{display:block}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:60;overflow:auto;padding:20px 22px 40px;transform:translateX(100%);transition:transform .2s ease}
+.panel.open{transform:none}
+.panel h3{margin:22px 0 8px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.panel .row{grid-template-columns:1fr 1fr}
+.panel-top{display:flex;justify-content:space-between;align-items:center}
+.panel-top h2{margin:0;border:0;padding:0}
+.chk{display:flex;align-items:center;gap:8px;font-size:.92rem;padding:3px 0}
+.chk input{accent-color:var(--accent)}
+.panel textarea{width:100%;min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  nav{position:fixed;top:var(--hh);left:0;width:280px;z-index:30;background:var(--panel);transform:translateX(-100%);transition:transform .2s ease;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+  nav.open{transform:none}
+  .menu-btn{display:inline-block}
+  main{padding:22px 18px 80px}
+  .brand .t{display:none}
+  .row{grid-template-columns:1fr;gap:4px}
+  header{padding:0 12px;gap:8px}
+}
+</style>
+</head>
+<body>
+<header>
+  <button class="btn menu-btn" id="menuBtn" aria-label="Show sections">☰</button>
+  <a class="brand" href="#home">
+    <span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg></span>
+    <span class="t" id="brandTitle">Electrical Calculations</span>
+  </a>
+  <div class="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search formulas… (e.g. voltage drop)" autocomplete="off">
+  </div>
+  <button class="btn" id="setBtn">Customize</button>
+</header>
+
+<div class="layout">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<aside class="panel" id="panel" aria-label="Customize"></aside>
+
+<script>
+/* =====================================================================
+   SETTINGS (defaults) — everything here can be changed in "Customize"
+   ===================================================================== */
+const DEFAULTS = {
+  title: "Electrical Calculations",
+  subtitle: "Formulas, explanations and calculators for everyday electrical work.",
+  theme: "auto",          // auto | light | dark
+  accent: "#2563eb",
+  fontSize: 16,
+  sig: 4,                 // significant digits in results
+  eng: true,              // use k, M, m, µ … prefixes in results
+  locale: "en-US",        // number format
+  voltage: 230,           // default single-phase voltage (V)
+  voltage3: 400,          // default three-phase line voltage (V)
+  freq: 50,               // default frequency (Hz)
+  rhoCu: 0.0172,          // copper resistivity at 20 °C (Ω·mm²/m)
+  rhoAl: 0.0282,          // aluminium resistivity at 20 °C (Ω·mm²/m)
+  currency: "kr",
+  price: 1.5,             // energy price per kWh
+  hidden: [],             // ids of hidden sections
+  notes: {}               // personal notes per section
+};
+const KEY = "elcalc-settings-v1";
+let S = loadSettings();
+function loadSettings(){
+  try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); }
+  catch(e){ return Object.assign({}, DEFAULTS); }
+}
+function saveSettings(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+/* =====================================================================
+   HELPERS
+   ===================================================================== */
+const SQ3 = Math.sqrt(3), PI2 = 2*Math.PI;
+const rho = m => m === "al" ? S.rhoAl : S.rhoCu;
+const alpha = m => m === "al" ? 0.00403 : 0.00393;
+const deg = r => r*180/Math.PI;
+const STD_SIZES = [0.75,1,1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300];
+const MAT = [["cu","Copper"],["al","Aluminium"]];
+function fail(msg){ throw new Error(msg); }
+function pfCheck(pf, name){ if(pf <= 0 || pf > 1) fail((name||"Power factor") + " must be between 0 and 1."); }
+
+/* =====================================================================
+   SECTIONS — add, remove or edit entries here
+   g: group · t: title · kw: extra search words · intro · f: [formula, note]
+   vars: [symbol, meaning, unit] · calc: {inputs, compute} · text · ex · tips
+   Input fields: k (key), label, unit, def, opt (optional), p:false (no k/m/µ prefixes),
+                 type: "list" | "select" (options: [[value,label]]), hint
+   ===================================================================== */
+const SECTIONS = [
+/* ---------------- FUNDAMENTALS ---------------- */
+{
+  id:"ohms-law", g:"Fundamentals", t:"Ohm's Law & Power",
+  kw:"voltage current resistance power wheel watt ampere",
+  intro:"The relationship between voltage, current, resistance and power. Know any two, and you can find the other two.",
+  f:[
+    ["V = I · R","Voltage equals current times resistance"],
+    ["I = V / R &nbsp;&nbsp;&nbsp; R = V / I","Rearranged forms"],
+    ["P = V · I = I<sup>2</sup> · R = V<sup>2</sup> / R","Power in a resistive (DC) circuit"]
+  ],
+  vars:[["V","Voltage (potential difference)","volt, V"],["I","Current","ampere, A"],["R","Resistance","ohm, Ω"],["P","Power","watt, W"]],
+  calc:{
+    hint:"Fill in exactly two fields and leave the other two empty.",
+    inputs:[
+      {k:"V",label:"Voltage",unit:"V",opt:1,def:()=>S.voltage},
+      {k:"I",label:"Current",unit:"A",opt:1},
+      {k:"R",label:"Resistance",unit:"Ω",opt:1},
+      {k:"P",label:"Power",unit:"W",opt:1,def:2000}
+    ],
+    compute(v){
+      let {V,I,R,P} = v;
+      const n = [V,I,R,P].filter(x=>x!=null).length;
+      if(n!==2) fail("Fill in exactly two of the four fields — leave the other two empty.");
+      if(V!=null&&I!=null){R=V/I;P=V*I}
+      else if(V!=null&&R!=null){I=V/R;P=V*V/R}
+      else if(V!=null&&P!=null){I=P/V;R=V*V/P}
+      else if(I!=null&&R!=null){V=I*R;P=I*I*R}
+      else if(I!=null&&P!=null){V=P/I;R=P/(I*I)}
+      else {V=Math.sqrt(P*R);I=Math.sqrt(P/R)}
+      return [{l:"Voltage V",v:V,u:"V",b:v.V==null},{l:"Current I",v:I,u:"A",b:v.I==null},{l:"Resistance R",v:R,u:"Ω",b:v.R==null},{l:"Power P",v:P,u:"W",b:v.P==null}];
+    }
+  },
+  text:`<p>Ohm's law says that the current through a conductor is proportional to the voltage across it, with resistance as the constant of proportionality. Double the voltage across a fixed resistor and the current doubles.</p>
+  <p>Power is the rate at which energy is converted, <b>P = V·I</b>. Substituting Ohm's law gives the two other forms, which are handy when you only know resistance and one other quantity. Together these are often drawn as the “power wheel”.</p>
+  <p>In AC circuits these formulas hold for purely resistive loads (heaters, incandescent lamps). For motors and other inductive or capacitive loads, use impedance and power factor — see <a href="#impedance">Impedance</a> and <a href="#ac-power">AC Power</a>.</p>`,
+  ex:`<p>A 2000 W heater on 230 V: I = P / V = 2000 / 230 ≈ <b>8.70 A</b>, and R = V² / P = 230² / 2000 ≈ <b>26.5 Ω</b>.</p>`,
+  tips:["Resistance of most metals rises with temperature, so a heater's cold resistance is lower than its hot resistance.","Use the k, M, m, µ prefixes when typing values: <code>4.7k</code>, <code>2m</code>, <code>10µ</code> (or <code>10u</code>)."]
+},
+{
+  id:"resistors", g:"Fundamentals", t:"Series & Parallel Resistors",
+  kw:"resistor network combination total equivalent",
+  intro:"Find the equivalent resistance of resistors connected in series or in parallel.",
+  f:[
+    ["R<sub>total</sub> = R<sub>1</sub> + R<sub>2</sub> + … + R<sub>n</sub>","Series: resistances add"],
+    ["1 / R<sub>total</sub> = 1 / R<sub>1</sub> + 1 / R<sub>2</sub> + … + 1 / R<sub>n</sub>","Parallel: conductances add"],
+    ["R<sub>total</sub> = (R<sub>1</sub> · R<sub>2</sub>) / (R<sub>1</sub> + R<sub>2</sub>)","Shortcut for exactly two in parallel"]
+  ],
+  calc:{
+    inputs:[{k:"R",label:"Resistances",unit:"Ω",type:"list",def:"100 220 4.7k",hint:"Separate with spaces"}],
+    compute(v){
+      if(v.R.some(r=>r<=0)) fail("All resistances must be greater than zero.");
+      const s=v.R.reduce((a,b)=>a+b,0), p=1/v.R.reduce((a,b)=>a+1/b,0);
+      return [{l:"Series total",v:s,u:"Ω",b:1},{l:"Parallel total",v:p,u:"Ω",b:1},{l:"Number of resistors",v:v.R.length,u:"",e:0}];
+    }
+  },
+  text:`<p>In <b>series</b> the same current flows through every resistor, so the voltage drops add up and so do the resistances. The total is always larger than the largest single resistor.</p>
+  <p>In <b>parallel</b> every resistor sees the same voltage, so the currents add up. The total resistance is always smaller than the smallest single resistor. <i>n</i> equal resistors in parallel give R / n.</p>`,
+  ex:`<p>100 Ω and 220 Ω: in series 320 Ω; in parallel (100·220)/(100+220) = <b>68.75 Ω</b>.</p>`
+},
+{
+  id:"voltage-divider", g:"Fundamentals", t:"Voltage Divider",
+  kw:"potential divider output resistor ratio sensor",
+  intro:"Two resistors in series split a voltage in proportion to their values.",
+  f:[
+    ["V<sub>out</sub> = V<sub>in</sub> · R<sub>2</sub> / (R<sub>1</sub> + R<sub>2</sub>)","V<sub>out</sub> is measured across R<sub>2</sub>"],
+    ["R<sub>2</sub> = R<sub>1</sub> · V<sub>out</sub> / (V<sub>in</sub> − V<sub>out</sub>)","Choose R<sub>2</sub> for a target output"]
+  ],
+  calc:{
+    inputs:[
+      {k:"Vin",label:"Input voltage V<sub>in</sub>",unit:"V",def:12},
+      {k:"R1",label:"R<sub>1</sub> (top)",unit:"Ω",def:"10k"},
+      {k:"R2",label:"R<sub>2</sub> (bottom)",unit:"Ω",def:"4.7k"},
+      {k:"Vt",label:"Target V<sub>out</sub>",unit:"V",opt:1,hint:"Optional — finds R₂"}
+    ],
+    compute(v){
+      const I=v.Vin/(v.R1+v.R2), Vo=I*v.R2;
+      const r=[{l:"Output voltage V<sub>out</sub>",v:Vo,u:"V",b:1},{l:"Divider current",v:I,u:"A"},{l:"Power in R<sub>1</sub>",v:I*I*v.R1,u:"W"},{l:"Power in R<sub>2</sub>",v:I*I*v.R2,u:"W"}];
+      if(v.Vt!=null){ if(v.Vt<=0||v.Vt>=v.Vin) fail("Target must be between 0 and V<sub>in</sub>."); r.push({l:"R<sub>2</sub> for target",v:v.R1*v.Vt/(v.Vin-v.Vt),u:"Ω",b:1}); }
+      return r;
+    }
+  },
+  text:`<p>Because the same current flows through both resistors, each takes a share of the input voltage proportional to its resistance. Voltage dividers are used to scale signals, set bias points and read sensors such as thermistors and potentiometers.</p>
+  <p>The formula assumes nothing draws current from the output. A load connected across R<sub>2</sub> acts in parallel with it and pulls V<sub>out</sub> down. Keep the load resistance at least ~10× larger than R<sub>2</sub>, or include it in the calculation.</p>`,
+  ex:`<p>12 V with R<sub>1</sub> = 10 kΩ and R<sub>2</sub> = 4.7 kΩ: V<sub>out</sub> = 12 · 4.7 / 14.7 ≈ <b>3.84 V</b>.</p>`,
+  tips:["A voltage divider is not a power supply — use a regulator when the load draws significant current."]
+},
+{
+  id:"conductor-resistance", g:"Fundamentals", t:"Conductor Resistance",
+  kw:"resistivity wire cable copper aluminium temperature coefficient",
+  intro:"Resistance of a wire from its material, length and cross-section — and how it changes with temperature.",
+  f:[
+    ["R = ρ · L / A","ρ in Ω·mm²/m, L in metres, A in mm²"],
+    ["R<sub>T</sub> = R<sub>20</sub> · (1 + α · (T − 20))","Temperature correction from 20 °C"]
+  ],
+  vars:[["ρ","Resistivity (Cu ≈ 0.0172, Al ≈ 0.0282)","Ω·mm²/m"],["L","Conductor length","m"],["A","Cross-sectional area","mm²"],["α","Temperature coefficient (Cu 0.00393, Al 0.00403)","1/°C"],["T","Conductor temperature","°C"]],
+  calc:{
+    inputs:[
+      {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
+      {k:"L",label:"Length",unit:"m",p:false,def:50},
+      {k:"A",label:"Cross-section",unit:"mm²",p:false,def:2.5},
+      {k:"T",label:"Temperature",unit:"°C",p:false,def:20},
+      {k:"n",label:"Conductors in path",type:"select",options:[["1","Single conductor (×1)"],["2","Out and back (×2)"]],def:"1"}
+    ],
+    compute(v){
+      if(v.A<=0) fail("Cross-section must be greater than zero.");
+      const R20=rho(v.m)*v.L/v.A*(+v.n), RT=R20*(1+alpha(v.m)*(v.T-20));
+      return [{l:"Resistance at 20 °C",v:R20,u:"Ω"},{l:`Resistance at ${v.T} °C`,v:RT,u:"Ω",b:1},{l:"Resistivity used",v:rho(v.m),u:"Ω·mm²/m",e:0}];
+    }
+  },
+  text:`<p>A conductor's resistance grows with length and shrinks with cross-sectional area. Resistivity ρ is the material property: copper conducts better than aluminium, so an aluminium conductor needs roughly 1.6× the area for the same resistance.</p>
+  <p>Metals have a positive temperature coefficient. A copper cable at its typical maximum operating temperature of 70 °C has about 20 % more resistance than at 20 °C, which matters for voltage drop and fault-loop calculations.</p>`,
+  ex:`<p>50 m of 2.5 mm² copper: R = 0.0172 · 50 / 2.5 = <b>0.344 Ω</b>. At 70 °C: 0.344 · (1 + 0.00393 · 50) ≈ <b>0.41 Ω</b>.</p>`,
+  tips:["Resistivity values can be changed under <b>Customize → Defaults</b> if your standard uses different values."]
+},
+
+/* ---------------- CAPACITORS & INDUCTORS ---------------- */
+{
+  id:"capacitors", g:"Capacitors & Inductors", t:"Capacitors",
+  kw:"capacitance farad series parallel charge energy stored",
+  intro:"Combine capacitors and calculate stored charge and energy.",
+  f:[
+    ["C<sub>total</sub> = C<sub>1</sub> + C<sub>2</sub> + … + C<sub>n</sub>","Parallel: capacitances add"],
+    ["1 / C<sub>total</sub> = 1 / C<sub>1</sub> + 1 / C<sub>2</sub> + … + 1 / C<sub>n</sub>","Series: reciprocal sum (opposite of resistors)"],
+    ["Q = C · V &nbsp;&nbsp;&nbsp; E = ½ · C · V<sup>2</sup>","Charge and stored energy"]
+  ],
+  vars:[["C","Capacitance","farad, F"],["Q","Charge","coulomb, C"],["E","Energy","joule, J"],["V","Voltage","V"]],
+  calc:{
+    inputs:[
+      {k:"C",label:"Capacitances",unit:"F",type:"list",def:"10µ 22µ",hint:"Separate with spaces"},
+      {k:"V",label:"Voltage across combination",unit:"V",def:12}
+    ],
+    compute(v){
+      if(v.C.some(c=>c<=0)) fail("All capacitances must be greater than zero.");
+      const p=v.C.reduce((a,b)=>a+b,0), s=1/v.C.reduce((a,b)=>a+1/b,0);
+      return [{l:"Parallel total",v:p,u:"F",b:1},{l:"Series total",v:s,u:"F",b:1},{l:"Charge (parallel)",v:p*v.V,u:"C"},{l:"Energy (parallel)",v:.5*p*v.V*v.V,u:"J"},{l:"Energy (series)",v:.5*s*v.V*v.V,u:"J"}];
+    }
+  },
+  text:`<p>A capacitor stores energy in an electric field between two plates. Connecting capacitors in parallel effectively increases plate area, so capacitances add. In series the effective plate spacing increases, so the total is lower than the smallest capacitor.</p>
+  <p>In a series string the voltage divides in inverse proportion to capacitance — the smallest capacitor gets the largest share. Check each capacitor's voltage rating.</p>`,
+  ex:`<p>10 µF and 22 µF: parallel = 32 µF; series = (10·22)/32 ≈ <b>6.88 µF</b>. At 12 V the parallel pair stores ½·32µ·12² ≈ 2.3 mJ.</p>`,
+  tips:["Large capacitors can hold a dangerous charge long after power is removed — discharge through a suitable resistor before handling."]
+},
+{
+  id:"inductors", g:"Capacitors & Inductors", t:"Inductors",
+  kw:"inductance henry coil series parallel energy magnetic",
+  intro:"Combine inductors and calculate the energy stored in their magnetic field.",
+  f:[
+    ["L<sub>total</sub> = L<sub>1</sub> + L<sub>2</sub> + … + L<sub>n</sub>","Series (no mutual coupling)"],
+    ["1 / L<sub>total</sub> = 1 / L<sub>1</sub> + 1 / L<sub>2</sub> + … + 1 / L<sub>n</sub>","Parallel (no mutual coupling)"],
+    ["E = ½ · L · I<sup>2</sup>","Energy stored in the magnetic field"]
+  ],
+  vars:[["L","Inductance","henry, H"],["I","Current","A"],["E","Energy","J"]],
+  calc:{
+    inputs:[
+      {k:"L",label:"Inductances",unit:"H",type:"list",def:"10m 22m",hint:"Separate with spaces"},
+      {k:"I",label:"Current through combination",unit:"A",def:2}
+    ],
+    compute(v){
+      if(v.L.some(x=>x<=0)) fail("All inductances must be greater than zero.");
+      const s=v.L.reduce((a,b)=>a+b,0), p=1/v.L.reduce((a,b)=>a+1/b,0);
+      return [{l:"Series total",v:s,u:"H",b:1},{l:"Parallel total",v:p,u:"H",b:1},{l:"Energy (series)",v:.5*s*v.I*v.I,u:"J"},{l:"Energy (parallel)",v:.5*p*v.I*v.I,u:"J"}];
+    }
+  },
+  text:`<p>Inductors combine the same way as resistors, as long as their magnetic fields don't interact. If coils are coupled (wound on the same core or placed close together), mutual inductance M changes the result: series-aiding gives L<sub>1</sub> + L<sub>2</sub> + 2M.</p>
+  <p>An inductor resists changes in current. Interrupting the current quickly makes the stored energy appear as a high voltage spike, which is why relay coils need a flyback diode.</p>`,
+  ex:`<p>10 mH and 22 mH in series = 32 mH. With 2 A flowing: E = ½ · 0.032 · 2² = <b>64 mJ</b>.</p>`
+},
+{
+  id:"time-constants", g:"Capacitors & Inductors", t:"RC & RL Time Constants",
+  kw:"tau charging discharging transient exponential delay",
+  intro:"How quickly a capacitor charges, or current builds up in an inductor.",
+  f:[
+    ["τ = R · C &nbsp;&nbsp;&nbsp; τ = L / R","Time constant in seconds"],
+    ["v<sub>C</sub>(t) = V<sub>s</sub> · (1 − e<sup>−t/τ</sup>)","RC charging"],
+    ["v<sub>C</sub>(t) = V<sub>0</sub> · e<sup>−t/τ</sup>","RC discharging"],
+    ["i(t) = (V<sub>s</sub> / R) · (1 − e<sup>−t/τ</sup>)","RL current build-up"]
+  ],
+  calc:{
+    inputs:[
+      {k:"type",label:"Circuit",type:"select",options:[["rc","RC (resistor–capacitor)"],["rl","RL (resistor–inductor)"]],def:"rc"},
+      {k:"R",label:"Resistance",unit:"Ω",def:"10k"},
+      {k:"C",label:"Capacitance",unit:"F",opt:1,def:"100µ",hint:"RC only"},
+      {k:"L",label:"Inductance",unit:"H",opt:1,def:"100m",hint:"RL only"},
+      {k:"Vs",label:"Supply voltage",unit:"V",def:12},
+      {k:"t",label:"Time t",unit:"s",opt:1,hint:"Optional — value at time t"}
+    ],
+    compute(v){
+      if(v.R<=0) fail("Resistance must be greater than zero.");
+      let tau;
+      if(v.type==="rc"){ if(v.C==null) fail("Enter a capacitance for an RC circuit."); tau=v.R*v.C; }
+      else { if(v.L==null) fail("Enter an inductance for an RL circuit."); tau=v.L/v.R; }
+      const r=[{l:"Time constant τ",v:tau,u:"s",b:1},{l:"5τ (≈ fully settled)",v:5*tau,u:"s"}];
+      if(v.type==="rl") r.push({l:"Final current V<sub>s</sub>/R",v:v.Vs/v.R,u:"A"});
+      if(v.t!=null){
+        const k=1-Math.exp(-v.t/tau);
+        r.push({l:"Progress at t",v:k*100,u:"%",e:0});
+        if(v.type==="rc"){ r.push({l:"Capacitor voltage, charging",v:v.Vs*k,u:"V",b:1}); r.push({l:"Capacitor voltage, discharging",v:v.Vs*(1-k),u:"V"}); }
+        else r.push({l:"Current at t",v:v.Vs/v.R*k,u:"A",b:1});
+      }
+      return r;
+    }
+  },
+  text:`<p>The time constant τ is the time it takes to cover about 63 % of the remaining distance to the final value. After each further τ, another 63 % of what remains is covered:</p>
+  <table><tr><th>Time</th><td>1τ</td><td>2τ</td><td>3τ</td><td>4τ</td><td>5τ</td></tr><tr><th>Reached</th><td>63.2 %</td><td>86.5 %</td><td>95.0 %</td><td>98.2 %</td><td>99.3 %</td></tr></table>
+  <p>For practical purposes a circuit is considered settled after 5τ. RC networks are used for timing, filtering and debouncing; the RL time constant governs how fast relays and solenoids pull in.</p>`,
+  ex:`<p>10 kΩ with 100 µF: τ = 10 000 · 0.0001 = <b>1 s</b>. The capacitor is effectively fully charged after about 5 s.</p>`
+},
+
+/* ---------------- AC CIRCUITS ---------------- */
+{
+  id:"reactance", g:"AC Circuits", t:"Reactance & Resonance",
+  kw:"inductive capacitive reactance resonant frequency LC tank xl xc omega",
+  intro:"The AC 'resistance' of inductors and capacitors, and the frequency at which they cancel.",
+  f:[
+    ["X<sub>L</sub> = 2π · f · L","Inductive reactance — rises with frequency"],
+    ["X<sub>C</sub> = 1 / (2π · f · C)","Capacitive reactance — falls with frequency"],
+    ["f<sub>0</sub> = 1 / (2π · √(L · C))","Resonant frequency, where X<sub>L</sub> = X<sub>C</sub>"]
+  ],
+  vars:[["f","Frequency","hertz, Hz"],["ω","Angular frequency, 2πf","rad/s"],["X","Reactance","Ω"]],
+  calc:{
+    hint:"Enter L, C or both.",
+    inputs:[
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"L",label:"Inductance",unit:"H",opt:1,def:"10m"},
+      {k:"C",label:"Capacitance",unit:"F",opt:1,def:"10µ"}
+    ],
+    compute(v){
+      if(v.L==null&&v.C==null) fail("Enter an inductance, a capacitance or both.");
+      const w=PI2*v.f, r=[{l:"Angular frequency ω",v:w,u:"rad/s",e:0}];
+      if(v.L!=null) r.push({l:"Inductive reactance X<sub>L</sub>",v:w*v.L,u:"Ω",b:1});
+      if(v.C!=null) r.push({l:"Capacitive reactance X<sub>C</sub>",v:1/(w*v.C),u:"Ω",b:1});
+      if(v.L!=null&&v.C!=null) r.push({l:"Resonant frequency f<sub>0</sub>",v:1/(PI2*Math.sqrt(v.L*v.C)),u:"Hz",b:1});
+      return r;
+    }
+  },
+  text:`<p>Reactance is opposition to alternating current caused by stored energy rather than heat. It is measured in ohms but, unlike resistance, it doesn't dissipate power — energy flows back and forth between the source and the component every cycle.</p>
+  <p>An inductor's reactance is zero at DC and grows with frequency. A capacitor blocks DC (infinite reactance) and passes high frequencies easily. At the resonant frequency the two are equal and cancel, which is the basis of filters, oscillators and tuned circuits.</p>`,
+  ex:`<p>At 50 Hz a 10 mH coil has X<sub>L</sub> = 2π · 50 · 0.01 ≈ <b>3.14 Ω</b>, and a 10 µF capacitor has X<sub>C</sub> ≈ <b>318 Ω</b>. Together they resonate at ≈ 503 Hz.</p>`
+},
+{
+  id:"impedance", g:"AC Circuits", t:"Impedance (Series RLC)",
+  kw:"impedance z phase angle rlc ac circuit power factor lagging leading",
+  intro:"Total opposition to AC current in a circuit with resistance and reactance, and the resulting phase angle.",
+  f:[
+    ["Z = √(R<sup>2</sup> + (X<sub>L</sub> − X<sub>C</sub>)<sup>2</sup>)","Magnitude of series impedance"],
+    ["φ = arctan((X<sub>L</sub> − X<sub>C</sub>) / R)","Phase angle between voltage and current"],
+    ["cos φ = R / Z &nbsp;&nbsp;&nbsp; I = V / Z","Power factor and current"]
+  ],
+  calc:{
+    inputs:[
+      {k:"R",label:"Resistance",unit:"Ω",def:10},
+      {k:"L",label:"Inductance",unit:"H",opt:1,def:"50m",hint:"Leave empty if none"},
+      {k:"C",label:"Capacitance",unit:"F",opt:1,hint:"Leave empty if none"},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"V",label:"Supply voltage",unit:"V",opt:1,def:()=>S.voltage}
+    ],
+    compute(v){
+      const w=PI2*v.f, XL=v.L?w*v.L:0, XC=v.C?1/(w*v.C):0, X=XL-XC, Z=Math.hypot(v.R,X);
+      if(Z===0) fail("Impedance is zero — enter a resistance or reactance.");
+      const phi=deg(Math.atan2(X,v.R)), pf=v.R/Z;
+      const kind=Math.abs(X)<1e-12?"unity":X>0?"lagging (inductive)":"leading (capacitive)";
+      const r=[{l:"X<sub>L</sub>",v:XL,u:"Ω"},{l:"X<sub>C</sub>",v:XC,u:"Ω"},{l:"Net reactance X",v:X,u:"Ω"},{l:"Impedance Z",v:Z,u:"Ω",b:1},{l:"Phase angle φ",v:phi,u:"°",e:0},{l:"Power factor cos φ",v:fmt(pf,"",0)+" "+kind}];
+      if(v.V!=null){ const I=v.V/Z; r.push({l:"Current I",v:I,u:"A",b:1},{l:"Real power P",v:I*I*v.R,u:"W"},{l:"Reactive power Q",v:I*I*X,u:"var"}); }
+      return r;
+    }
+  },
+  text:`<p>Impedance combines resistance and reactance. Because reactance makes current lead or lag the voltage by 90°, the two can't be added directly — they add as the sides of a right triangle (the impedance triangle), with Z as the hypotenuse.</p>
+  <p>The phase angle φ tells you how far the current is shifted. A positive angle (inductive, like a motor) means the current lags; a negative angle (capacitive) means it leads. In a parallel circuit, add the admittances (1/Z) of the branches instead.</p>`,
+  ex:`<p>10 Ω in series with 50 mH at 50 Hz: X<sub>L</sub> ≈ 15.7 Ω, Z = √(10² + 15.7²) ≈ <b>18.6 Ω</b>, φ ≈ 57.5°, cos φ ≈ 0.54 lagging.</p>`
+},
+{
+  id:"ac-power", g:"AC Circuits", t:"AC Power (P, Q, S)",
+  kw:"apparent reactive active real power triangle va var kva power factor",
+  intro:"Active, reactive and apparent power in a single-phase AC circuit.",
+  f:[
+    ["S = V · I","Apparent power (VA)"],
+    ["P = V · I · cos φ","Active / real power (W)"],
+    ["Q = V · I · sin φ","Reactive power (var)"],
+    ["S<sup>2</sup> = P<sup>2</sup> + Q<sup>2</sup> &nbsp;&nbsp;&nbsp; cos φ = P / S","The power triangle"]
+  ],
+  vars:[["S","Apparent power","VA"],["P","Active power","W"],["Q","Reactive power","var"],["cos φ","Power factor","—"]],
+  calc:{
+    inputs:[
+      {k:"V",label:"Voltage",unit:"V",def:()=>S.voltage},
+      {k:"I",label:"Current",unit:"A",def:10},
+      {k:"pf",label:"Power factor cos φ",p:false,def:0.85}
+    ],
+    compute(v){
+      pfCheck(v.pf); const Sa=v.V*v.I, phi=Math.acos(v.pf);
+      return [{l:"Apparent power S",v:Sa,u:"VA"},{l:"Active power P",v:Sa*v.pf,u:"W",b:1},{l:"Reactive power Q",v:Sa*Math.sin(phi),u:"var"},{l:"Phase angle φ",v:deg(phi),u:"°",e:0}];
+    }
+  },
+  text:`<p><b>Active power (P)</b> does the useful work — heat, light, mechanical output — and is what the energy meter bills. <b>Reactive power (Q)</b> sloshes back and forth to build magnetic and electric fields in motors, transformers and capacitors. <b>Apparent power (S)</b> is what the cables, fuses and transformers must actually carry.</p>
+  <p>Power factor is the fraction of apparent power that is active. A low power factor means more current for the same useful power, which increases losses and voltage drop. See <a href="#power-factor">Power Factor Correction</a>.</p>`,
+  ex:`<p>230 V, 10 A, cos φ = 0.85: S = 2300 VA, P = 2300 · 0.85 = <b>1955 W</b>, Q ≈ 1212 var.</p>`
+},
+{
+  id:"power-factor", g:"AC Circuits", t:"Power Factor Correction",
+  kw:"capacitor bank kvar compensation cos phi improve",
+  intro:"Size the capacitors needed to raise the power factor of an inductive load.",
+  f:[
+    ["Q<sub>C</sub> = P · (tan φ<sub>1</sub> − tan φ<sub>2</sub>)","Required compensation (var)"],
+    ["C = Q<sub>C</sub> / (2π · f · U<sup>2</sup>)","Single-phase, or each capacitor of a 3-phase star bank (U = line voltage)"],
+    ["C = Q<sub>C</sub> / (3 · 2π · f · U<sup>2</sup>)","Each capacitor of a 3-phase delta bank (U = line voltage)"]
+  ],
+  calc:{
+    inputs:[
+      {k:"P",label:"Active power P",unit:"W",def:"10k"},
+      {k:"pf1",label:"Present cos φ<sub>1</sub>",p:false,def:0.75},
+      {k:"pf2",label:"Target cos φ<sub>2</sub>",p:false,def:0.95},
+      {k:"conn",label:"Connection",type:"select",options:[["1","Single-phase"],["y","Three-phase, star (Y)"],["d","Three-phase, delta (Δ)"]],def:"d"},
+      {k:"U",label:"Voltage",unit:"V",def:()=>S.voltage3,hint:"Line voltage for three-phase"},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq}
+    ],
+    compute(v){
+      pfCheck(v.pf1,"Present power factor"); pfCheck(v.pf2,"Target power factor");
+      if(v.pf2<=v.pf1) fail("Target power factor must be higher than the present one.");
+      const t1=Math.tan(Math.acos(v.pf1)), t2=Math.tan(Math.acos(v.pf2)), Qc=v.P*(t1-t2), w=PI2*v.f;
+      const C = v.conn==="d" ? Qc/(3*w*v.U*v.U) : Qc/(w*v.U*v.U);
+      const k = v.conn==="1"?1:SQ3, I1=v.P/(k*v.U*v.pf1), I2=v.P/(k*v.U*v.pf2);
+      return [{l:"Required compensation Q<sub>C</sub>",v:Qc,u:"var",b:1},{l:v.conn==="1"?"Capacitance":"Capacitance per capacitor (×3)",v:C,u:"F",b:1},{l:"Current before",v:I1,u:"A"},{l:"Current after",v:I2,u:"A"},{l:"Current reduction",v:(1-I2/I1)*100,u:"%",e:0}];
+    }
+  },
+  text:`<p>Inductive loads draw reactive current that lags the voltage. A capacitor draws reactive current that leads, so placing one in parallel with the load cancels part of the inductive reactive power. The active power is unchanged, but the supply current falls.</p>
+  <p>Benefits include lower cable losses, less voltage drop, freed capacity in transformers and cables, and — where the utility charges for it — lower reactive-power fees. Avoid over-compensating to a leading power factor, and take care with harmonics, which can cause resonance with capacitor banks.</p>`,
+  ex:`<p>A 10 kW load at cos φ = 0.75 raised to 0.95: Q<sub>C</sub> = 10 000 · (0.882 − 0.329) ≈ <b>5.5 kvar</b>.</p>`
+},
+
+/* ---------------- THREE-PHASE ---------------- */
+{
+  id:"three-phase", g:"Three-Phase", t:"Three-Phase Power",
+  kw:"3 phase star delta wye line phase voltage current kw motor",
+  intro:"Power and current in balanced three-phase systems, plus star and delta relationships.",
+  f:[
+    ["P = √3 · U<sub>L</sub> · I<sub>L</sub> · cos φ","Active power"],
+    ["I<sub>L</sub> = P / (√3 · U<sub>L</sub> · cos φ)","Line current from power"],
+    ["S = √3 · U<sub>L</sub> · I<sub>L</sub> &nbsp;&nbsp;&nbsp; Q = √3 · U<sub>L</sub> · I<sub>L</sub> · sin φ","Apparent and reactive power"],
+    ["Star: U<sub>L</sub> = √3 · U<sub>ph</sub>, I<sub>L</sub> = I<sub>ph</sub> &nbsp;&nbsp; Delta: U<sub>L</sub> = U<sub>ph</sub>, I<sub>L</sub> = √3 · I<sub>ph</sub>","Line vs phase quantities"]
+  ],
+  vars:[["U<sub>L</sub>","Line-to-line voltage","V"],["U<sub>ph</sub>","Phase voltage (across one winding)","V"],["I<sub>L</sub>","Line current","A"],["√3","≈ 1.732","—"]],
+  calc:{
+    hint:"Enter voltage and power factor, then either current or power.",
+    inputs:[
+      {k:"U",label:"Line voltage U<sub>L</sub>",unit:"V",def:()=>S.voltage3},
+      {k:"pf",label:"Power factor cos φ",p:false,def:0.85},
+      {k:"I",label:"Line current I<sub>L</sub>",unit:"A",opt:1,def:16},
+      {k:"P",label:"Active power P",unit:"W",opt:1}
+    ],
+    compute(v){
+      pfCheck(v.pf);
+      if((v.I==null)===(v.P==null)) fail("Fill in either current or power — not both.");
+      const I = v.I!=null ? v.I : v.P/(SQ3*v.U*v.pf);
+      const P = SQ3*v.U*I*v.pf, Sa=SQ3*v.U*I;
+      return [{l:"Line current I<sub>L</sub>",v:I,u:"A",b:v.I==null},{l:"Active power P",v:P,u:"W",b:v.P==null},{l:"Apparent power S",v:Sa,u:"VA"},{l:"Reactive power Q",v:Sa*Math.sin(Math.acos(v.pf)),u:"var"},{l:"Phase voltage (star)",v:v.U/SQ3,u:"V"},{l:"Phase current (delta)",v:I/SQ3,u:"A"}];
+    }
+  },
+  text:`<p>A three-phase system has three voltages 120° apart. In a balanced load, the total power is √3 times the line voltage times the line current times the power factor — the √3 comes from the 120° phase shift between the lines.</p>
+  <p>In a <b>star (Y)</b> connection each winding sits between a line and the neutral point, so it sees U<sub>L</sub>/√3 (e.g. 230 V in a 400 V system). In a <b>delta (Δ)</b> connection each winding sits between two lines and sees the full line voltage, while the line current is √3 times the winding current.</p>
+  <p>Common low-voltage systems include 400 V TN (230 V to neutral) and 230 V IT/TT networks; set your usual line voltage under <b>Customize</b>.</p>`,
+  ex:`<p>A 400 V motor drawing 16 A at cos φ = 0.85: P = 1.732 · 400 · 16 · 0.85 ≈ <b>9.4 kW</b>.</p>`,
+  tips:["For motors, the nameplate power is the mechanical output. Divide by efficiency to get electrical input power before calculating current."]
+},
+{
+  id:"transformer", g:"Three-Phase", t:"Transformers",
+  kw:"turns ratio primary secondary kva rated current winding",
+  intro:"Voltage and current ratios, and rated currents from the kVA rating.",
+  f:[
+    ["U<sub>p</sub> / U<sub>s</sub> = N<sub>p</sub> / N<sub>s</sub> = I<sub>s</sub> / I<sub>p</sub>","Ideal transformer ratios"],
+    ["I = S / U","Rated current, single-phase"],
+    ["I = S / (√3 · U)","Rated current, three-phase (U = line voltage)"]
+  ],
+  calc:{
+    inputs:[
+      {k:"ph",label:"Type",type:"select",options:[["1","Single-phase"],["3","Three-phase"]],def:"1"},
+      {k:"S",label:"Rating S",unit:"VA",def:100},
+      {k:"Up",label:"Primary voltage U<sub>p</sub>",unit:"V",def:()=>S.voltage},
+      {k:"Us",label:"Secondary voltage U<sub>s</sub>",unit:"V",def:24}
+    ],
+    compute(v){
+      const k=v.ph==="3"?SQ3:1;
+      return [{l:"Voltage / turns ratio",v:fmt(v.Up/v.Us,"",0)+" : 1"},{l:"Primary rated current I<sub>p</sub>",v:v.S/(k*v.Up),u:"A",b:1},{l:"Secondary rated current I<sub>s</sub>",v:v.S/(k*v.Us),u:"A",b:1}];
+    }
+  },
+  text:`<p>A transformer transfers power between two windings through a shared magnetic core. Voltage scales with the turns ratio, and because (ideally) power in equals power out, current scales the opposite way: step the voltage down by 10 and the available current goes up by 10.</p>
+  <p>Transformers are rated in apparent power (VA or kVA) because their heating depends on current regardless of power factor. Real transformers have small losses and a voltage drop under load, so the no-load secondary voltage is typically slightly higher than the rated value.</p>`,
+  ex:`<p>A 100 VA, 230/24 V transformer: I<sub>p</sub> = 100/230 ≈ 0.43 A, I<sub>s</sub> = 100/24 ≈ <b>4.17 A</b>.</p>`
+},
+
+/* ---------------- INSTALLATION & CABLES ---------------- */
+{
+  id:"voltage-drop", g:"Installation & Cables", t:"Voltage Drop",
+  kw:"cable length drop percentage loss conductor circuit",
+  intro:"Voltage lost along a cable run, as volts and as a percentage of the supply.",
+  f:[
+    ["ΔU = 2 · L · I · ρ · cos φ / A","DC and single-phase (out and back)"],
+    ["ΔU = √3 · L · I · ρ · cos φ / A","Three-phase, balanced (line-to-line)"],
+    ["ΔU % = ΔU / U · 100","As a percentage of nominal voltage"]
+  ],
+  vars:[["L","One-way cable length","m"],["I","Load current","A"],["ρ","Resistivity","Ω·mm²/m"],["A","Conductor cross-section","mm²"]],
+  calc:{
+    inputs:[
+      {k:"sys",label:"System",type:"select",options:[["1","DC / single-phase"],["3","Three-phase"]],def:"1"},
+      {k:"U",label:"Nominal voltage",unit:"V",def:()=>S.voltage},
+      {k:"I",label:"Load current",unit:"A",def:16},
+      {k:"L",label:"Cable length (one way)",unit:"m",p:false,def:30},
+      {k:"A",label:"Cross-section",unit:"mm²",p:false,def:2.5},
+      {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
+      {k:"pf",label:"Power factor cos φ",p:false,def:1}
+    ],
+    compute(v){
+      pfCheck(v.pf); if(v.A<=0) fail("Cross-section must be greater than zero.");
+      const k=v.sys==="3"?SQ3:2, du=k*v.L*v.I*rho(v.m)*v.pf/v.A, Rc=rho(v.m)*v.L/v.A;
+      const loss=(v.sys==="3"?3:2)*v.I*v.I*Rc;
+      return [{l:"Voltage drop ΔU",v:du,u:"V",b:1},{l:"Voltage drop",v:du/v.U*100,u:"%",e:0,b:1},{l:"Voltage at load",v:v.U-du,u:"V"},{l:"Resistance per conductor",v:Rc,u:"Ω"},{l:"Power lost in cable",v:loss,u:"W"}];
+    }
+  },
+  text:`<p>Every cable has resistance, so current flowing through it causes a voltage drop. In single-phase and DC circuits the current flows out and back, hence the factor 2. In a balanced three-phase circuit there is no return current in the neutral, and the line-to-line drop uses √3.</p>
+  <p>This simplified formula uses only resistance at 20 °C and ignores cable reactance. That is accurate enough for smaller cross-sections; for large cables (roughly 50 mm² and up) or long runs at low power factor, include reactance or use tabulated mV/A/m values from your cable standard. Using a hotter resistivity (e.g. at 70 °C) gives a more conservative result.</p>`,
+  ex:`<p>16 A over 30 m of 2.5 mm² copper, single-phase 230 V: ΔU = 2 · 30 · 16 · 0.0172 / 2.5 ≈ <b>6.6 V (2.9 %)</b>.</p>`,
+  tips:["Typical design limits are around 3–5 % depending on the standard and circuit type — always check the rules that apply where you work.","Voltage drop is only one criterion. A cable must also have adequate current-carrying capacity and short-circuit/fault protection."]
+},
+{
+  id:"cable-size", g:"Installation & Cables", t:"Cable Size from Voltage Drop",
+  kw:"minimum cross section mm2 sizing conductor selection",
+  intro:"Find the smallest standard cross-section that keeps voltage drop within a limit.",
+  f:[
+    ["A = 2 · L · I · ρ · cos φ / ΔU<sub>max</sub>","DC / single-phase"],
+    ["A = √3 · L · I · ρ · cos φ / ΔU<sub>max</sub>","Three-phase"],
+    ["ΔU<sub>max</sub> = U · (allowed %) / 100",""]
+  ],
+  calc:{
+    inputs:[
+      {k:"sys",label:"System",type:"select",options:[["1","DC / single-phase"],["3","Three-phase"]],def:"1"},
+      {k:"U",label:"Nominal voltage",unit:"V",def:()=>S.voltage},
+      {k:"I",label:"Load current",unit:"A",def:16},
+      {k:"L",label:"Cable length (one way)",unit:"m",p:false,def:30},
+      {k:"pct",label:"Max voltage drop",unit:"%",p:false,def:3},
+      {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
+      {k:"pf",label:"Power factor cos φ",p:false,def:1}
+    ],
+    compute(v){
+      pfCheck(v.pf); if(v.pct<=0) fail("Allowed voltage drop must be greater than zero.");
+      const k=v.sys==="3"?SQ3:2, dmax=v.U*v.pct/100, Amin=k*v.L*v.I*rho(v.m)*v.pf/dmax;
+      const std=STD_SIZES.find(s=>s>=Amin-1e-9);
+      const r=[{l:"Allowed drop ΔU<sub>max</sub>",v:dmax,u:"V"},{l:"Minimum cross-section",v:Amin,u:"mm²",e:0}];
+      if(std){ const du=k*v.L*v.I*rho(v.m)*v.pf/std; r.push({l:"Next standard size",v:std,u:"mm²",e:0,b:1},{l:"Actual drop with that size",v:fmt(du,"V",1)+" ("+fmt(du/v.U*100,"%",0)+")"}); }
+      else r.push({l:"Next standard size",v:"Above 300 mm² — consider parallel cables or a higher voltage",b:1});
+      return r;
+    }
+  },
+  text:`<p>This rearranges the voltage drop formula to solve for area, then rounds up to the next standard metric size (${STD_SIZES.join(", ")} mm²).</p>
+  <p><b>This is not a complete cable sizing.</b> The final size must also satisfy current-carrying capacity for the installation method, ambient temperature and grouping, plus protective device coordination and short-circuit/fault-loop requirements. Use the largest size that any criterion requires.</p>`,
+  ex:`<p>16 A, 30 m, single-phase 230 V, max 3 % (6.9 V): A = 2 · 30 · 16 · 0.0172 / 6.9 ≈ 2.39 mm² → <b>2.5 mm²</b>.</p>`
+},
+
+/* ---------------- ENERGY ---------------- */
+{
+  id:"energy-cost", g:"Energy", t:"Energy Use & Cost",
+  kw:"kwh electricity bill consumption running cost price",
+  intro:"Energy consumed by an appliance over time and what it costs.",
+  f:[
+    ["E = P · t","Energy (Wh) = power (W) × time (h)"],
+    ["E<sub>kWh</sub> = P<sub>W</sub> · t<sub>h</sub> / 1000",""],
+    ["Cost = E<sub>kWh</sub> · price per kWh",""]
+  ],
+  calc:{
+    inputs:[
+      {k:"P",label:"Power",unit:"W",def:2000},
+      {k:"h",label:"Hours per day",unit:"h",p:false,def:3},
+      {k:"d",label:"Number of days",unit:"days",p:false,def:30},
+      {k:"pr",label:"Price per kWh",unit:()=>S.currency,p:false,def:()=>S.price}
+    ],
+    compute(v){
+      const day=v.P*v.h/1000, tot=day*v.d;
+      return [{l:"Energy per day",v:day,u:"kWh",e:0},{l:"Energy total",v:tot,u:"kWh",e:0,b:1},{l:"Cost per day",v:day*v.pr,u:S.currency,e:0},{l:"Cost total",v:tot*v.pr,u:S.currency,e:0,b:1},{l:"Cost per year (365 days)",v:day*365*v.pr,u:S.currency,e:0}];
+    }
+  },
+  text:`<p>Power (W) is a rate; energy (Wh or kWh) is the amount used over time. One kilowatt-hour is 1000 W running for one hour — the unit on your electricity bill. 1 kWh = 3.6 MJ.</p>
+  <p>Many appliances don't draw rated power continuously: thermostats cycle heaters and fridges on and off. For a realistic estimate, use the average power or an energy meter reading.</p>`,
+  ex:`<p>A 2000 W heater for 3 h per day for 30 days: 2 kW · 3 h · 30 = <b>180 kWh</b>. Change the default price and currency under <b>Customize</b>.</p>`
+},
+{
+  id:"battery", g:"Energy", t:"Battery Runtime",
+  kw:"amp hour ah capacity backup ups solar runtime depth of discharge",
+  intro:"How long a battery can supply a load.",
+  f:[
+    ["E = C<sub>Ah</sub> · V","Stored energy (Wh)"],
+    ["t = C<sub>Ah</sub> · V · DoD · η / P","Runtime in hours"]
+  ],
+  vars:[["C<sub>Ah</sub>","Battery capacity","Ah"],["DoD","Usable depth of discharge","%"],["η","Inverter/converter efficiency","%"],["P","Load power","W"]],
+  calc:{
+    inputs:[
+      {k:"Ah",label:"Capacity",unit:"Ah",p:false,def:100},
+      {k:"V",label:"Battery voltage",unit:"V",def:12},
+      {k:"P",label:"Load power",unit:"W",def:60},
+      {k:"dod",label:"Usable capacity (DoD)",unit:"%",p:false,def:80},
+      {k:"eff",label:"Efficiency",unit:"%",p:false,def:90}
+    ],
+    compute(v){
+      if(v.P<=0) fail("Load power must be greater than zero.");
+      const Wh=v.Ah*v.V, use=Wh*v.dod/100*v.eff/100, h=use/v.P;
+      const hh=Math.floor(h), mm=Math.round((h-hh)*60);
+      return [{l:"Nominal energy",v:Wh,u:"Wh"},{l:"Usable energy",v:use,u:"Wh"},{l:"Runtime",v:h,u:"h",e:0,b:1},{l:"Runtime (h:min)",v:`${hh} h ${mm} min`},{l:"Battery current",v:v.P/(v.V*v.eff/100),u:"A"}];
+    }
+  },
+  text:`<p>Battery capacity in amp-hours only becomes energy when multiplied by voltage. Not all of it is usable: lead-acid batteries are often limited to around 50 % depth of discharge for good life, while lithium (LiFePO₄) commonly allows 80–100 %.</p>
+  <p>Real capacity also falls at high discharge rates and low temperatures (Peukert effect for lead-acid), so treat the result as a best-case estimate.</p>`,
+  ex:`<p>100 Ah at 12 V = 1200 Wh. With 80 % usable and 90 % efficiency: 864 Wh / 60 W ≈ <b>14.4 h</b>.</p>`
+},
+
+/* ---------------- REFERENCE ---------------- */
+{
+  id:"reference", g:"Reference", t:"Units, Prefixes & Colour Code",
+  kw:"si prefix symbol units resistor colour color code bands",
+  intro:"Quick reference for units, metric prefixes and the resistor colour code.",
+  html:`<h2>Metric prefixes</h2>
+  <p class="small">You can type these in any calculator field marked with a unit like V, A, Ω, F or H — e.g. <code>4.7k</code>, <code>220n</code>, <code>10u</code>, <code>1.5M</code>. The notation <code>4k7</code> also works.</p>
+  <table><tr><th>Prefix</th><th>Symbol</th><th>Factor</th><th>Example</th></tr>
+  <tr><td>giga</td><td>G</td><td>10<sup>9</sup></td><td>1 GW = 1 000 000 000 W</td></tr>
+  <tr><td>mega</td><td>M</td><td>10<sup>6</sup></td><td>1 MΩ = 1 000 000 Ω</td></tr>
+  <tr><td>kilo</td><td>k</td><td>10<sup>3</sup></td><td>4.7 kΩ = 4700 Ω</td></tr>
+  <tr><td>milli</td><td>m</td><td>10<sup>−3</sup></td><td>250 mA = 0.25 A</td></tr>
+  <tr><td>micro</td><td>µ (u)</td><td>10<sup>−6</sup></td><td>10 µF = 0.00001 F</td></tr>
+  <tr><td>nano</td><td>n</td><td>10<sup>−9</sup></td><td>100 nF = 0.1 µF</td></tr>
+  <tr><td>pico</td><td>p</td><td>10<sup>−12</sup></td><td>22 pF</td></tr></table>
+  <h2>Quantities and units</h2>
+  <table><tr><th>Quantity</th><th>Symbol</th><th>Unit</th></tr>
+  <tr><td>Voltage</td><td>V, U</td><td>volt (V)</td></tr>
+  <tr><td>Current</td><td>I</td><td>ampere (A)</td></tr>
+  <tr><td>Resistance / impedance / reactance</td><td>R, Z, X</td><td>ohm (Ω)</td></tr>
+  <tr><td>Conductance</td><td>G</td><td>siemens (S)</td></tr>
+  <tr><td>Active power</td><td>P</td><td>watt (W)</td></tr>
+  <tr><td>Apparent power</td><td>S</td><td>volt-ampere (VA)</td></tr>
+  <tr><td>Reactive power</td><td>Q</td><td>volt-ampere reactive (var)</td></tr>
+  <tr><td>Energy</td><td>E, W</td><td>joule (J), watt-hour (Wh)</td></tr>
+  <tr><td>Charge</td><td>Q</td><td>coulomb (C)</td></tr>
+  <tr><td>Capacitance</td><td>C</td><td>farad (F)</td></tr>
+  <tr><td>Inductance</td><td>L</td><td>henry (H)</td></tr>
+  <tr><td>Frequency</td><td>f</td><td>hertz (Hz)</td></tr></table>
+  <h2>Resistor colour code</h2>
+  <p class="small">4-band: digit, digit, multiplier, tolerance. 5-band: three digits, multiplier, tolerance.</p>
+  <table><tr><th>Colour</th><th>Digit</th><th>Multiplier</th><th>Tolerance</th></tr>
+  ${[["Black","#000",0,"×1",""],["Brown","#7b3f00",1,"×10","±1 %"],["Red","#d00",2,"×100","±2 %"],["Orange","#f80",3,"×1 k",""],["Yellow","#fd0",4,"×10 k",""],["Green","#090",5,"×100 k","±0.5 %"],["Blue","#06c",6,"×1 M","±0.25 %"],["Violet","#80c",7,"×10 M","±0.1 %"],["Grey","#888",8,"",""],["White","#fff",9,"",""],["Gold","#c9a227","","×0.1","±5 %"],["Silver","#c0c0c0","","×0.01","±10 %"]]
+    .map(([n,c,d,m,t])=>`<tr><td><span class="sw" style="background:${c}"></span>${n}</td><td>${d}</td><td>${m}</td><td>${t}</td></tr>`).join("")}
+  </table>
+  <p class="small">Example: yellow – violet – red – gold = 47 × 100 = 4.7 kΩ ±5 %.</p>`
+}
+];
+
+/* =====================================================================
+   NUMBER PARSING & FORMATTING
+   ===================================================================== */
+const PV={p:1e-12,n:1e-9,u:1e-6,"µ":1e-6,"μ":1e-6,m:1e-3,k:1e3,K:1e3,M:1e6,G:1e9};
+const PFX={"-12":"p","-9":"n","-6":"µ","-3":"m","0":"","3":"k","6":"M","9":"G"};
+const ENG=["V","A","Ω","W","VA","var","F","H","Hz","s","J","C","Wh","S"];
+function parseNum(s, allowPrefix){
+  s=String(s).replace(/\s+/g,"").replace(",",".");
+  const rk=s.match(/^(\d+)([pnuµμmkKMGR])(\d+)$/);           // 4k7 notation
+  if(rk && allowPrefix) return parseFloat(rk[1]+"."+rk[3])*(rk[2]==="R"?1:PV[rk[2]]);
+  const m=s.match(/^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)([pnuµμmkKMG]?)(.*)$/);
+  if(!m) return null;
+  let x=parseFloat(m[1]);
+  if(m[2] && allowPrefix) x*=PV[m[2]];
+  return isFinite(x)?x:null;
+}
+function num(x){ return x.toLocaleString(S.locale,{maximumSignificantDigits:S.sig}); }
+function fmt(x,u,eng){
+  if(typeof x==="string") return x;
+  if(x==null||!isFinite(x)) return "—";
+  u=u||"";
+  if(eng==null) eng=ENG.includes(u);
+  if(S.eng && eng && x!==0){
+    let e=Math.floor(Math.log10(Math.abs(x))/3)*3; e=Math.max(-12,Math.min(9,e));
+    let m=+(x/10**e).toPrecision(S.sig);
+    if(Math.abs(m)>=1000 && e<9){ e+=3; m=+(m/1000).toPrecision(S.sig); }
+    return num(m)+" "+PFX[e]+u;
+  }
+  return num(x)+(u?(u==="%"||u==="°"?"":" ")+u:"");
+}
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const strip = s => String(s||"").replace(/<[^>]+>/g," ");
+
+/* =====================================================================
+   RENDERING
+   ===================================================================== */
+const $=s=>document.querySelector(s);
+const mainEl=$("#main"), navEl=$("#nav"), qEl=$("#q");
+const visible=()=>SECTIONS.filter(s=>!S.hidden.includes(s.id));
+const groups=list=>{ const m=new Map(); list.forEach(s=>{ if(!m.has(s.g)) m.set(s.g,[]); m.get(s.g).push(s); }); return m; };
+function matches(s,q){
+  if(!q) return true;
+  const hay=(s.t+" "+s.g+" "+(s.kw||"")+" "+s.intro+" "+strip((s.f||[]).map(f=>f.join(" ")).join(" "))).toLowerCase();
+  return q.toLowerCase().split(/\s+/).every(w=>hay.includes(w));
+}
+function currentId(){ return decodeURIComponent((location.hash||"").slice(1)); }
+
+function renderNav(){
+  const q=qEl.value.trim(), list=visible().filter(s=>matches(s,q)), cur=currentId();
+  let h=`<a href="#home" class="${!cur||cur==="home"?"on":""}">Overview</a>`;
+  for(const [g,items] of groups(list)){
+    h+=`<div class="grp">${esc(g)}</div>`+items.map(s=>`<a href="#${s.id}" class="${s.id===cur?"on":""}">${s.t}</a>`).join("");
+  }
+  if(!list.length) h+=`<div class="empty">No sections match “${esc(q)}”.</div>`;
+  navEl.innerHTML=h;
+}
+
+function renderHome(){
+  const q=qEl.value.trim(), list=visible().filter(s=>matches(s,q));
+  let h=`<div class="hero"><h1>${esc(S.title)}</h1><p class="lead">${esc(S.subtitle)}</p></div>`;
+  if(q) h+=`<p class="small">${list.length} result${list.length===1?"":"s"} for “${esc(q)}”</p>`;
+  for(const [g,items] of groups(list)){
+    h+=`<h2>${esc(g)}</h2><div class="cards">`+items.map(s=>`<a class="card" href="#${s.id}"><b>${s.t}</b>${s.f?`<div class="cf">${s.f[0][0]}</div>`:""}<div class="cd">${s.intro}</div></a>`).join("")+`</div>`;
+  }
+  if(!list.length) h+=`<p>No sections match your search. Try “power”, “cable” or “capacitor”.</p>`;
+  h+=footer();
+  mainEl.innerHTML=h;
+}
+
+function footer(){
+  return `<footer>Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</footer>`;
+}
+
+function inputHTML(i){
+  const d=typeof i.def==="function"?i.def():(i.def??"");
+  const unit=typeof i.unit==="function"?i.unit():i.unit;
+  const lab=`<label for="in-${i.k}">${i.label}${i.hint?`<small>${i.hint}</small>`:""}</label>`;
+  if(i.type==="select")
+    return `<div class="row">${lab}<div class="inp"><select id="in-${i.k}" name="${i.k}">${i.options.map(([v,l])=>`<option value="${v}"${v===d?" selected":""}>${l}</option>`).join("")}</select></div></div>`;
+  return `<div class="row">${lab}<div class="inp"><input id="in-${i.k}" name="${i.k}" value="${esc(d)}" inputmode="${i.type==="list"?"text":"decimal"}" autocomplete="off" spellcheck="false"${i.opt?' placeholder="—"':""}>${unit?`<span class="u">${esc(unit)}</span>`:""}</div></div>`;
+}
+
+function readInputs(sec, form){
+  const v={};
+  for(const i of sec.calc.inputs){
+    const raw=form.elements[i.k].value.trim(), name=strip(i.label).trim();
+    if(i.type==="select"){ v[i.k]=raw; continue; }
+    if(i.type==="list"){
+      const arr=raw.split(/[\s,;]+/).filter(Boolean).map(p=>parseNum(p,true));
+      if(!arr.length) fail(`Enter at least one value in “${name}”.`);
+      if(arr.some(x=>x==null)) fail(`Couldn't read one of the values in “${name}”.`);
+      v[i.k]=arr; continue;
+    }
+    if(raw===""){ if(!i.opt) fail(`Enter a value for “${name}”.`); v[i.k]=null; continue; }
+    const n=parseNum(raw,i.p!==false);
+    if(n==null) fail(`“${esc(raw)}” in “${name}” is not a number.`);
+    v[i.k]=n;
+  }
+  return v;
+}
+
+function runCalc(sec){
+  const form=$("#calc"), out=$("#out");
+  try{
+    const res=sec.calc.compute(readInputs(sec,form));
+    out.innerHTML=res.map(r=>`<div class="res${r.b?" b":""}"><span class="l">${r.l}</span><span class="v">${fmt(r.v,r.u,r.e===0?false:undefined)}</span></div>`).join("");
+  }catch(e){ out.innerHTML=`<div class="err">${e.message}</div>`; }
+}
+
+function renderSection(sec){
+  const vis=visible(), idx=vis.indexOf(sec), prev=vis[idx-1], next=vis[idx+1];
+  let h=`<p class="crumb"><a href="#home">All sections</a> / ${esc(sec.g)}</p><h1>${sec.t}</h1><p class="lead">${sec.intro}</p>`;
+  if(sec.f) h+=`<h2>Formulas</h2><div class="formulas">${sec.f.map(([f,d])=>`<div class="f">${f}${d?`<span class="d">${d}</span>`:""}</div>`).join("")}</div>`;
+  if(sec.vars) h+=`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${s}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`;
+  if(sec.calc) h+=`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><strong>Calculator</strong><button type="button" class="btn" id="resetCalc">Reset</button></div>${sec.calc.hint?`<p class="hint">${sec.calc.hint}</p>`:""}${sec.calc.inputs.map(inputHTML).join("")}<div class="out" id="out" aria-live="polite"></div></form>`;
+  if(sec.text) h+=`<h2>Explanation</h2>${sec.text}`;
+  if(sec.ex) h+=`<div class="ex"><strong>Worked example</strong>${sec.ex}</div>`;
+  if(sec.html) h+=sec.html;
+  if(sec.tips) h+=`<h2>Good to know</h2><ul>${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`;
+  h+=`<h2>My notes</h2><textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`;
+  h+=`<div class="pager">${prev?`<a href="#${prev.id}"><span>← Previous</span>${prev.t}</a>`:"<span></span>"}${next?`<a class="nx" href="#${next.id}"><span>Next →</span>${next.t}</a>`:"<span></span>"}</div>`;
+  h+=footer();
+  mainEl.innerHTML=h;
+  if(sec.calc){
+    const form=$("#calc");
+    form.addEventListener("input",()=>runCalc(sec));
+    form.addEventListener("change",()=>runCalc(sec));
+    form.addEventListener("submit",e=>{e.preventDefault();runCalc(sec);});
+    $("#resetCalc").onclick=()=>renderSection(sec);
+    runCalc(sec);
+  }
+  $("#notes").addEventListener("input",e=>{ S.notes[sec.id]=e.target.value; if(!e.target.value) delete S.notes[sec.id]; saveSettings(); });
+}
+
+function route(){
+  const id=currentId(), sec=SECTIONS.find(s=>s.id===id);
+  if(sec && !S.hidden.includes(id)) renderSection(sec); else renderHome();
+  renderNav(); navEl.classList.remove("open"); window.scrollTo(0,0);
+}
+
+/* =====================================================================
+   CUSTOMIZE PANEL
+   ===================================================================== */
+const panel=$("#panel"), overlay=$("#overlay");
+function field(label,html){ return `<div class="row"><label>${label}</label>${html}</div>`; }
+function txt(k,type="text",extra=""){ return `<div class="inp"><input data-k="${k}" type="${type}" value="${esc(S[k])}" ${extra}></div>`; }
+function sel(k,opts){ return `<div class="inp"><select data-k="${k}">${opts.map(([v,l])=>`<option value="${v}"${String(S[k])===String(v)?" selected":""}>${l}</option>`).join("")}</select></div>`; }
+function renderPanel(){
+  panel.innerHTML=`<div class="panel-top"><h2>Customize</h2><button class="btn" id="closeSet">Close</button></div>
+  <p class="small">Changes apply instantly and are saved in this browser.</p>
+  <h3>Site</h3>
+  ${field("Title",txt("title"))}
+  ${field("Subtitle",txt("subtitle"))}
+  <h3>Appearance</h3>
+  ${field("Theme",sel("theme",[["auto","Match system"],["light","Light"],["dark","Dark"]]))}
+  ${field("Accent colour",`<div class="inp"><input data-k="accent" type="color" value="${S.accent}" style="height:38px;padding:4px"></div>`)}
+  ${field("Text size",sel("fontSize",[[14,"Small"],[16,"Normal"],[18,"Large"],[20,"Extra large"]]))}
+  <h3>Numbers</h3>
+  ${field("Significant digits",sel("sig",[[3,"3"],[4,"4"],[5,"5"],[6,"6"],[8,"8"]]))}
+  ${field("Number format",sel("locale",[["en-US","1,234.5"],["en-GB","1,234.5 (UK)"],["de-DE","1.234,5"],["nb-NO","1 234,5"],["fr-FR","1 234,5 (FR)"]]))}
+  <label class="chk"><input type="checkbox" data-k="eng" ${S.eng?"checked":""}> Show results with k, M, m, µ prefixes</label>
+  <h3>Defaults used in calculators</h3>
+  ${field("Single-phase voltage (V)",txt("voltage","number",'step="any"'))}
+  ${field("Three-phase line voltage (V)",txt("voltage3","number",'step="any"'))}
+  ${field("Frequency (Hz)",sel("freq",[[50,"50 Hz"],[60,"60 Hz"]]))}
+  ${field("Copper ρ (Ω·mm²/m)",txt("rhoCu","number",'step="any"'))}
+  ${field("Aluminium ρ (Ω·mm²/m)",txt("rhoAl","number",'step="any"'))}
+  ${field("Currency",txt("currency"))}
+  ${field("Energy price per kWh",txt("price","number",'step="any"'))}
+  <h3>Visible sections</h3>
+  ${SECTIONS.map(s=>`<label class="chk"><input type="checkbox" data-sec="${s.id}" ${S.hidden.includes(s.id)?"":"checked"}> ${s.t}</label>`).join("")}
+  <h3>Backup &amp; transfer</h3>
+  <p class="small">Copy these settings (including notes) to move them to another browser, then paste and apply there.</p>
+  <textarea id="bk">${esc(JSON.stringify(S))}</textarea>
+  <div class="btns"><button class="btn" id="cpy">Copy</button><button class="btn" id="apl">Apply pasted settings</button><button class="btn" id="rst">Reset everything</button></div>
+  <p class="small" id="bkMsg"></p>`;
+
+  panel.querySelectorAll("[data-k]").forEach(el=>{
+    const k=el.dataset.k, ev=(el.type==="text"||el.type==="number"||el.type==="color")?"input":"change";
+    el.addEventListener(ev,()=>{
+      let val = el.type==="checkbox" ? el.checked : el.value;
+      if(typeof DEFAULTS[k]==="number"){ val=parseFloat(val); if(!isFinite(val)) return; }
+      S[k]=val; saveSettings(); applySettings(); refreshView(k);
+    });
+  });
+  panel.querySelectorAll("[data-sec]").forEach(el=>el.addEventListener("change",()=>{
+    const id=el.dataset.sec; S.hidden=S.hidden.filter(x=>x!==id); if(!el.checked) S.hidden.push(id);
+    saveSettings(); route();
+  }));
+  $("#closeSet").onclick=closePanel;
+  const msg=$("#bkMsg");
+  $("#cpy").onclick=async()=>{ const t=$("#bk"); t.value=JSON.stringify(S); try{ await navigator.clipboard.writeText(t.value); msg.textContent="Copied."; }catch(e){ t.select(); msg.textContent="Select the text above and copy it manually (Ctrl/Cmd + C)."; } };
+  $("#apl").onclick=()=>{ try{ S=Object.assign({},DEFAULTS,JSON.parse($("#bk").value)); saveSettings(); applySettings(); renderPanel(); route(); $("#bkMsg").textContent="Settings applied."; }catch(e){ msg.textContent="That text isn't valid settings JSON."; } };
+  let armed=false;
+  $("#rst").onclick=e=>{ if(!armed){ armed=true; e.target.textContent="Click again to confirm"; return; } S=Object.assign({},DEFAULTS,{notes:{},hidden:[]}); saveSettings(); applySettings(); renderPanel(); route(); };
+}
+function refreshView(k){
+  // Re-render so new defaults/formatting show; keep typing focus for site title fields.
+  if(k==="title"||k==="subtitle"){ if(!SECTIONS.find(s=>s.id===currentId())) renderHome(); return; }
+  if(k==="accent") return;
+  route();
+}
+function openPanel(){ renderPanel(); panel.classList.add("open"); overlay.classList.add("open"); }
+function closePanel(){ panel.classList.remove("open"); overlay.classList.remove("open"); }
+
+function applySettings(){
+  const root=document.documentElement;
+  const dark=S.theme==="dark"||(S.theme==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);
+  root.dataset.theme=dark?"dark":"light";
+  root.style.setProperty("--accent",S.accent);
+  root.style.fontSize=S.fontSize+"px";
+  $("#brandTitle").textContent=S.title;
+  document.title=S.title;
+}
+
+/* =====================================================================
+   WIRING
+   ===================================================================== */
+$("#setBtn").onclick=openPanel;
+overlay.onclick=closePanel;
+$("#menuBtn").onclick=()=>navEl.classList.toggle("open");
+qEl.addEventListener("input",()=>{ renderNav(); if(!SECTIONS.find(s=>s.id===currentId())) renderHome(); });
+qEl.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){ const hit=visible().find(s=>matches(s,qEl.value.trim())); if(hit){ location.hash=hit.id; qEl.blur(); } }
+  if(e.key==="Escape"){ qEl.value=""; renderNav(); if(!SECTIONS.find(s=>s.id===currentId())) renderHome(); }
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="/" && document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA"){ e.preventDefault(); qEl.focus(); }
+  if(e.key==="Escape") closePanel();
+});
+if(window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
+window.addEventListener("hashchange",route);
+applySettings();
+route();
+</script>
+</body>
+</html>
