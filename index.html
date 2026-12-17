@@ -1479,7 +1479,7 @@ const SECTIONS = [
 
 /* ---------------- HARMONICS (IEEE 3002.8 / IEEE 519) ---------------- */
 {
-  id:"harmonic-distortion", g:"Harmonics", t:"Harmonic Distortion & IEEE 519 Limits",
+  id:"harmonic-distortion", g:"Harmonics & Power Quality", t:"Harmonic Distortion & IEEE 519 Limits",
   kw:"harmonics thd tdd k-factor ieee 519 3002.8 vfd drive rectifier spectrum distortion rms pcc",
   intro:"THD, TDD, true rms current and K-factor from a harmonic current spectrum, checked against the IEEE 519-2022 current limits.",
   f:[
@@ -1530,7 +1530,7 @@ const SECTIONS = [
   tips:["TDD is measured against the maximum demand current, so a lightly loaded drive with high THD can still meet the TDD limit — that is intentional in IEEE 519.","Triplen harmonics (3, 9, 15 …) from single-phase loads add up in the neutral of a four-wire system and can overload it.","Transformers feeding non-linear loads may need derating or a K-rated design; the K-factor shows the extra heating.","Spectra and phase angles matter: several drives with different phase shifts can partly cancel each other (this is how 12- and 18-pulse drives work)."]
 },
 {
-  id:"harmonic-resonance", g:"Harmonics", t:"Resonance & Frequency Scan",
+  id:"harmonic-resonance", g:"Harmonics & Power Quality", t:"Resonance & Frequency Scan",
   kw:"parallel resonance capacitor bank harmonic amplification frequency scan impedance ieee 3002.8 short circuit kvar tuning",
   intro:"Find the parallel resonance between the supply and a power factor correction capacitor bank, and see the impedance a harmonic current source sees.",
   f:[
@@ -1570,7 +1570,7 @@ const SECTIONS = [
   tips:["Check every capacitor step: with fewer steps in service h<sub>r</sub> is higher, with all steps in it is lower.","A common remedy is a detuned capacitor bank (series reactor, tuning around h = 4.2–4.7, e.g. 7 % reactor) that moves the resonance below the 5th harmonic.","Generator operation has much lower S<sub>sc</sub>, which lowers h<sub>r</sub> — check island and backup modes too."]
 },
 {
-  id:"harmonic-filter", g:"Harmonics", t:"Single-Tuned Harmonic Filter",
+  id:"harmonic-filter", g:"Harmonics & Power Quality", t:"Single-Tuned Harmonic Filter",
   kw:"passive harmonic filter tuned 4.7 5th detuned reactor capacitor quality factor design ieee 3002.8 1531 mitigation",
   intro:"Size the capacitor, reactor and resistance of a single-tuned (notch) filter for a chosen tuning order and reactive power.",
   f:[
@@ -1609,6 +1609,81 @@ const SECTIONS = [
   tips:["Rate the capacitor for the voltage rise U<sub>C</sub> plus the harmonic voltage, and check rms current and peak voltage limits.","A filter absorbs harmonics from the whole network, not only from your load — check that it won't be overloaded by background distortion.","When several filters are used (5th, 7th, 11th), switch them on from the lowest order upwards and off in the reverse order.","A detuned capacitor bank (reactor without the aim of absorbing harmonics, tuned around h = 3.8–4.3) is the simpler option when only power factor correction without resonance is needed."]
 },
 
+{
+  id:"voltage-unbalance", g:"Harmonics & Power Quality", t:"Voltage Unbalance",
+  kw:"voltage unbalance factor vuf negative sequence imbalance lvur nema motor derating en 50160 iec 61000-2-2",
+  intro:"Voltage unbalance factor from the three line-to-line voltages, the simpler NEMA definition, and the motor derating that unbalance causes.",
+  f:[
+    ["VUF = U<sub>2</sub> / U<sub>1</sub> · 100 %","Ratio of negative- to positive-sequence voltage (IEC definition)"],
+    ["VUF = √[(1 − √(3 − 6β)) / (1 + √(3 − 6β))] &nbsp;&nbsp; β = (U<sub>ab</sub><sup>4</sup> + U<sub>bc</sub><sup>4</sup> + U<sub>ca</sub><sup>4</sup>) / (U<sub>ab</sub><sup>2</sup> + U<sub>bc</sub><sup>2</sup> + U<sub>ca</sub><sup>2</sup>)<sup>2</sup>","Exact VUF from the three line-voltage magnitudes"],
+    ["LVUR = max |U<sub>i</sub> − U<sub>avg</sub>| / U<sub>avg</sub> · 100 %","NEMA line voltage unbalance rate"],
+    ["ΔI<sub>2</sub> ≈ VUF · I<sub>LR</sub>/I<sub>N</sub>","Negative-sequence current in a motor is several times the voltage unbalance"]
+  ],
+  vars:[["U<sub>ab</sub>, U<sub>bc</sub>, U<sub>ca</sub>","Measured line-to-line voltages","V"],["U<sub>1</sub>, U<sub>2</sub>","Positive- and negative-sequence voltage","V"],["U<sub>avg</sub>","Average of the three line voltages","V"],["VUF","Voltage unbalance factor","%"],["LVUR","NEMA line voltage unbalance rate","%"],["I<sub>LR</sub>/I<sub>N</sub>","Motor locked-rotor current ratio","—"]],
+  calc:{
+    inputs:[
+      {k:"a",label:"U<sub>ab</sub>",unit:"V",def:400},
+      {k:"b",label:"U<sub>bc</sub>",unit:"V",def:395},
+      {k:"c",label:"U<sub>ca</sub>",unit:"V",def:390},
+      {k:"lr",label:"Motor I<sub>LR</sub>/I<sub>N</sub>",p:false,def:6}
+    ],
+    compute(v){
+      const {a,b,c}=v; if(!(a>0&&b>0&&c>0)) fail("Enter three positive voltages.");
+      if(a+b<=c||b+c<=a||a+c<=b) fail("These three voltages cannot form a triangle.");
+      const beta=(a**4+b**4+c**4)/(a*a+b*b+c*c)**2, r=Math.sqrt(Math.max(0,3-6*beta)), vuf=Math.sqrt((1-r)/(1+r))*100, avg=(a+b+c)/3, lvur=Math.max(...[a,b,c].map(x=>Math.abs(x-avg)))/avg*100;
+      const NEMA=[[0,1],[1,0.98],[2,0.95],[3,0.88],[4,0.82],[5,0.75]], der=lvur>5?NaN:(()=>{for(let k=1;k<NEMA.length;k++) if(lvur<=NEMA[k][0]){const [x0,y0]=NEMA[k-1],[x1,y1]=NEMA[k]; return y0+(y1-y0)*(lvur-x0)/(x1-x0);} return 0.75;})();
+      const out=[{l:"Voltage unbalance factor VUF",v:vuf,u:"%",e:0,b:1},{l:"NEMA LVUR",v:lvur,u:"%",e:0},{l:"Average voltage",v:avg,u:"V"},
+        {l:"Negative-sequence current in motors ≈",v:vuf*v.lr,u:"% of I<sub>N</sub>",e:0},
+        {l:"Motor derating (NEMA MG 1, approx.)",v:isFinite(der)?fmt(der,"",0)+" × rated power":"not recommended above 5 %"},
+        {l:"EN 50160 / IEC 61000-2-2 (2 %)",v:vuf<=2?"✓ within the 2 % compatibility level":"✗ above 2 %",b:1}];
+      out.plot={vuf,lvur,der,NEMA};
+      return out;
+    }
+  },
+  ex:`<p>Line voltages 400, 395 and 390 V: β gives <b>VUF ≈ 1.46 %</b>; the NEMA rate is 5/395 = 1.27 %. Within the 2 % compatibility level, but a motor with I<sub>LR</sub> = 6 · I<sub>N</sub> already sees about 9 % negative-sequence current and should be derated to about 0.97 of its rating.</p>`,
+  text:`<p>Unbalanced voltages come from single-phase loads distributed unevenly between phases, open-delta transformers or a blown capacitor fuse. Any unbalanced set of three voltages can be split into a balanced positive-sequence set and a balanced negative-sequence set (plus zero sequence, which line-to-line voltages do not contain). The <b>VUF</b> is the size of the negative-sequence set relative to the positive one.</p>
+  <p>Induction motors present only their low locked-rotor impedance to the negative-sequence voltage, which rotates backwards. A small voltage unbalance therefore produces a large negative-sequence current, extra rotor heating and reduced torque — hence the derating curve in NEMA MG 1 and the rule of thumb that the extra temperature rise is roughly 2 × VUF² in percent.</p>
+  <p>EN 50160 and IEC 61000-2-2 set the compatibility level at 2 % (10-minute values, 95 % of a week); up to 3 % in some areas with many single-phase loads.</p>`,
+  tips:["Measure all three line voltages at the same moment — unbalance changes with the load.","LVUR is simpler to compute but is not the same as VUF; it usually gives a somewhat lower value.","Spread single-phase loads evenly between phases and check for open-delta or single-phase regulators."]
+},
+{
+  id:"flicker", g:"Harmonics & Power Quality", t:"Voltage Change & Flicker (IEC 61000-3-3)",
+  kw:"flicker voltage change relative voltage change dmax dc pst iec 61000-3-3 iec 61000-3-11 motor start load step",
+  intro:"Relative voltage change caused by switching a load, compared with the IEC 61000-3-3 limits for d<sub>max</sub> and d<sub>c</sub>.",
+  f:[
+    ["d ≈ ΔS / S<sub>k</sub> · cos(ψ<sub>k</sub> − φ)","Relative voltage change from a load step ΔS at power factor angle φ"],
+    ["ψ<sub>k</sub> = arctan(X/R)","Angle of the network short-circuit impedance"],
+    ["d ≈ (ΔP · R + ΔQ · X) / U<sup>2</sup>","Equivalent form with the network resistance and reactance"],
+    ["d<sub>max</sub> ≤ 4 % &nbsp;&nbsp; d<sub>c</sub> ≤ 3.3 % &nbsp;&nbsp; P<sub>st</sub> ≤ 1.0 &nbsp;&nbsp; P<sub>lt</sub> ≤ 0.65","IEC 61000-3-3 limits (general)"]
+  ],
+  vars:[["ΔS","Apparent power of the switched load (starting kVA for motors)","VA"],["S<sub>k</sub>","Short-circuit power at the point of connection","VA"],["ψ<sub>k</sub>","Network impedance angle","°"],["φ","Power factor angle of the load step","°"],["d","Relative voltage change","%"],["d<sub>max</sub>","Maximum relative voltage change during a switching event","%"],["d<sub>c</sub>","Steady-state voltage change after the event","%"],["P<sub>st</sub>, P<sub>lt</sub>","Short- and long-term flicker severity","—"]],
+  calc:{
+    hint:"Use the starting kVA and starting power factor for d<sub>max</sub>, and the running values for d<sub>c</sub>.",
+    inputs:[
+      {k:"Sk",label:"Short-circuit power S<sub>k</sub>",unit:"VA",def:"10M"},
+      {k:"rx",label:"Network R/X",p:false,def:0.5},
+      {k:"Ss",label:"Load step at switching ΔS (d<sub>max</sub>)",unit:"VA",def:"60k"},
+      {k:"pfs",label:"Power factor at switching",p:false,def:0.3},
+      {k:"Sr",label:"Running load (d<sub>c</sub>)",unit:"VA",opt:1,def:"12k"},
+      {k:"pfr",label:"Running power factor",p:false,def:0.85},
+      {k:"lim",label:"d<sub>max</sub> limit",type:"select",options:[["4","4 % — general (IEC 61000-3-3)"],["6","6 % — switched manually or ≤ 2 times per day"],["7","7 % — attended while in use"]],def:"4"}
+    ],
+    compute(v){
+      if(!(v.Sk>0&&v.Ss>0)) fail("Enter positive values."); pfCheck(v.pfs);
+      const psi=Math.atan2(1,v.rx), d=(S,pf)=>S/v.Sk*Math.cos(psi-Math.acos(pf))*100, dmax=d(v.Ss,v.pfs), lim=+v.lim;
+      const out=[{l:"Network angle ψ<sub>k</sub>",v:psi*180/Math.PI,u:"°",e:0},{l:"Relative voltage change d<sub>max</sub>",v:dmax,u:"%",e:0,b:1},{l:"d<sub>max</sub> check",v:dmax<=lim?`✓ ≤ ${lim} %`:`✗ exceeds ${lim} %`,b:1},
+        {l:"Minimum S<sub>k</sub> for this step",v:v.Ss*Math.cos(psi-Math.acos(v.pfs))/(lim/100),u:"VA"}];
+      let dc=NaN; if(v.Sr>0){pfCheck(v.pfr); dc=d(v.Sr,v.pfr); out.push({l:"Steady-state change d<sub>c</sub>",v:dc,u:"%",e:0},{l:"d<sub>c</sub> check",v:dc<=3.3?"✓ ≤ 3.3 %":"✗ exceeds 3.3 %"});}
+      out.plot={dmax,dc,lim};
+      return out;
+    }
+  },
+  ex:`<p>A 60 kVA starting current at power factor 0.3 on a point with S<sub>k</sub> = 10 MVA and R/X = 0.5 (ψ<sub>k</sub> = 63.4°): d<sub>max</sub> = 0.6 % · cos(63.4° − 72.5°) ≈ <b>0.59 %</b>, far below 4 %. When running (12 kVA at 0.85) d<sub>c</sub> ≈ 0.10 %.</p>`,
+  text:`<p>Switching a load causes a sudden voltage change at the point of common coupling. Single large changes are noticed as a dip; repeated changes cause <b>flicker</b> — a visible fluctuation of lighting that people find irritating at frequencies around 8–10 Hz.</p>
+  <p>IEC 61000-3-3 limits the voltage changes and flicker that equipment up to 16 A per phase may cause on a reference network; IEC 61000-3-11 covers equipment up to 75 A with conditional connection. The relative change d depends on the size of the step compared with the network short-circuit power and on how the step's power factor lines up with the network impedance angle: reactive starting currents on reactive networks give the largest change.</p>
+  <p>Flicker severity P<sub>st</sub> also depends on how often the change repeats and its shape; it is evaluated with a flickermeter (IEC 61000-4-15) or the analytical method in IEC 61000-3-3 Annex.</p>`,
+  tips:["For motors, use the starting kVA (I<sub>LR</sub> · U · √3) and starting power factor, typically 0.2–0.4.","A soft starter or VFD reduces ΔS and therefore d<sub>max</sub>.","Frequent switching (e.g. welders, heat pumps cycling) may meet d<sub>max</sub> but still fail P<sub>st</sub>."]
+},
 /* ---------------- GROUNDING & EARTHING ---------------- */
 {
   id:"grounding-methods", g:"Grounding & Earthing", t:"Grounding Methods & Charging Current",
@@ -2041,6 +2116,96 @@ const SECTIONS = [
   tips:["Taps can only be changed with the transformer de-energized (off-circuit) — choose them for the whole year's range of load and primary voltage.","Check both extremes: maximum load with minimum primary voltage, and minimum load with maximum primary voltage.","The approximate formula is from the transformer application guide method; for unusual cases calculate with the full equivalent circuit."]
 },
 
+/* ---------------- EQUIPMENT ---------------- */
+{
+  id:"transformer-loading", g:"Equipment", t:"Transformer Losses, Efficiency & Ageing",
+  kw:"transformer losses efficiency no-load load losses optimum loading hot spot temperature ageing loss of life iec 60076-7 ieee c57.91 overload",
+  intro:"Losses and efficiency at any load, the load with maximum efficiency, and the steady-state hot-spot temperature and relative ageing rate from IEC 60076-7.",
+  f:[
+    ["P<sub>loss</sub> = P<sub>0</sub> + K<sup>2</sup> · P<sub>k</sub> &nbsp;&nbsp;&nbsp; K = S / S<sub>r</sub>","Losses at load factor K"],
+    ["η = K · S<sub>r</sub> · cos φ / (K · S<sub>r</sub> · cos φ + P<sub>0</sub> + K<sup>2</sup> · P<sub>k</sub>)","Efficiency"],
+    ["K<sub>opt</sub> = √(P<sub>0</sub> / P<sub>k</sub>)","Load with maximum efficiency (load losses = no-load losses)"],
+    ["θ<sub>h</sub> = θ<sub>a</sub> + Δθ<sub>or</sub> · [(1 + R · K<sup>2</sup>) / (1 + R)]<sup>x</sup> + H · g<sub>r</sub> · K<sup>y</sup>","Steady-state hot-spot temperature, R = P<sub>k</sub> / P<sub>0</sub>"],
+    ["V = 2<sup>(θ<sub>h</sub> − 98) / 6</sup>","Relative ageing rate of non-thermally-upgraded paper"]
+  ],
+  vars:[["S<sub>r</sub>","Rated power","VA"],["P<sub>0</sub>","No-load (iron) losses","W"],["P<sub>k</sub>","Load (copper) losses at rated current","W"],["K","Load factor S/S<sub>r</sub>","—"],["θ<sub>a</sub>","Ambient temperature","°C"],["Δθ<sub>or</sub>","Top-oil temperature rise at rated load","K"],["g<sub>r</sub>","Winding-to-oil gradient at rated current","K"],["H","Hot-spot factor","—"],["x, y","Oil and winding exponents","—"],["R","Ratio of load losses to no-load losses","—"],["θ<sub>h</sub>","Hot-spot temperature","°C"],["V","Relative ageing rate (1.0 at 98 °C)","—"]],
+  calc:{
+    hint:"Thermal defaults are the IEC 60076-7 values for ONAN distribution transformers; use the manufacturer's test values when available.",
+    inputs:[
+      {k:"S",label:"Rated power S<sub>r</sub>",unit:"VA",def:"1M"},
+      {k:"P0",label:"No-load losses P<sub>0</sub>",unit:"W",def:"1.5k"},
+      {k:"Pk",label:"Load losses P<sub>k</sub>",unit:"W",def:"10.5k"},
+      {k:"K",label:"Load factor K",p:false,def:0.8},
+      {k:"pf",label:"Power factor",p:false,def:0.9},
+      {k:"ta",label:"Ambient θ<sub>a</sub>",unit:"°C",p:false,def:20},
+      {k:"dor",label:"Top-oil rise Δθ<sub>or</sub>",unit:"K",p:false,def:55},
+      {k:"gr",label:"Gradient g<sub>r</sub>",unit:"K",p:false,def:23},
+      {k:"H",label:"Hot-spot factor H",p:false,def:1.1},
+      {k:"x",label:"Oil exponent x",p:false,def:0.8},
+      {k:"y",label:"Winding exponent y",p:false,def:1.6},
+      {k:"price",label:"Energy price",unit:"per kWh",p:false,opt:1,def:1.2}
+    ],
+    compute(v){
+      if(!(v.S>0&&v.P0>0&&v.Pk>0&&v.K>=0)) fail("Enter positive values."); pfCheck(v.pf);
+      const loss=K=>v.P0+K*K*v.Pk, eta=K=>K>0?K*v.S*v.pf/(K*v.S*v.pf+loss(K)):0, R=v.Pk/v.P0, hs=K=>v.ta+v.dor*((1+R*K*K)/(1+R))**v.x+v.H*v.gr*K**v.y, V=K=>2**((hs(K)-98)/6);
+      const Ko=Math.sqrt(v.P0/v.Pk), h=hs(v.K), age=V(v.K);
+      const out=[{l:"Total losses",v:loss(v.K),u:"W",b:1},{l:"Efficiency η",v:eta(v.K)*100,u:"%",e:0,b:1},{l:"Load for maximum efficiency",v:Ko*100,u:"% of S<sub>r</sub>",e:0},{l:"Maximum efficiency",v:eta(Ko)*100,u:"%",e:0},
+        {l:"Annual energy losses (constant load)",v:loss(v.K)*8760/1000,u:"kWh",e:0}];
+      if(v.price>0) out.push({l:"Annual cost of losses",v:loss(v.K)*8.76*v.price,u:"",e:0});
+      out.push({l:"Hot-spot temperature θ<sub>h</sub>",v:h,u:"°C",e:0,b:1},{l:"Relative ageing rate V",v:age,u:"",e:0,b:1},
+        {l:"Assessment",v:h>140?"✗ Above 140 °C — risk of gas bubbles; not for continuous operation":h>120?"⚠ Above the 120 °C limit for normal cyclic loading":age>1?"Ageing faster than normal":"✓ Ageing at or below the normal rate"});
+      out.plot={eta,hs,K:v.K,Ko};
+      return out;
+    }
+  },
+  ex:`<p>1 MVA transformer, P<sub>0</sub> = 1.5 kW, P<sub>k</sub> = 10.5 kW, loaded 80 % at power factor 0.9: losses = 1.5 + 0.8² · 10.5 = <b>8.22 kW</b>, efficiency = 720 / 728.2 = <b>98.87 %</b>. Efficiency peaks at K = √(1.5/10.5) = 38 %. With the IEC distribution transformer values at 20 °C ambient the hot spot at full load is about 100 °C (V ≈ 1.3); at 120 % load it rises to about 125 °C and the paper ages roughly 23 times faster than normal.</p>`,
+  text:`<p>A transformer has two kinds of losses: <b>no-load losses</b> in the core, present whenever it is energised, and <b>load losses</b> in the windings, which grow with the square of the current. Efficiency is highest where the two are equal — usually between 30 and 50 % load for distribution transformers, which is why they are designed for the average rather than the peak load.</p>
+  <p>The life of a transformer is set by its paper insulation, which ages with temperature. IEC 60076-7 (and IEEE C57.91) calculate the <b>hot-spot temperature</b> — the hottest point of the winding — from the top-oil rise and the winding gradient. The ageing rate doubles for every 6 K above 98 °C for normal Kraft paper (thermally upgraded paper uses a different law, reference 110 °C).</p>
+  <p>This is the steady-state calculation. Real loads vary through the day, and the oil takes hours to heat up, so short overloads are acceptable as long as the accumulated loss of life is within limits — the full differential equations in IEC 60076-7 handle that.</p>`,
+  tips:["Loss evaluation (capitalisation) compares transformers by purchase price plus the present value of their losses.","IEC 60076-7 limits for normal cyclic loading: hot spot 120 °C, top oil 105 °C; above 140 °C gas bubbles can form.","For harmonic loads, load losses increase — see the K-factor and IEEE C57.110."]
+},
+{
+  id:"generator-step-load", g:"Equipment", t:"Generator Step Load & Voltage Dip",
+  kw:"generator voltage dip step load transient reactance xd' motor start load acceptance iso 8528-5 standby genset",
+  intro:"Estimate the transient voltage dip when a load or motor is switched onto a generator, and the largest step load for a chosen dip criterion.",
+  f:[
+    ["ΔU ≈ x′<sub>d</sub> · S<sub>step</sub> / (S<sub>G</sub> + x′<sub>d</sub> · S<sub>step</sub>)","Initial voltage dip (generator reactance in series with the load)"],
+    ["S<sub>step,max</sub> = S<sub>G</sub> · ΔU<sub>max</sub> / (x′<sub>d</sub> · (1 − ΔU<sub>max</sub>))","Largest step for a permitted dip"],
+    ["S<sub>start</sub> = √3 · U · I<sub>LR</sub> &nbsp;&nbsp; I<sub>LR</sub> = k<sub>LR</sub> · P / (√3 · U · η · cos φ)","Starting kVA of a motor"]
+  ],
+  vars:[["S<sub>G</sub>","Generator rated power","VA"],["x′<sub>d</sub>","Transient reactance (per unit on the generator base); use x″<sub>d</sub> for the first cycles","p.u."],["S<sub>step</sub>","Apparent power of the step (starting kVA for motors)","VA"],["ΔU","Relative voltage dip","%"],["k<sub>LR</sub>","Locked-rotor current ratio","—"],["P, η, cos φ","Motor rated power, efficiency and power factor","W, —, —"]],
+  calc:{
+    hint:"No standard dip value applies to every project: enter the criterion from the load requirements or the generator's performance class (ISO 8528-5).",
+    inputs:[
+      {k:"SG",label:"Generator S<sub>G</sub>",unit:"VA",def:"500k"},
+      {k:"xd",label:"Transient reactance x′<sub>d</sub>",unit:"p.u.",p:false,def:0.2},
+      {k:"mode",label:"Step type",type:"select",options:[["load","Load (kVA)"],["motor","Direct-on-line motor"]],def:"motor"},
+      {k:"Sl",label:"Load step",unit:"VA",def:"150k"},
+      {k:"Pm",label:"Motor power",unit:"W",def:"22k"},
+      {k:"klr",label:"Motor I<sub>LR</sub>/I<sub>N</sub>",p:false,def:7},
+      {k:"eff",label:"Motor efficiency",p:false,def:0.92},
+      {k:"pfm",label:"Motor power factor",p:false,def:0.85},
+      {k:"crit",label:"Permitted dip",unit:"%",p:false,def:15}
+    ],
+    compute(v){
+      if(!(v.SG>0&&v.xd>0&&v.crit>0&&v.crit<100)) fail("Enter positive values (dip below 100 %).");
+      const S=v.mode==="motor"?v.klr*v.Pm/(v.eff*v.pfm):v.Sl; if(!(S>0)) fail("Enter the load step.");
+      const dip=v.xd*S/(v.SG+v.xd*S), d=v.crit/100, Smax=v.SG*d/(v.xd*(1-d));
+      const out=[];
+      if(v.mode==="motor") out.push({l:"Motor starting kVA",v:S,u:"VA"});
+      out.push({l:"Voltage dip ΔU",v:dip*100,u:"%",e:0,b:1},{l:"Voltage during the step",v:(1-dip)*100,u:"% of nominal",e:0},{l:"Largest step for the criterion",v:Smax,u:"VA",b:1},
+        {l:"Check",v:dip<=d?`✓ Within ${v.crit} %`:`✗ Exceeds ${v.crit} % — larger generator, soft starter or staged loading`,b:1});
+      if(v.mode==="motor") out.push({l:"Largest DOL motor for the criterion",v:Smax*v.eff*v.pfm/v.klr,u:"W"});
+      out.plot={SG:v.SG,xd:v.xd,S,dip,d};
+      return out;
+    }
+  },
+  ex:`<p>A 22 kW motor (I<sub>LR</sub> = 7 · I<sub>N</sub>, η 0.92, cos φ 0.85) needs about 197 kVA to start. On a 500 kVA generator with x′<sub>d</sub> = 0.2: ΔU = 0.2 · 197 / (500 + 39.4) ≈ <b>7.3 %</b>. With a 15 % criterion the generator can accept a step of about 441 kVA — a DOL motor of roughly 49 kW.</p>`,
+  text:`<p>When a load is switched onto a generator, the current is limited at first by the machine's transient reactance, and the terminal voltage drops until the voltage regulator raises the excitation. The size of the initial dip depends mainly on the ratio of the step to the generator rating and on x′<sub>d</sub>: a small reactance means a stiff machine.</p>
+  <p>Motor starting is the most demanding case because the locked-rotor current is several times the running current and has a low power factor. The dip also affects other loads — contactors may drop out below about 70–80 %, and UPS units may transfer to battery.</p>
+  <p>This simple estimate ignores the regulator response, the engine's speed drop and the load's voltage dependence. ISO 8528-5 defines performance classes G1–G4 with limits for transient voltage and frequency deviation; generator manufacturers publish motor-starting curves that should be used for final selection.</p>`,
+  tips:["Use x″<sub>d</sub> for the very first cycles and x′<sub>d</sub> for the dip seen by contactors and lighting.","Permanent-magnet (PMG) excitation recovers faster than shunt excitation.","Stage large loads, start the biggest motor first, or use soft starters and VFDs."]
+},
 /* ---------------- ENERGY ---------------- */
 {
   id:"energy-cost", g:"Energy", t:"Energy Use & Cost",
@@ -2099,6 +2264,127 @@ const SECTIONS = [
   tips:["Lead-acid batteries are often limited to about 50 % depth of discharge; lithium (LiFePO₄) commonly allows 80–100 %.","High discharge rates reduce the usable capacity of lead-acid batteries (Peukert effect).","Cold reduces available capacity — size with a margin for winter use."]
 },
 
+{
+  id:"vfd-savings", g:"Energy", t:"Pump & Fan VFD Savings",
+  kw:"vfd variable speed drive savings pump fan affinity laws throttling damper energy savings speed control",
+  intro:"Estimate the energy saved by controlling a pump or fan with a variable-speed drive instead of throttling, using the affinity laws.",
+  f:[
+    ["Q ∝ n &nbsp;&nbsp;&nbsp; H ∝ n<sup>2</sup> &nbsp;&nbsp;&nbsp; P ∝ n<sup>3</sup>","Affinity laws for centrifugal pumps and fans"],
+    ["P<sub>VFD</sub> = P<sub>r</sub> · [h<sub>s</sub> + (1 − h<sub>s</sub>) · q<sup>2</sup>] · q / η<sub>VFD</sub>","Power with speed control and a static head share h<sub>s</sub> (h<sub>s</sub> = 0: pure cube law)"],
+    ["P<sub>thr</sub> ≈ P<sub>r</sub> · (a + (1 − a) · q)","Throttling / damper control (typical linear approximation)"],
+    ["E<sub>saved</sub> = (P<sub>thr</sub> − P<sub>VFD</sub>) · t","Annual energy saving"]
+  ],
+  vars:[["Q, H, P, n","Flow, head, power and speed","—"],["q","Flow as a fraction of rated flow","—"],["P<sub>r</sub>","Shaft power at rated flow","W"],["h<sub>s</sub>","Static head as a fraction of rated head","—"],["a","Throttling power at zero flow (fraction of P<sub>r</sub>)","—"],["η<sub>VFD</sub>","Drive efficiency","—"],["t","Operating hours per year","h"]],
+  calc:{
+    hint:"The throttling line is a typical approximation; use the pump or fan curve for a real project.",
+    inputs:[
+      {k:"Pr",label:"Rated shaft power P<sub>r</sub>",unit:"W",def:"30k"},
+      {k:"q",label:"Average flow",unit:"% of rated",p:false,def:70},
+      {k:"hs",label:"Static head share h<sub>s</sub>",unit:"%",p:false,def:0},
+      {k:"a",label:"Throttling power at zero flow a",unit:"%",p:false,def:45},
+      {k:"eta",label:"Drive efficiency η<sub>VFD</sub>",p:false,def:0.97},
+      {k:"h",label:"Operating hours per year",unit:"h",p:false,def:6000},
+      {k:"price",label:"Energy price",unit:"per kWh",p:false,def:1.2}
+    ],
+    compute(v){
+      if(!(v.Pr>0&&v.q>0&&v.q<=100&&v.eta>0&&v.eta<=1)) fail("Flow must be 0–100 % and efficiency 0–1.");
+      const hs=v.hs/100, a=v.a/100, Pv=q=>v.Pr*(hs+(1-hs)*q*q)*q/v.eta, Pt=q=>v.Pr*(a+(1-a)*q), q=v.q/100, sv=(Pt(q)-Pv(q))*v.h/1000;
+      const out=[{l:"Speed needed",v:Math.sqrt(hs+(1-hs)*q*q)*100,u:"% of rated",e:0},{l:"Power with throttling",v:Pt(q),u:"W"},{l:"Power with VFD",v:Pv(q),u:"W",b:1},
+        {l:"Annual energy saved",v:sv,u:"kWh",e:0,b:1},{l:"Annual cost saving",v:sv*v.price,u:"",e:0,b:1},{l:"Saving",v:(1-Pv(q)/Pt(q))*100,u:"%",e:0}];
+      out.plot={Pv,Pt,q,Pr:v.Pr};
+      return out;
+    }
+  },
+  ex:`<p>A 30 kW pump running 6000 h/year at 70 % average flow, no static head: with a VFD the power is 30 · 0.7³ / 0.97 ≈ <b>10.6 kW</b>; with throttling about 30 · (0.45 + 0.55 · 0.7) ≈ 25.1 kW. The saving is about <b>87 000 kWh per year</b>.</p>`,
+  text:`<p>A centrifugal pump or fan delivers flow proportional to speed, head proportional to speed squared, and so needs power proportional to the <b>cube of the speed</b>. Running at 80 % speed needs only about half the power. Throttling with a valve or damper instead keeps the speed and wastes the excess head across the valve, so the power falls only slowly with flow.</p>
+  <p>Systems with a large <b>static head</b> (lifting water to a tank, pressure-held networks) benefit less, because a minimum speed is needed just to overcome the static head; enter its share to account for that.</p>
+  <p>The drive itself loses about 2–4 %, and at full flow a VFD uses slightly more energy than direct-on-line operation — the savings come from part-load operation.</p>`,
+  tips:["Use a flow duration profile (hours at each flow) for better estimates; sum the savings for each point.","VFDs add harmonics — see the harmonics section and IEEE 519.","Check minimum speed for cooling of the motor and minimum flow of the pump."]
+},
+/* ---------------- RENEWABLES & EV ---------------- */
+{
+  id:"pv-string", g:"Renewables & EV", t:"PV String Sizing",
+  kw:"pv solar string sizing modules per string voc temperature coefficient mppt inverter voltage window string fuse iec 62548",
+  intro:"Number of PV modules per string to stay within the inverter voltage and MPPT window over the temperature range, and whether string fuses are needed (IEC 62548).",
+  f:[
+    ["U<sub>oc,max</sub> = U<sub>oc,STC</sub> · (1 + β<sub>Uoc</sub> · (T<sub>min</sub> − 25))","Highest open-circuit voltage, at the coldest cell temperature"],
+    ["U<sub>mp,min</sub> = U<sub>mp,STC</sub> · (1 + γ<sub>Ump</sub> · (T<sub>max</sub> − 25))","Lowest MPP voltage, at the hottest cell temperature"],
+    ["N<sub>max</sub> = ⌊U<sub>max,inv</sub> / U<sub>oc,max</sub>⌋ &nbsp;&nbsp; N<sub>min</sub> = ⌈U<sub>MPPT,min</sub> / U<sub>mp,min</sub>⌉","Modules per string"],
+    ["I<sub>SC,max</sub> = 1.25 · I<sub>SC,STC</sub>","Design short-circuit current (IEC 62548)"],
+    ["String fuses needed if (N<sub>p</sub> − 1) · I<sub>SC,max</sub> > I<sub>MOD,reverse</sub>","Reverse current protection"]
+  ],
+  vars:[["U<sub>oc,STC</sub>, U<sub>mp,STC</sub>","Module open-circuit and MPP voltage at STC","V"],["β<sub>Uoc</sub>, γ<sub>Ump</sub>","Temperature coefficients (negative)","%/K"],["T<sub>min</sub>, T<sub>max</sub>","Lowest and highest cell temperature","°C"],["U<sub>max,inv</sub>","Inverter maximum DC input voltage","V"],["U<sub>MPPT,min</sub>, U<sub>MPPT,max</sub>","Inverter MPPT voltage window","V"],["I<sub>SC,STC</sub>","Module short-circuit current","A"],["N<sub>p</sub>","Strings in parallel","—"],["I<sub>MOD,reverse</sub>","Module reverse current rating (maximum series fuse)","A"]],
+  calc:{
+    inputs:[
+      {k:"Voc",label:"Module U<sub>oc,STC</sub>",unit:"V",def:49.5},
+      {k:"Vmp",label:"Module U<sub>mp,STC</sub>",unit:"V",def:41.6},
+      {k:"Isc",label:"Module I<sub>SC,STC</sub>",unit:"A",def:13.9},
+      {k:"b",label:"β<sub>Uoc</sub>",unit:"%/K",p:false,def:-0.27},
+      {k:"g",label:"γ<sub>Ump</sub>",unit:"%/K",p:false,def:-0.35},
+      {k:"tmin",label:"Lowest cell temperature",unit:"°C",p:false,def:-20},
+      {k:"tmax",label:"Highest cell temperature",unit:"°C",p:false,def:70},
+      {k:"Umax",label:"Inverter max DC voltage",unit:"V",def:1000},
+      {k:"mlo",label:"MPPT window min",unit:"V",def:200},
+      {k:"mhi",label:"MPPT window max",unit:"V",def:850},
+      {k:"N",label:"Modules per string (your design)",p:false,def:16},
+      {k:"Np",label:"Strings in parallel N<sub>p</sub>",p:false,def:3},
+      {k:"Ir",label:"Module reverse current rating",unit:"A",def:25}
+    ],
+    compute(v){
+      if(!(v.Voc>0&&v.Vmp>0&&v.Umax>0&&v.mlo>0&&v.mhi>v.mlo)) fail("Enter positive values and a valid MPPT window.");
+      const Vocx=v.Voc*(1+v.b/100*(v.tmin-25)), Vmpx=v.Vmp*(1+v.g/100*(v.tmin-25)), Vmpn=v.Vmp*(1+v.g/100*(v.tmax-25));
+      const Nmax=Math.min(Math.floor(v.Umax/Vocx),Math.floor(v.mhi/Vmpx)), Nmin=Math.ceil(v.mlo/Vmpn), N=v.N, Iscm=1.25*v.Isc, rev=(v.Np-1)*Iscm;
+      const out=[{l:"Max module U<sub>oc</sub> (cold)",v:Vocx,u:"V"},{l:"Min module U<sub>mp</sub> (hot)",v:Vmpn,u:"V"},
+        {l:"Modules per string",v:Nmin<=Nmax?`${Nmin} – ${Nmax}`:"No valid string length",b:1}];
+      if(N>0){out.push({l:`String U<sub>oc,max</sub> (${N} modules)`,v:N*Vocx,u:"V"},{l:"String U<sub>mp</sub> hot / cold",v:`${fmt(N*Vmpn,"V")} / ${fmt(N*Vmpx,"V")}`},
+        {l:"Design check",v:N>=Nmin&&N<=Nmax?"✓ Within the inverter limits":N>Nmax?"✗ Too many modules — over-voltage risk when cold":"✗ Too few — falls below the MPPT window when hot",b:1});}
+      out.push({l:"Design short-circuit current I<sub>SC,max</sub>",v:Iscm,u:"A"},{l:"Possible reverse current",v:rev,u:"A"},{l:"String fuses",v:v.Np<3?"Not needed (fewer than 3 strings)":rev>v.Ir?`Needed (${fmt(rev,"A")} > ${fmt(v.Ir,"A")})`:"Not needed",b:1});
+      out.plot={Vocx,Vmpn,Vmpx,N,Umax:v.Umax,mlo:v.mlo,mhi:v.mhi};
+      return out;
+    }
+  },
+  ex:`<p>Module with U<sub>oc</sub> 49.5 V (β −0.27 %/K) and U<sub>mp</sub> 41.6 V (γ −0.35 %/K), cell temperatures −20 °C to 70 °C: U<sub>oc,max</sub> = 49.5 · (1 + 0.0027 · 45) ≈ 55.5 V, so at most ⌊1000/55.5⌋ = 18 modules; the cold MPP voltage (48.2 V) against the 850 V MPPT maximum limits it to <b>17</b>. Hot, U<sub>mp</sub> drops to 35.0 V, so at least ⌈200/35.0⌉ = <b>6</b>. A 16-module string reaches 888 V when cold. Three strings in parallel could feed 2 · 17.4 = 34.8 A into a faulty string — above 25 A, so string fuses are needed.</p>`,
+  text:`<p>PV module voltage rises as the cells get colder. The open-circuit voltage on a cold, bright morning — before the inverter starts — is the highest voltage the system sees, so the string must be short enough that it stays below the inverter's (and cables' and switches') maximum DC voltage.</p>
+  <p>On a hot day the MPP voltage falls; if the string is too short the inverter can no longer track the maximum power point and the yield drops. Between these limits, longer strings mean lower currents and fewer combiner connections.</p>
+  <p>IEC 62548 sets the design currents (1.25 × I<sub>SC</sub>) and requires overcurrent protection of strings when a fault in one string can be fed by the others with more than the module's reverse current rating — normally from three strings in parallel.</p>`,
+  tips:["Use the lowest recorded ambient temperature for T<sub>min</sub> (the cells are at ambient before sunrise).","Hot cell temperature is typically ambient + 25–35 K depending on mounting.","Bifacial modules: include the rear-side gain in the current calculation."]
+},
+{
+  id:"ev-charging", g:"Renewables & EV", t:"EV Charging Load",
+  kw:"ev charging electric vehicle charging point load demand factor diversity load management iec 60364-7-722 charger current",
+  intro:"Current per charging point and the total load of several chargers, with a demand factor or dynamic load management limit.",
+  f:[
+    ["I = P / (√3 · U · cos φ) &nbsp; (three-phase) &nbsp;&nbsp;&nbsp; I = P / (U<sub>0</sub> · cos φ) &nbsp; (single-phase)","Current per charging point"],
+    ["I<sub>total</sub> = N · I · g","Total current with demand factor g"],
+    ["P<sub>per car</sub> = P<sub>avail</sub> / N","Power per vehicle with load management sharing the available capacity"]
+  ],
+  vars:[["P","Charging power per point","W"],["U, U<sub>0</sub>","Line-to-line and phase voltage","V"],["N","Number of charging points","—"],["g","Demand factor (simultaneity)","—"],["P<sub>avail</sub>","Capacity reserved for charging","W"]],
+  calc:{
+    hint:"IEC 60364-7-722 assumes every charging point can be used at full power at the same time (g = 1) unless load management limits it.",
+    inputs:[
+      {k:"N",label:"Charging points N",p:false,def:10},
+      {k:"P",label:"Power per point",unit:"W",def:"11k"},
+      {k:"sys",label:"Connection",type:"select",options:[["3","Three-phase"],["1","Single-phase"]],def:"3"},
+      {k:"U",label:"Line voltage U",unit:"V",def:()=>S.voltage3},
+      {k:"pf",label:"Power factor",p:false,def:0.99},
+      {k:"g",label:"Demand factor g",p:false,def:1},
+      {k:"Iav",label:"Capacity available for charging",unit:"A",opt:1,def:100,hint:"Optional: load management limit"}
+    ],
+    compute(v){
+      if(!(v.N>0&&v.P>0&&v.U>0)) fail("Enter positive values."); pfCheck(v.pf);
+      const I=v.sys==="3"?v.P/(SQ3*v.U*v.pf):v.P/(v.U/SQ3*v.pf), It=v.N*I*v.g;
+      const out=[{l:"Current per point",v:I,u:"A",b:1},{l:"Total current",v:It,u:"A",b:1},{l:"Total power",v:v.N*v.P*v.g,u:"W"}];
+      if(v.Iav>0){const Pav=v.sys==="3"?SQ3*v.U*v.Iav*v.pf:v.U/SQ3*v.Iav*v.pf; out.push({l:"Power per vehicle with load management",v:Math.min(v.P,Pav/v.N),u:"W",b:1},{l:"Vehicles at full power",v:Math.min(v.N,Math.floor(v.Iav/I)),u:"",e:0});}
+      out.plot={I,N:v.N,g:v.g,Iav:v.Iav};
+      return out;
+    }
+  },
+  ex:`<p>Ten 11 kW three-phase chargers at 400 V: each draws 11 000 / (√3 · 400 · 0.99) ≈ <b>16 A</b>, all together about <b>160 A</b>. If only 100 A is available, dynamic load management gives each car about 6.9 kW when all ten charge, or six cars full power.</p>`,
+  text:`<p>An electric vehicle charges at a nearly constant, high power for hours, so charging points behave very differently from typical household loads. IEC 60364-7-722 therefore requires each charging point to have its own final circuit and assumes simultaneous full use unless a load management system limits the total.</p>
+  <p><b>Dynamic load management</b> measures the building's total load and shares the remaining capacity between the vehicles. It often avoids a larger supply or transformer, at the cost of longer charging times at peak.</p>
+  <p>Mode 3 charging points need an RCD of at least type A plus 6 mA DC fault detection, or a type B RCD, because the vehicle's charger can produce smooth DC fault currents.</p>`,
+  tips:["Single-phase 7.4 kW chargers draw 32 A on one phase — spread them across the phases.","Check the voltage drop and the selectivity with the upstream protection for the total current.","Bidirectional (V2G) chargers also feed power back — check generator connection rules."]
+},
 /* ---------------- REFERENCE ---------------- */
 {
   id:"reference", g:"Reference", t:"Units, Prefixes & Colour Code",
@@ -2168,6 +2454,13 @@ const STDS={
 "dc-short-circuit":[["IEC 61660-1","Short-circuit currents in d.c. auxiliary installations in power plants and substations – Calculation of short-circuit currents","Models for batteries, rectifiers, capacitors and DC motors"],["IEC 61660-2","Short-circuit currents in d.c. auxiliary installations – Calculation of effects","Thermal and mechanical effects of DC short circuits"],["IEEE 946","IEEE Recommended Practice for the Design of DC Power Systems for Stationary Applications","Battery short-circuit current and protection"],["IEEE 485","IEEE Recommended Practice for Sizing Lead-Acid Batteries for Stationary Applications","Battery data used in DC system design"]],
 "arc-flash-dc":[["NFPA 70E","Standard for Electrical Safety in the Workplace","Informative Annex D: DC incident energy (maximum power method) and PPE tables for DC equipment"],["IEEE 1584","IEEE Guide for Performing Arc-Flash Hazard Calculations","AC method only — DC is outside its scope"],["CSA Z462","Workplace electrical safety (Canada)","Annex with DC arc flash guidance, similar to NFPA 70E"],["IEC 61482-1-1 / -1-2","Live working – Protective clothing against the thermal hazards of an electric arc","Test methods and arc ratings for PPE"]],
 "earthing-system":[["IEEE 80","IEEE Guide for Safety in AC Substation Grounding","Grid resistance, GPR, tolerable touch and step voltages (Dalziel criterion)"],["IEC 61936-1","Power installations exceeding 1 kV a.c. – Common rules","Earthing systems and permissible touch voltages"],["EN 50522","Earthing of power installations exceeding 1 kV a.c.","Permissible touch voltage curve and design of earthing systems"],["IEEE 81","IEEE Guide for Measuring Earth Resistivity, Ground Impedance, and Earth Surface Potentials of a Grounding System","Wenner method and fall-of-potential tests"],["IEC 60364-5-54","Low-voltage electrical installations – Earthing arrangements and protective conductors","Earth electrodes in low-voltage installations"],["IEC/TS 60479-1","Effects of current on human beings and livestock","Body current thresholds behind tolerable voltages"]],
+"voltage-unbalance":[["IEC 61000-2-2","Electromagnetic compatibility – Compatibility levels for low-frequency conducted disturbances in public low-voltage power supply systems","2 % unbalance compatibility level"],["EN 50160","Voltage characteristics of electricity supplied by public electricity networks","Negative-sequence voltage ≤ 2 % (95 % of 10-min values)"],["IEC 61000-4-30","Testing and measurement techniques – Power quality measurement methods","How unbalance is measured"],["NEMA MG 1","Motors and Generators","Unbalance definition and motor derating curve"],["IEEE 1159","IEEE Recommended Practice for Monitoring Electric Power Quality","Unbalance definitions and monitoring"]],
+"flicker":[["IEC 61000-3-3","Limitation of voltage changes, voltage fluctuations and flicker in public low-voltage supply systems, for equipment with rated current ≤ 16 A","d_max, d_c, P_st and P_lt limits"],["IEC 61000-3-11","Same, for equipment with rated current ≤ 75 A subject to conditional connection","Limits and reference impedance for larger equipment"],["IEC 61000-4-15","Testing and measurement techniques – Flickermeter","Measuring P_st and P_lt"],["IEC TR 61000-3-7","Assessment of emission limits for fluctuating installations to MV, HV and EHV systems","Planning levels for flicker"],["IEEE 1453","IEEE Recommended Practice for the Analysis of Fluctuating Installations on Power Systems","Adopts the IEC flicker method"]],
+"transformer-loading":[["IEC 60076-7","Power transformers – Loading guide for mineral-oil-immersed power transformers","Hot-spot calculation, ageing rate and loading limits"],["IEEE C57.91","IEEE Guide for Loading Mineral-Oil-Immersed Transformers and Step-Voltage Regulators","Equivalent IEEE loading guide"],["IEC 60076-1","Power transformers – General","Losses and tolerances"],["IEC 60076-2","Power transformers – Temperature rise for liquid-immersed transformers","Rated temperature rises"],["EU 548/2014 (Ecodesign)","Commission Regulation on small, medium and large power transformers","Maximum losses / minimum efficiency"],["IEEE C57.110","IEEE Recommended Practice for Establishing Liquid-Immersed and Dry-Type Power and Distribution Transformer Capability When Supplying Nonsinusoidal Load Currents","Derating for harmonic loads"]],
+"generator-step-load":[["ISO 8528-5","Reciprocating internal combustion engine driven alternating current generating sets – Generating sets","Performance classes G1–G4 and transient response limits"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Generator ratings"],["IEEE 446","IEEE Recommended Practice for Emergency and Standby Power Systems (Orange Book)","Motor starting on generators and load acceptance"],["NFPA 110","Standard for Emergency and Standby Power Systems","Load acceptance requirements for emergency generators"],["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies","Motor starting on weak sources"]],
+"vfd-savings":[["IEC 61800-9-2","Adjustable speed electrical power drive systems – Ecodesign for power drive systems","IE/IES efficiency classes and part-load losses of drives"],["IEC 60034-30-1","Rotating electrical machines – Efficiency classes of line operated AC motors (IE code)","Motor efficiency classes"],["ISO 50001","Energy management systems","Framework for energy saving projects"],["EU 2019/1781","Ecodesign requirements for electric motors and variable speed drives","Minimum efficiency of motors and VSDs"]],
+"pv-string":[["IEC 62548-1","Photovoltaic (PV) arrays – Design requirements","Voltage and current ratings, string fuses, cable sizing"],["IEC 60364-7-712","Low-voltage electrical installations – Requirements for special installations – Solar photovoltaic (PV) power supply systems","Installation requirements for PV"],["IEC 61215","Terrestrial photovoltaic (PV) modules – Design qualification and type approval","Module ratings and STC"],["IEC 61730","Photovoltaic (PV) module safety qualification","Maximum system voltage and reverse current rating"],["IEC 62109","Safety of power converters for use in photovoltaic power systems","Inverter safety"]],
+"ev-charging":[["IEC 60364-7-722","Low-voltage electrical installations – Supplies for electric vehicles","Dedicated circuits, RCDs, demand factor"],["IEC 61851-1","Electric vehicle conductive charging system – General requirements","Charging modes and control pilot"],["IEC 62196 series","Plugs, socket-outlets, vehicle connectors and vehicle inlets","Type 2 and CCS connectors"],["IEC 62955","Residual direct current detecting device (RDC-DD) for mode 3 charging","6 mA DC fault detection"],["IEC 63110","Protocol for management of electric vehicles charging and discharging infrastructures","Load management communication"]],
 "short-circuit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
 "iec-60909":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The method used in this section"],["IEC TR 60909-1","… Factors for the calculation of short-circuit currents according to IEC 60909-0","Background to c, κ and K<sub>T</sub>"],["IEC TR 60909-2","… Data of electrical equipment for short-circuit current calculations","Typical impedance data for equipment"],["IEC 60909-3","… Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","Earth-fault currents and current through earth"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples to check calculations"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Forces on busbars and thermal effects"],["IEEE 551 / IEEE C37.010","IEEE Violet Book / Application guide for AC high-voltage circuit breakers rated on a symmetrical current basis","North American equivalent methods and breaker application"]],
 "iec-61363":[["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase a.c.","The method used in this section"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","General requirements for ship installations"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Use of short-circuit calculations for protection and selectivity"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore system design requirements"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X″<sub>d</sub>, X′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> are measured"],["IEEE 45.1","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","Shipboard design practice, including fault calculations"]],
@@ -2862,16 +3155,16 @@ function LOGPLOT(o,cap){
   for(let d=Math.ceil(x0);d<=Math.floor(x1);d++) b+=P(`M${X(10**d).toFixed(1)} 22V190`,"m thin dash")+T(X(10**d),206,fmt(10**d,o.xu||""),"ts m");
   for(let d=Math.ceil(y0);d<=Math.floor(y1);d++) b+=T(64,Y(10**d)+4,fmt(10**d,o.yu||""),"ts m","end");
   (o.vx||[]).forEach(([x,l,c])=>{b+=P(`M${X(x).toFixed(1)} 22V190`,c||"dash a")+T(X(x)+4,34,l,"ts ta","start");});
-  o.curves.forEach(([fn,c])=>{let d="",pen=false; for(let i=0;i<=300;i++){const xv=10**(x0+(x1-x0)*i/300), yv=fn(xv); if(isFinite(yv)&&yv>0){d+=(pen?"L":"M")+X(xv).toFixed(1)+" "+Y(yv).toFixed(1);pen=true;} else pen=false;} b+=P(d,c);});
-  (o.pts||[]).forEach(([x,y,l])=>{if(isFinite(y)) b+=`<circle class="accf" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="5"/>`+T(X(x)+8,Y(y)-6,l,"ts ta","start");});
+  o.curves.forEach(([fn,c])=>{let d="",pen=false; for(let i=0;i<=300;i++){const xv=10**(x0+(x1-x0)*i/300), yv=fn(xv); if(isFinite(yv)&&yv>0&&lx(yv)>=y0-1e-9&&lx(yv)<=y1+1e-9){d+=(pen?"L":"M")+X(xv).toFixed(1)+" "+Y(yv).toFixed(1);pen=true;} else pen=false;} b+=P(d,c);});
+  (o.pts||[]).forEach(([x,y,l,dy])=>{if(isFinite(y)) b+=`<circle class="accf" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="5"/>`+T(X(x)+8,Y(y)+(dy||-6),l,"ts ta","start");});
   const leg=o.curves.filter(c=>c[2]); if(leg.length) b+=LEG(80,244,leg.map(c=>[c[1],c[2]]),190);
   return FIG(520,leg.length?256:230,b,cap);
 }
 
 FIGS["cable-ampacity"]={
   fig:FIG(520,190,`<rect class="w fs" x="40" y="60" width="200" height="80" rx="6"/>`+[90,140,190].map(x=>`<circle class="w bg" cx="${x}" cy="100" r="22"/><circle class="dot" cx="${x}" cy="100" r="9" opacity=".75"/>`).join("")+
-    [70,110,150,190].map(x=>P(`M${x} 52q4 -8 0 -16t0 -16`,"a")).join("")+T(140,170,"grouped cables heat each other","ts m")+T(250,40,"ambient θ_amb","ts ta","start")+
-    T(300,82,"I_B ≤ I_n ≤ I_z","tm","start")+T(300,112,"I_2 ≤ 1.45 · I_z","tm","start")+T(300,142,"I_z = I_0 · k_θ · k_g","tm","start"),
+    [70,110,150,190].map(x=>P(`M${x} 52q4 -8 0 -16t0 -16`,"a")).join("")+T(140,170,"grouped cables heat each other","ts m")+T(250,40,"ambient temperature","ts ta","start")+
+    T(300,82,"I_B ≤ I_n ≤ I_z","tm","start")+T(300,112,"I_2 ≤ 1.45 · I_z","tm","start")+T(300,142,"I_z = I_0 · kθ · kg","tm","start"),
     "The tabulated capacity I₀ is reduced for higher ambient temperature and for neighbouring cables; the protective device must fit between load and cable."),
   dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["I_B (load)",p.IB,"A"],["I_n (device)",p.In,"A"],["I_z (cable)",p.Iz,"A",1],["I_2 (device trips)",p.I2,"A"],["1.45 · I_z",p.lim,"A",1]],
     p.IB<=p.In&&p.In<=p.Iz&&p.I2<=p.lim+1e-9?"All conditions met: the device sits between the load current and the cable's capacity.":"A condition is not met — compare the bars.");}
@@ -2880,10 +3173,10 @@ FIGS["cable-ampacity"]={
 FIGS["cable-adiabatic"]={
   fig:(()=>{const X=t=>70+t*390, Y=th=>190-th/260*165;
     return FIG(520,215,P("M70 22V190H470","m")+T(66,16,"conductor temperature","ts m","start")+T(470,206,"time","ts m","end")+
-      P(`M70 ${Y(160)}H470`,"dash")+T(466,Y(160)-5,"θ_f (insulation limit)","ts","end")+P(`M70 ${Y(70)}H180`,"dash m")+T(76,Y(70)-5,"θ_i (operating)","ts m","start")+
+      P(`M70 ${Y(160)}H470`,"dash")+T(466,Y(160)-5,"final limit θf (insulation)","ts","end")+P(`M70 ${Y(70)}H180`,"dash m")+T(76,Y(70)-5,"operating θi","ts m","start")+
       P(`M70 ${Y(70)}H180L${X(0.62)} ${Y(150)}H470`,"a thick2")+P(`M180 190V${Y(70)}M${X(0.62)} 190V${Y(150)}`,"dash m thin")+AR(180,182,X(0.62),182,1,1)+T((180+X(0.62))/2,176,"fault: I² · t","ts ta"),
-      "During a short circuit the conductor heats almost without losing heat (adiabatic). The fault must be cleared before it reaches θ_f.");})(),
-  dfig(v,res){const p=res.plot; if(!p) return ""; const lim=I=>(p.k*p.S/I)**2, Ifault=p.I||Math.sqrt(p.I2t/0.01);
+      "During a short circuit the conductor heats almost without losing heat (adiabatic). The fault must be cleared before it reaches its limit θf.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const lim=I=>{const t=(p.k*p.S/I)**2; return t<=5?t:NaN;}, Ifault=p.I||Math.sqrt(p.I2t/0.01);
     return LOGPLOT({x:[100,1e6],y:[0.001,10],xl:"fault current",yl:"time (s)",xu:"A",yu:"s",curves:[[lim,"a thick2",`withstand of ${p.S} mm²`]],
       pts:p.I?[[p.I,p.t,`fault: ${fmt(p.I,"A")}, ${fmt(p.t,"s")}`]]:[], vx:[]},
       p.I?"The cable survives faults below the line. A point above the line means the protection is too slow for this cross-section.":"Withstand line of the chosen cross-section (time limited to the adiabatic range).");}
@@ -2891,16 +3184,16 @@ FIGS["cable-adiabatic"]={
 
 FIGS["loop-impedance"]={
   fig:FIG(520,215,`<circle class="w" cx="70" cy="80" r="26"/>`+STAR(70,80,16)+T(70,40,"transformer","ts m")+P("M70 106V150")+GND(70,150)+T(84,130,"N–PE","ts m","start")+
-    P("M96 70H420V95")+`<rect class="w bg" x="380" y="95" width="80" height="60" rx="4"/>`+T(420,172,"equipment","ts m")+BOLT(420,125)+P("M420 155V185H70V170")+
-    AR(180,62,250,62,1)+T(215,54,"R_1 (phase)","ts ta")+AR(250,193,180,193,1)+T(215,208,"R_2 (PE)","ts ta")+T(140,98,"Z_e","ts ta")+T(290,125,"fault to the metal case","ts","start"),
+    P("M96 70H420V95")+`<rect class="w bg" x="380" y="95" width="80" height="60" rx="4"/>`+T(468,130,"equipment","ts m","start")+BOLT(420,125)+P("M420 155V185H70V170")+
+    AR(180,62,250,62,1)+T(215,54,"R_1 (phase)","ts ta")+AR(250,193,180,193,1)+T(215,208,"R_2 (PE)","ts ta")+T(140,98,"Z_e","ts ta")+T(372,125,"fault to the case","ts","end"),
     "The earth fault current flows out through the phase conductor, through the fault to the case, and back through the protective conductor."),
   dfig(v,res){const p=res.plot; if(!p) return ""; const Lm=Math.max(p.L*1.6,(p.Lmax>0?p.Lmax:0)*1.25,10), X=l=>70+l/Lm*390, zmax=Math.max(p.Ze+p.perm*Lm,p.Zmax)*1.1, Y=z=>190-z/zmax*165;
     let b=P("M70 22V190H460","m")+T(66,16,"Zs (Ω)","ts m","start")+T(460,224,"cable length (m)","ts m","end");
     const sx=NICE(Lm/5); for(let l=0;l<=Lm;l+=sx) b+=P(`M${X(l)} 190v5`,"m")+T(X(l),206,fmt(l,"",0),"ts m");
     const sy=NICE(zmax/4); for(let z=0;z<=zmax;z+=sy) b+=T(64,Y(z)+4,fmt(z,"",0),"ts m","end");
-    b+=P(`M70 ${Y(p.Zmax).toFixed(1)}H460`,"dash")+T(456,Y(p.Zmax)-5,`Zs max = ${fmt(p.Zmax,"Ω")}`,"ts","end")+P(`M70 ${Y(p.Ze).toFixed(1)}L460 ${Y(p.Ze+p.perm*Lm).toFixed(1)}`,"a thick2");
+    b+=P(`M70 ${Y(p.Zmax).toFixed(1)}H460`,"dash")+T(76,Y(p.Zmax)-5,`Zs max = ${fmt(p.Zmax,"Ω")}`,"ts","start")+P(`M70 ${Y(p.Ze).toFixed(1)}L460 ${Y(p.Ze+p.perm*Lm).toFixed(1)}`,"a thick2");
     if(p.Lmax>0&&p.Lmax<=Lm) b+=`<circle class="dot" cx="${X(p.Lmax).toFixed(1)}" cy="${Y(p.Zmax).toFixed(1)}" r="4.5"/>`+T(X(p.Lmax)+6,Y(p.Zmax)+18,`L max ≈ ${fmt(p.Lmax,"m",0)}`,"ts","start");
-    b+=`<circle class="accf" cx="${X(p.L).toFixed(1)}" cy="${Y(p.Ze+p.perm*p.L).toFixed(1)}" r="5"/>`+T(X(p.L)+8,Y(p.Ze+p.perm*p.L)-8,"your circuit","ts ta","start");
+    b+=`<circle class="accf" cx="${X(p.L).toFixed(1)}" cy="${Y(p.Ze+p.perm*p.L).toFixed(1)}" r="5"/>`+T(X(p.L)+8,Y(p.Ze+p.perm*p.L)+18,"your circuit","ts ta","start");
     return FIG(520,232,b,"Loop impedance grows with cable length. Below the dashed line the device disconnects in time.");}
 };
 
@@ -2911,12 +3204,12 @@ FIGS["protection-coordination"]={
     "Two overcurrent relays in series. Both see the fault current; time grading makes the downstream one operate first."),
   dfig(v,res){const p=res.plot; if(!p) return ""; const lo=Math.min(p.isd,p.isu), x=[lo,Math.max(p.I*3,lo*40)];
     return LOGPLOT({x,y:[0.01,100],xl:"current",yl:"time (s)",xu:"A",yu:"s",curves:[[I=>relayT(p.cd,p.td,I/p.isd),"thick2","downstream R1"],[I=>relayT(p.cu,p.tu,I/p.isu),"a thick2","upstream R2"]],
-      pts:[[p.I,p.t1,`R1: ${fmt(p.t1,"s")}`],[p.I,p.t2,`R2: ${fmt(p.t2,"s")}`]],vx:[[p.I,`fault ${fmt(p.I,"A")}`,"dash m"]]},
+      pts:[[p.I,p.t1,`R1: ${fmt(p.t1,"s")}`,18],[p.I,p.t2,`R2: ${fmt(p.t2,"s")}`]],vx:[[p.I,`fault ${fmt(p.I,"A")}`,"dash m"]]},
       "Time–current curves of both relays (log–log). At the fault current the vertical gap between them is the grading margin.");}
 };
 
 FIGS["per-unit"]={
-  fig:FIG(520,190,ACS(50,80)+T(50,124,"network","ts m")+T(50,140,"S″_kQ","ts ta")+P("M68 80H110")+`<circle class="w" cx="125" cy="80" r="16"/><circle class="w" cx="147" cy="80" r="16"/>`+T(136,124,"transformer","ts m")+T(136,140,"S_rT, u_k","ts ta")+
+  fig:FIG(520,190,ACS(50,80)+T(50,124,"network","ts m")+T(50,140,"S_k","ts ta")+P("M68 80H110")+`<circle class="w" cx="125" cy="80" r="16"/><circle class="w" cx="147" cy="80" r="16"/>`+T(136,124,"transformer","ts m")+T(136,140,"S_rT, u_k","ts ta")+
     P("M163 80H230")+P("M230 55V105","bus")+P("M230 80H300")+RH(320,80)+P("M340 80H400")+T(320,124,"cable","ts m")+T(320,140,"Z_L","ts ta")+BOLT(412,80)+T(412,124,"fault","ts m")+
     T(260,174,"every element → p.u. on one base, then add in series","ts ta"),
     "Each element is expressed on the same base power; the transformer ratio disappears from the calculation."),
@@ -2929,13 +3222,13 @@ FIGS["busbar-forces"]={
     [70,350].map(x=>P(`M${x} 30V160`,"thick")).join("")+T(70,178,"support","ts m")+T(350,178,"support","ts m")+AR(70,22,350,22,0,1)+T(210,16,"span l","ts")+
     AR(380,47,380,97,1,1)+T(388,76,"a_m","ts ta","start")+AR(210,88,210,72,1)+AR(210,112,210,128,1)+T(420,120,"F ∝ i_p² · l / a_m","tm","start"),
     "The peak short-circuit current pushes the bars apart; each bar bends like a beam between its supports."),
-  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["Bending stress σ_m",p.sig,"N/mm²",1],["Permissible q·R_p0.2",p.lim,"N/mm²"],["Span used (mm)",p.l,""],["Max. span (mm)",p.lmax,"",1]],
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["Stress, % of permissible",p.sig/p.lim*100,"%",1],["Span, % of max. span",p.l/p.lmax*100,"%",1],["Limit",100,"%"]],
     p.sig<=p.lim?"Stress within the permissible value.":"Over-stressed — the bending stress exceeds the permissible value.");}
 };
 
 FIGS["dc-short-circuit"]={
-  fig:FIG(520,190,BAT(60,95)+T(60,140,"battery E_B","ts m")+P("M60 89V50H140")+RH(160,50)+T(160,36,"R_B","ts ta")+P("M180 50H230")+`<path class="w" d="M230 50c6-12 14-12 14 0c0-12 14-12 14 0c0-12 14-12 14 0"/>`+T(251,36,"L","ts ta")+
-    P("M272 50H320")+RH(340,50)+T(340,36,"R_c (cable)","ts ta")+P("M360 50H420V75")+BOLT(420,95)+P("M420 115V140H60V101")+T(420,160,"fault","ts m")+AR(300,140,200,140,1)+T(250,158,"I_k","ts ta"),
+  fig:FIG(520,190,BAT(60,95)+T(34,100,"E_B","ts ta","end")+T(60,160,"battery","ts m")+P("M60 89V50H140")+RH(160,50)+T(160,36,"R_B","ts ta")+P("M180 50H230")+`<path class="w" d="M230 50c6-12 14-12 14 0c0-12 14-12 14 0c0-12 14-12 14 0"/>`+T(251,36,"L","ts ta")+
+    P("M272 50H320")+RH(340,50)+T(340,36,"R_c (cable)","ts ta")+P("M360 50H420V75")+BOLT(420,95)+P("M420 115V140H60V101")+T(440,100,"fault","ts m","start")+AR(300,140,200,140,1)+T(250,158,"I_k","ts ta"),
     "A battery is a voltage source with internal resistance; the cables add resistance and the loop adds inductance."),
   dfig(v,res){const p=res.plot; if(!p) return ""; const tm=5*p.tau, X=t=>70+t/tm*380, Y=i=>190-i/(p.Ik*1.1)*165;
     let b=P("M70 22V190H460","m")+T(66,16,"current","ts m","start")+T(460,224,"time","ts m","end")+P(`M70 ${Y(p.Ik).toFixed(1)}H460`,"dash m")+T(456,Y(p.Ik)-5,`I_k = ${fmt(p.Ik,"A")}`,"ts","end");
@@ -2947,20 +3240,98 @@ FIGS["dc-short-circuit"]={
 
 FIGS["arc-flash-dc"]={
   fig:(()=>{const X=i=>70+i*380, Y=u=>190-u*165; let d="",dp=""; for(let k=0;k<=100;k++){const i=k/100; d+=(k?"L":"M")+X(i)+" "+Y(1-i).toFixed(1); dp+=(k?"L":"M")+X(i)+" "+Y(4*i*(1-i)).toFixed(1);}
-    return FIG(520,232,P("M70 22V190H460","m")+T(66,16,"arc voltage / power","ts m","start")+T(460,224,"arc current (fraction of I_bf)","ts m","end")+P(d,"thick2")+P(dp,"a thick2")+
+    return FIG(520,256,P("M70 22V190H460","m")+T(66,16,"arc voltage / power","ts m","start")+T(460,224,"arc current (fraction of I_bf)","ts m","end")+P(d,"thick2")+P(dp,"a thick2")+
       P(`M${X(0.5)} 190V${Y(1)}`,"dash")+`<circle class="accf" cx="${X(0.5)}" cy="${Y(1)}" r="5"/>`+T(X(0.5)+8,Y(1)-6,"max power: ½V · ½I_bf","ts ta","start")+T(X(0.5),206,"0.5","ts m")+T(X(1),206,"1","ts m")+
       LEG(80,244,[["thick2","arc voltage"],["a thick2","arc power"]],190),"Arc power is largest when the arc takes half the system voltage — the worst case the method assumes.");})(),
   dfig(v,res){const p=res.plot; if(!p) return ""; return EPLOT([[p.Efn,"a thick2"]],p.D,[[p.Db,"boundary "+fmt(p.Db/1000,"m",0)]],"Incident energy against distance; it falls with the square of the distance.",100);}
 };
 
 FIGS["earthing-system"]={
-  fig:(()=>{let b=P("M30 80H490","m")+T(34,72,"ground surface","ts m","start");
-    b+=P("M180 80V150","thick2")+P("M150 95H330","thick2")+P("M300 80V150","thick2")+T(240,112,"earth electrode","ts m");
-    let d=""; for(let k=0;k<=60;k++){const x=30+k*460/60, dist=Math.abs(x-240), u=dist<70?1:Math.min(1,70/dist); d+=(k?"L":"M")+x.toFixed(1)+" "+(70-u*45).toFixed(1);} b+=P(d,"a thick2")+T(470,30,"surface potential","ts ta","end");
-    b+=AR(240,22,240,68,0,1)+T(246,40,"GPR","ts","start")+P("M340 25V45","dash")+P("M340 45H420","dash")+T(380,60,"touch","ts","middle")+P("M400 52V60M440 57V62","dash m")+T(440,180,"step = between the feet","ts m","end")+T(60,180,"touch = hand to feet","ts m","start");
-    return FIG(520,200,b,"During an earth fault the electrode rises to the GPR; the ground potential falls with distance, causing touch and step voltages.");})(),
+  fig:(()=>{const u=x=>{const d=Math.abs(x-240); return d<=60?1:60/d;}, Y=v=>140-v*100; let d=""; for(let k=0;k<=92;k++){const x=30+k*5; d+=(k?"L":"M")+x+" "+Y(u(x)).toFixed(1);}
+    let b=P("M30 140H490","dash m")+T(486,134,"remote earth","ts m","end")+P("M30 160H490","m")+T(34,176,"ground surface","ts m","start")+P("M180 160V190M300 160V190","thick2")+P("M180 168H300","thick2")+T(240,186,"electrode","ts m");
+    b+=P(d,"a thick2")+T(36,Y(u(36))-8,"surface potential","ts ta","start")+AR(220,Y(1)+2,220,140,0,1)+T(226,Y(0.5),"GPR","ts","start");
+    b+=AR(330,Y(1),330,Y(u(330)),1,1)+P(`M300 ${Y(1)}H340`,"dash m")+T(338,Y(0.83),"touch","ts ta","start");
+    b+=`<circle class="dot" cx="400" cy="${Y(u(400)).toFixed(1)}" r="3.5"/><circle class="dot" cx="440" cy="${Y(u(440)).toFixed(1)}" r="3.5"/>`+T(420,Y(u(420))-14,"step","ts","middle");
+    return FIG(520,210,b,"During an earth fault the electrode rises to the GPR. The potential at the surface falls with distance: touch voltage is hand-to-feet, step voltage is between the feet.");})(),
   dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["GPR",p.GPR,"V",1],["Tolerable touch",p.Et,"V"],["Tolerable step",p.Es,"V"]],
     p.GPR<=p.Et?"GPR is below the tolerable touch voltage.":"GPR exceeds the tolerable touch voltage — check actual mesh and step voltages.");}
+};
+
+/* generic x–y line plot: o={x:[x0,x1], y:[y0,y1], xl, yl, xf:fmt fn, yf:fmt fn, curves:[[fn,cls,label]], hl:[[y,label]], vl:[[x,label]], pts:[[x,y,label]]} */
+function XYPLOT(o,cap){
+  const [x0,x1]=o.x,[y0,y1]=o.y, X=x=>70+(x-x0)/(x1-x0)*390, Y=y=>Math.max(20,Math.min(192,190-(y-y0)/(y1-y0)*168));
+  let b=P("M70 22V190H460","m")+T(66,14,o.yl,"ts m","start")+T(460,224,o.xl,"ts m","end");
+  const sx=NICE((x1-x0)/5); for(let x=Math.ceil(x0/sx)*sx;x<=x1+1e-9;x+=sx) b+=P(`M${X(x).toFixed(1)} 190v5`,"m")+T(X(x).toFixed(1),206,(o.xf||(z=>fmt(z,"",0)))(x),"ts m");
+  const sy=NICE((y1-y0)/4); for(let y=Math.ceil(y0/sy)*sy;y<=y1+1e-9;y+=sy) b+=T(64,Y(y)+4,(o.yf||(z=>fmt(z,"",0)))(y),"ts m","end");
+  (o.hl||[]).forEach(([y,l])=>{b+=P(`M70 ${Y(y).toFixed(1)}H460`,"dash")+T(456,Y(y)-5,l,"ts","end");});
+  (o.vl||[]).forEach(([x,l])=>{b+=P(`M${X(x).toFixed(1)} 22V190`,"dash m")+T(X(x)+4,34,l,"ts","start");});
+  o.curves.forEach(([fn,c])=>{let d="",pen=false; for(let i=0;i<=200;i++){const x=x0+(x1-x0)*i/200, y=fn(x); if(isFinite(y)&&y>=y0-1e-9&&y<=y1+1e-9){d+=(pen?"L":"M")+X(x).toFixed(1)+" "+Y(y).toFixed(1);pen=true;} else pen=false;} b+=P(d,c);});
+  (o.pts||[]).forEach(([x,y,l])=>{const r=X(x)>360; b+=`<circle class="accf" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="5"/>`+T(X(x)+(r?-10:8),Y(y)+(r?-10:18),l,"ts ta",r?"end":"start");});
+  const leg=o.curves.filter(c=>c[2]); if(leg.length) b+=LEG(80,244,leg.map(c=>[c[1],c[2]]),190);
+  return FIG(520,leg.length?256:230,b,cap);
+}
+
+FIGS["voltage-unbalance"]={
+  fig:(()=>{const pt=(a,r)=>[a,r]; const ph=(cx,cy,r,rot,sc,cls)=>[0,120,240].map(k=>{const t=(rot-k)*Math.PI/180;return AR(cx,cy,cx+r*sc[k/120]*Math.cos(t),cy-r*sc[k/120]*Math.sin(t),cls);}).join("");
+    return FIG(520,200,ph(90,100,60,90,[1.1,0.9,1],0)+T(90,190,"unbalanced","ts m")+T(165,105,"=","tl")+ph(240,100,60,90,[1,1,1],0)+T(240,190,"positive sequence U₁","ts m")+T(315,105,"+","tl")+
+      [0,120,240].map(k=>{const t=(90+k)*Math.PI/180;return AR(390,100,390+18*Math.cos(t),100-18*Math.sin(t),1);}).join("")+T(390,190,"negative sequence U₂","ts ta")+T(470,105,"VUF = U₂/U₁","ts","middle"),
+      "Any unbalanced set splits into a balanced forward set and a small backward-rotating set; VUF compares the two.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const der=u=>{const N=p.NEMA; if(u>5) return NaN; for(let k=1;k<N.length;k++) if(u<=N[k][0]) return N[k-1][1]+(N[k][1]-N[k-1][1])*(u-N[k-1][0])/(N[k][0]-N[k-1][0]);};
+    return XYPLOT({x:[0,5],y:[0.7,1.02],xl:"voltage unbalance (%)",yl:"motor derating factor",yf:z=>z.toFixed(2),curves:[[der,"a thick2"]],vl:[[2,"2 % limit"]],pts:isFinite(p.der)?[[p.lvur,p.der,`${fmt(p.lvur,"%",0)} → ${p.der.toFixed(2)}`]]:[]},
+      "NEMA MG 1 derating curve (approximate) with your unbalance marked.");}
+};
+
+FIGS["flicker"]={
+  fig:(()=>{const X=t=>70+t*380, Y=u=>40+(1-u)*2200; let d="M70 "+Y(1);
+    d+=`H${X(0.2)}L${X(0.2)} ${Y(0.96)}L${X(0.35)} ${Y(0.975)}L${X(0.5)} ${Y(0.993)}H460`;
+    return FIG(520,190,P(d,"a thick2")+P(`M70 ${Y(1)}H460`,"dash m")+AR(X(0.2)-12,Y(1),X(0.2)-12,Y(0.96),0,1)+T(X(0.2)-16,Y(0.98)+4,"d_max","ts","end")+AR(440,Y(1),440,Y(0.993),0,1)+T(436,Y(0.993)+4,"d_c","ts","end")+
+      T(X(0.2),Y(0.96)+18,"load switched on","ts m")+T(70,175,"time →","ts m","start")+T(66,Y(1)+4,"U","ts m","end"),"A load step causes a large initial change d_max and a smaller lasting change d_c.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const r=[["d_max",p.dmax,"%",1],["limit d_max",p.lim,"%"]]; if(isFinite(p.dc)) r.push(["d_c",p.dc,"%",1],["limit d_c",3.3,"%"]);
+    return BARS(r,"Relative voltage changes compared with the IEC 61000-3-3 limits.");}
+};
+
+FIGS["transformer-loading"]={
+  fig:FIG(520,200,`<rect class="w bg" x="150" y="40" width="220" height="130" rx="6"/>`+P("M150 70H370","dash m")+T(260,60,"oil","ts m")+`<rect class="w bg" x="195" y="80" width="40" height="80"/><rect class="w bg" x="285" y="80" width="40" height="80"/>`+
+    `<circle class="accf" cx="215" cy="88" r="6"/>`+T(140,92,"hot spot","ts ta","end")+T(380,58,"top oil","ts","start")+T(380,110,"P₀ in the core","ts","start")+T(380,130,"K²·P_k in the windings","ts","start")+T(260,188,"θₕ = θₐ + Δθₒ + H · g · Kʸ","ts m"),
+    "The hot spot is the hottest point of the winding; it sets how fast the insulation ages."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const emin=Math.min(p.eta(0.15),p.eta(1.4))*100;
+    return XYPLOT({x:[0,1.4],y:[Math.floor(emin*2)/2,100],xl:"load factor K",yl:"efficiency (%)",xf:z=>z.toFixed(1),yf:z=>z.toFixed(1),curves:[[k=>k>0.03?p.eta(k)*100:NaN,"a thick2"]],
+      vl:[[p.Ko,"max η"]],pts:[[p.K,p.eta(p.K)*100,`η ${(p.eta(p.K)*100).toFixed(2)} %, θh ${fmt(p.hs(p.K),"°C",0)}`]]},"Efficiency against load; it peaks where load losses equal no-load losses.");}
+};
+
+FIGS["generator-step-load"]={
+  fig:(()=>{const X=t=>70+t*380, Y=u=>30+(1.05-u)*500; let d=`M70 ${Y(1)}H${X(0.2)}L${X(0.2)} ${Y(0.82)}`; for(let k=0;k<=60;k++){const t=0.2+k*0.8/60; d+=`L${X(t).toFixed(1)} ${Y(1-0.18*Math.exp(-(t-0.2)/0.12)*Math.cos((t-0.2)*8)).toFixed(1)}`;}
+    return FIG(520,200,P(d,"a thick2")+P(`M70 ${Y(1)}H460`,"dash m")+AR(X(0.2)-12,Y(1),X(0.2)-12,Y(0.82),0,1)+T(X(0.2)-16,Y(0.91),"ΔU","ts","end")+T(X(0.2)+8,Y(0.82)+14,"step load switched on","ts m","start")+
+      T(X(0.65),Y(1)-8,"regulator restores the voltage","ts m")+T(70,190,"time →","ts m","start"),"The dip is set by the generator reactance; the voltage regulator then recovers it.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const xm=Math.max(p.S,p.SG*p.d/(p.xd*(1-p.d)))*1.4, dip=S=>p.xd*S/(p.SG+p.xd*S)*100;
+    return XYPLOT({x:[0,xm],y:[0,Math.max(dip(xm),p.d*100)*1.1],xl:"step load (kVA)",yl:"voltage dip (%)",xf:z=>fmt(z/1000,"",0),curves:[[dip,"a thick2"]],hl:[[p.d*100,`criterion ${fmt(p.d*100,"%",0)}`]],pts:[[p.S,p.dip*100,`${fmt(p.dip*100,"%",0)}`]]},
+      "Voltage dip against step size for this generator.");}
+};
+
+FIGS["vfd-savings"]={
+  fig:FIG(520,190,`<circle class="w bg" cx="100" cy="100" r="34"/>`+T(100,105,"pump","ts")+P("M134 100H260")+`<path class="w bg" d="M240 86l20 14l-20 14zM280 86l-20 14l20 14z"/>`+T(260,74,"throttle valve","ts m")+P("M280 100H440")+AR(400,100,440,100,1)+T(420,90,"flow","ts ta")+
+    `<rect class="w bg" x="70" y="150" width="60" height="24" rx="3"/>`+T(100,167,"VFD","ts ta")+P("M100 150V134","dash")+T(260,150,"throttling wastes the excess head","ts m")+T(260,168,"a VFD lowers the speed: P ∝ n³","ts ta"),
+    "Two ways to reduce flow: close a valve, or slow the pump down."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const pc=f=>q=>f(q)/p.Pr*100;
+    return XYPLOT({x:[0.2,1],y:[0,105],xl:"flow (fraction of rated)",yl:"power (% of rated)",xf:z=>z.toFixed(1),curves:[[pc(p.Pt),"thick2","throttling"],[pc(p.Pv),"a thick2","VFD"]],vl:[[p.q,"your flow"]],
+      pts:[[p.q,pc(p.Pv)(p.q),`${fmt(pc(p.Pv)(p.q),"%",0)}`],[p.q,pc(p.Pt)(p.q),`${fmt(pc(p.Pt)(p.q),"%",0)}`]]},"The gap between the curves at your flow is the saving.");}
+};
+
+FIGS["pv-string"]={
+  fig:FIG(520,190,[0,1,2,3].map(k=>`<rect class="w bg" x="${40+k*70}" y="60" width="56" height="70" rx="3"/>`+P(`M${40+k*70} 83h56M${40+k*70} 106h56M${68+k*70} 60v70`,"thin m")+(k<3?P(`M${96+k*70} 95h14`):"")).join("")+
+    T(180,48,"N modules in series","ts m")+P("M306 95H360")+`<rect class="w bg" x="360" y="70" width="90" height="50" rx="4"/>`+T(405,100,"inverter","ts")+T(405,140,"U_max, MPPT window","ts ta")+
+    T(180,160,"cold → highest U_oc","ts","middle")+T(180,178,"hot → lowest U_mp","ts","middle"),
+    "Module voltages add in series and change with temperature; the string must fit the inverter's limits in all weather."),
+  dfig(v,res){const p=res.plot; if(!p||!(p.N>0)) return ""; return BARS([["U_oc cold",p.N*p.Vocx,"V",1],["inverter max",p.Umax,"V"],["U_mp cold",p.N*p.Vmpx,"V"],["MPPT max",p.mhi,"V"],["U_mp hot",p.N*p.Vmpn,"V",1],["MPPT min",p.mlo,"V"]],
+    `String of ${p.N} modules compared with the inverter limits.`);}
+};
+
+FIGS["ev-charging"]={
+  fig:FIG(520,190,P("M60 40V160","bus")+T(60,30,"supply","ts m")+[0,1,2,3].map(k=>P(`M60 ${55+k*30}H180`)+`<rect class="w bg" x="180" y="${45+k*30}" width="34" height="20" rx="3"/>`+T(197,60+k*30,"EV","ts")).join("")+
+    `<rect class="w bg" x="300" y="70" width="150" height="56" rx="4"/>`+T(375,94,"load management","ts ta")+T(375,112,"shares the capacity","ts m")+P("M214 95H300","dash"),
+    "Each charging point has its own circuit; load management limits the total current."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return XYPLOT({x:[0,p.N],y:[0,p.N*p.I*1.1],xl:"cars charging at full power",yl:"total current (A)",curves:[[n=>n*p.I,"a thick2"]],
+      hl:p.Iav>0?[[p.Iav,`available ${fmt(p.Iav,"A",0)}`]]:[],pts:[[p.N*p.g,p.N*p.g*p.I,`${fmt(p.N*p.g*p.I,"A",0)}`]]},"Total current grows with the number of cars charging at once.");}
 };
 
 /* ---- Motor starting engine & figures ---- */
@@ -3104,11 +3475,13 @@ const CAT_INFO={
   "Protection":"Overcurrent protection coordination: grading inverse-time relays so the device nearest the fault trips first.",
   "Short-Circuit Calculations":"Fault currents to IEC 60909 for utility-fed systems and IEC 61363 for ships and offshore units.",
   "Arc Flash":"Incident energy and arc flash boundaries with IEEE 1584-2018, the Lee method and the Doughty–Neal–Floyd method.",
-  "Harmonics":"Harmonic studies to IEEE 3002.8: distortion and IEEE 519 limits, resonance and tuned filters.",
+  "Harmonics & Power Quality":"Harmonic studies to IEEE 3002.8 (distortion, IEEE 519 limits, resonance, tuned filters), voltage unbalance, voltage changes and flicker.",
   "Grounding & Earthing":"How the system neutral is connected to earth — charging current, grounding resistors, Petersen coils — and earth electrodes with touch and step voltages.",
   "Motor Starting":"Motor-starting studies to IEEE 3002.7: voltage dip, starting methods and acceleration time.",
   "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability, radial feeders and transformer taps.",
-  "Energy":"Energy use and running cost, and how long a battery can supply a load.",
+  "Equipment":"Transformer losses, efficiency and ageing, and generator voltage dip when loads are switched on.",
+  "Energy":"Energy use and running cost, battery runtime, and savings from speed-controlled pumps and fans.",
+  "Renewables & EV":"PV string sizing for the inverter voltage window, and the load of electric vehicle charging.",
   "Reference":"Metric prefixes, quantities and units, and the resistor colour code."
 };
 // Parent sections that group several categories (Overview → parent → category → calculation)
