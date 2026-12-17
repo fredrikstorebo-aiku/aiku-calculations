@@ -97,7 +97,7 @@ table{border-collapse:collapse;width:100%;font-size:.93rem}
 td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-weight:600;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
 .vars{margin-top:12px}
-.vars .sym{font-family:"Cambria Math","Times New Roman",serif;font-size:1.05rem;width:70px}
+.vars .sym{font-family:"Cambria Math","Times New Roman",serif;font-size:1.05rem;width:1%;min-width:60px;white-space:nowrap;padding-right:22px}
 .vars .unit{color:var(--muted);white-space:nowrap;text-align:right}
 
 /* Calculator */
@@ -321,6 +321,7 @@ const SECTIONS = [
     ["1 / R<sub>total</sub> = 1 / R<sub>1</sub> + 1 / R<sub>2</sub> + … + 1 / R<sub>n</sub>","Parallel: conductances add"],
     ["R<sub>total</sub> = (R<sub>1</sub> · R<sub>2</sub>) / (R<sub>1</sub> + R<sub>2</sub>)","Shortcut for exactly two in parallel"]
   ],
+  vars:[["R<sub>total</sub>","Total (equivalent) resistance","Ω"],["R<sub>1</sub> … R<sub>n</sub>","Individual resistances","Ω"],["n","Number of resistors","—"]],
   calc:{
     inputs:[{k:"R",label:"Resistances",unit:"Ω",type:"list",def:"100 220 4.7k",hint:"Separate with spaces"}],
     compute(v){
@@ -341,6 +342,7 @@ const SECTIONS = [
     ["V<sub>out</sub> = V<sub>in</sub> · R<sub>2</sub> / (R<sub>1</sub> + R<sub>2</sub>)","V<sub>out</sub> is measured across R<sub>2</sub>"],
     ["R<sub>2</sub> = R<sub>1</sub> · V<sub>out</sub> / (V<sub>in</sub> − V<sub>out</sub>)","Choose R<sub>2</sub> for a target output"]
   ],
+  vars:[["V<sub>in</sub>","Input voltage across both resistors","V"],["V<sub>out</sub>","Output voltage, across R<sub>2</sub>","V"],["R<sub>1</sub>","Top resistor (between input and output)","Ω"],["R<sub>2</sub>","Bottom resistor (across the output)","Ω"]],
   calc:{
     inputs:[
       {k:"Vin",label:"Input voltage V<sub>in</sub>",unit:"V",def:12},
@@ -368,7 +370,7 @@ const SECTIONS = [
     ["R = ρ · L / A","ρ in Ω·mm²/m, L in metres, A in mm²"],
     ["R<sub>T</sub> = R<sub>20</sub> · (1 + α · (T − 20))","Temperature correction from 20 °C"]
   ],
-  vars:[["ρ","Resistivity (Cu ≈ 0.0172, Al ≈ 0.0282)","Ω·mm²/m"],["L","Conductor length","m"],["A","Cross-sectional area","mm²"],["α","Temperature coefficient (Cu 0.00393, Al 0.00403)","1/°C"],["T","Conductor temperature","°C"]],
+  vars:[["R","Conductor resistance","Ω"],["R<sub>20</sub>","Resistance at 20 °C","Ω"],["R<sub>T</sub>","Resistance at temperature T","Ω"],["ρ","Resistivity at 20 °C (Cu ≈ 0.0172, Al ≈ 0.0282)","Ω·mm²/m"],["L","Conductor length","m"],["A","Cross-sectional area","mm²"],["α","Temperature coefficient (Cu 0.00393, Al 0.00403)","1/°C"],["T","Conductor temperature","°C"]],
   calc:{
     inputs:[
       {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
@@ -399,7 +401,7 @@ const SECTIONS = [
     ["1 / C<sub>total</sub> = 1 / C<sub>1</sub> + 1 / C<sub>2</sub> + … + 1 / C<sub>n</sub>","Series: reciprocal sum (opposite of resistors)"],
     ["Q = C · V &nbsp;&nbsp;&nbsp; E = ½ · C · V<sup>2</sup>","Charge and stored energy"]
   ],
-  vars:[["C","Capacitance","farad, F"],["Q","Charge","coulomb, C"],["E","Energy","joule, J"],["V","Voltage","V"]],
+  vars:[["C<sub>total</sub>","Total (equivalent) capacitance","F"],["C<sub>1</sub> … C<sub>n</sub>","Individual capacitances","F"],["C","Capacitance","farad, F"],["V","Voltage across the capacitor","V"],["Q","Stored charge","coulomb, C"],["E","Stored energy","joule, J"]],
   calc:{
     inputs:[
       {k:"C",label:"Capacitances",unit:"F",type:"list",def:"10µ 22µ",hint:"Separate with spaces"},
@@ -425,7 +427,7 @@ const SECTIONS = [
     ["1 / L<sub>total</sub> = 1 / L<sub>1</sub> + 1 / L<sub>2</sub> + … + 1 / L<sub>n</sub>","Parallel (no mutual coupling)"],
     ["E = ½ · L · I<sup>2</sup>","Energy stored in the magnetic field"]
   ],
-  vars:[["L","Inductance","henry, H"],["I","Current","A"],["E","Energy","J"]],
+  vars:[["L<sub>total</sub>","Total (equivalent) inductance","H"],["L<sub>1</sub> … L<sub>n</sub>","Individual inductances","H"],["L","Inductance","henry, H"],["I","Current through the inductor","A"],["E","Energy stored in the magnetic field","joule, J"]],
   calc:{
     inputs:[
       {k:"L",label:"Inductances",unit:"H",type:"list",def:"10m 22m",hint:"Separate with spaces"},
@@ -451,6 +453,7 @@ const SECTIONS = [
     ["v<sub>C</sub>(t) = V<sub>0</sub> · e<sup>−t/τ</sup>","RC discharging"],
     ["i(t) = (V<sub>s</sub> / R) · (1 − e<sup>−t/τ</sup>)","RL current build-up"]
   ],
+  vars:[["τ","Time constant","s"],["R","Resistance","Ω"],["C","Capacitance (RC circuit)","F"],["L","Inductance (RL circuit)","H"],["t","Time since switching","s"],["V<sub>s</sub>","Supply voltage","V"],["V<sub>0</sub>","Capacitor voltage when discharging starts","V"],["v<sub>C</sub>(t)","Capacitor voltage at time t","V"],["i(t)","Current at time t","A"],["e","Euler's number ≈ 2.718","—"]],
   calc:{
     inputs:[
       {k:"type",label:"Circuit",type:"select",options:[["rc","RC (resistor–capacitor)"],["rl","RL (resistor–inductor)"]],def:"rc"},
@@ -492,7 +495,7 @@ const SECTIONS = [
     ["X<sub>C</sub> = 1 / (2π · f · C)","Capacitive reactance — falls with frequency"],
     ["f<sub>0</sub> = 1 / (2π · √(L · C))","Resonant frequency, where X<sub>L</sub> = X<sub>C</sub>"]
   ],
-  vars:[["f","Frequency","hertz, Hz"],["ω","Angular frequency, 2πf","rad/s"],["X","Reactance","Ω"]],
+  vars:[["X<sub>L</sub>","Inductive reactance","Ω"],["X<sub>C</sub>","Capacitive reactance","Ω"],["f","Frequency","hertz, Hz"],["f<sub>0</sub>","Resonant frequency","Hz"],["L","Inductance","H"],["C","Capacitance","F"],["ω","Angular frequency, 2πf","rad/s"]],
   calc:{
     hint:"Enter L, C or both.",
     inputs:[
@@ -522,6 +525,7 @@ const SECTIONS = [
     ["φ = arctan((X<sub>L</sub> − X<sub>C</sub>) / R)","Phase angle between voltage and current"],
     ["cos φ = R / Z &nbsp;&nbsp;&nbsp; I = V / Z","Power factor and current"]
   ],
+  vars:[["Z","Impedance (magnitude)","Ω"],["R","Resistance","Ω"],["X<sub>L</sub>","Inductive reactance, 2πfL","Ω"],["X<sub>C</sub>","Capacitive reactance, 1/(2πfC)","Ω"],["φ","Phase angle between voltage and current","°"],["cos φ","Power factor","—"],["V","Supply voltage","V"],["I","Current","A"]],
   calc:{
     inputs:[
       {k:"R",label:"Resistance",unit:"Ω",def:10},
@@ -554,7 +558,7 @@ const SECTIONS = [
     ["Q = V · I · sin φ","Reactive power (var)"],
     ["S<sup>2</sup> = P<sup>2</sup> + Q<sup>2</sup> &nbsp;&nbsp;&nbsp; cos φ = P / S","The power triangle"]
   ],
-  vars:[["S","Apparent power","VA"],["P","Active power","W"],["Q","Reactive power","var"],["cos φ","Power factor","—"]],
+  vars:[["S","Apparent power","VA"],["P","Active (real) power","W"],["Q","Reactive power","var"],["V","Voltage (rms)","V"],["I","Current (rms)","A"],["φ","Phase angle between voltage and current","°"],["cos φ","Power factor","—"]],
   calc:{
     inputs:[
       {k:"V",label:"Voltage",unit:"V",def:()=>S.voltage},
@@ -579,6 +583,7 @@ const SECTIONS = [
     ["C = Q<sub>C</sub> / (2π · f · U<sup>2</sup>)","Single-phase, or each capacitor of a 3-phase star bank (U = line voltage)"],
     ["C = Q<sub>C</sub> / (3 · 2π · f · U<sup>2</sup>)","Each capacitor of a 3-phase delta bank (U = line voltage)"]
   ],
+  vars:[["P","Active power of the load","W"],["φ<sub>1</sub>","Phase angle before correction (cos φ<sub>1</sub> = present power factor)","°"],["φ<sub>2</sub>","Phase angle after correction (cos φ<sub>2</sub> = target power factor)","°"],["Q<sub>C</sub>","Reactive power the capacitors must supply","var"],["C","Capacitance (per capacitor for three-phase banks)","F"],["f","Frequency","Hz"],["U","Voltage (line-to-line for three-phase)","V"]],
   calc:{
     inputs:[
       {k:"P",label:"Active power P",unit:"W",def:"10k"},
@@ -613,7 +618,7 @@ const SECTIONS = [
     ["S = √3 · U<sub>L</sub> · I<sub>L</sub> &nbsp;&nbsp;&nbsp; Q = √3 · U<sub>L</sub> · I<sub>L</sub> · sin φ","Apparent and reactive power"],
     ["Star: U<sub>L</sub> = √3 · U<sub>ph</sub>, I<sub>L</sub> = I<sub>ph</sub> &nbsp;&nbsp; Delta: U<sub>L</sub> = U<sub>ph</sub>, I<sub>L</sub> = √3 · I<sub>ph</sub>","Line vs phase quantities"]
   ],
-  vars:[["U<sub>L</sub>","Line-to-line voltage","V"],["U<sub>ph</sub>","Phase voltage (across one winding)","V"],["I<sub>L</sub>","Line current","A"],["√3","≈ 1.732","—"]],
+  vars:[["P","Active power","W"],["S","Apparent power","VA"],["Q","Reactive power","var"],["U<sub>L</sub>","Line-to-line voltage","V"],["U<sub>ph</sub>","Phase voltage (across one winding)","V"],["I<sub>L</sub>","Line current","A"],["I<sub>ph</sub>","Phase current (through one winding)","A"],["cos φ","Power factor","—"],["√3","≈ 1.732 (from the 120° phase shift)","—"]],
   calc:{
     hint:"Enter voltage and power factor, then either current or power.",
     inputs:[
@@ -645,6 +650,7 @@ const SECTIONS = [
     ["I = S / U","Rated current, single-phase"],
     ["I = S / (√3 · U)","Rated current, three-phase (U = line voltage)"]
   ],
+  vars:[["U<sub>p</sub>, U<sub>s</sub>","Primary and secondary voltage","V"],["N<sub>p</sub>, N<sub>s</sub>","Number of turns, primary and secondary winding","—"],["I<sub>p</sub>, I<sub>s</sub>","Primary and secondary current","A"],["S","Rated apparent power","VA"],["U","Rated voltage of the side considered (line-to-line for three-phase)","V"],["I","Rated current on that side","A"]],
   calc:{
     inputs:[
       {k:"ph",label:"Type",type:"select",options:[["1","Single-phase"],["3","Three-phase"]],def:"1"},
@@ -672,7 +678,7 @@ const SECTIONS = [
     ["ΔU = √3 · L · I · ρ · cos φ / A","Three-phase, balanced (line-to-line)"],
     ["ΔU % = ΔU / U · 100","As a percentage of nominal voltage"]
   ],
-  vars:[["L","One-way cable length","m"],["I","Load current","A"],["ρ","Resistivity","Ω·mm²/m"],["A","Conductor cross-section","mm²"]],
+  vars:[["ΔU","Voltage drop","V"],["ΔU %","Voltage drop as a percentage of U","%"],["U","Nominal voltage","V"],["L","One-way cable length","m"],["I","Load current","A"],["ρ","Resistivity","Ω·mm²/m"],["A","Conductor cross-section","mm²"],["cos φ","Power factor of the load","—"]],
   calc:{
     inputs:[
       {k:"sys",label:"System",type:"select",options:[["1","DC / single-phase"],["3","Three-phase"]],def:"1"},
@@ -704,6 +710,7 @@ const SECTIONS = [
     ["A = √3 · L · I · ρ · cos φ / ΔU<sub>max</sub>","Three-phase"],
     ["ΔU<sub>max</sub> = U · (allowed %) / 100",""]
   ],
+  vars:[["A","Minimum conductor cross-section","mm²"],["ΔU<sub>max</sub>","Allowed voltage drop","V"],["U","Nominal voltage","V"],["L","One-way cable length","m"],["I","Load current","A"],["ρ","Resistivity","Ω·mm²/m"],["cos φ","Power factor of the load","—"]],
   calc:{
     inputs:[
       {k:"sys",label:"System",type:"select",options:[["1","DC / single-phase"],["3","Three-phase"]],def:"1"},
@@ -741,7 +748,7 @@ const SECTIONS = [
     ["I″<sub>k</sub> ≈ I<sub>rT</sub> · 100 / u<sub>kr</sub>","Transformer terminal fault with an infinitely strong upstream network"],
     ["S″<sub>k</sub> = √3 · U<sub>n</sub> · I″<sub>k</sub>","Short-circuit power"]
   ],
-  vars:[["I″<sub>k</sub>","Initial symmetrical short-circuit current (rms)","A"],["i<sub>p</sub>","Peak short-circuit current (instantaneous)","A"],["I<sub>b</sub>","Symmetrical breaking current","A"],["I<sub>k</sub>","Steady-state short-circuit current","A"],["κ","Peak factor (1.02 … 2.0)","—"],["u<sub>kr</sub>","Transformer short-circuit voltage","%"]],
+  vars:[["I″<sub>k</sub>","Initial symmetrical short-circuit current (rms)","A"],["I″<sub>k3</sub>","Three-phase short-circuit current","A"],["I″<sub>k2</sub>","Line-to-line short-circuit current","A"],["i<sub>p</sub>","Peak short-circuit current (instantaneous)","A"],["I<sub>b</sub>","Symmetrical breaking current","A"],["I<sub>k</sub>","Steady-state short-circuit current","A"],["κ","Peak factor (1.02 … 2.0)","—"],["c","Voltage factor (see IEC 60909)","—"],["U<sub>n</sub>","Nominal system voltage (line-to-line)","V"],["Z<sub>k</sub>","Short-circuit impedance from source to fault","Ω"],["R/X","Resistance-to-reactance ratio at the fault","—"],["I<sub>rT</sub>","Transformer rated current","A"],["u<sub>kr</sub>","Transformer short-circuit voltage","%"],["S″<sub>k</sub>","Short-circuit power","VA"]],
   calc:{
     hint:"Quick estimate: transformer secondary terminals, infinite upstream network, no cables.",
     inputs:[
@@ -779,6 +786,7 @@ const SECTIONS = [
     ["κ = 1.02 + 0.98 · e<sup>−3R/X</sup> &nbsp;&nbsp;&nbsp; i<sub>p</sub> = κ · √2 · I″<sub>k3</sub>","Peak current (method B, radial network)"],
     ["I″<sub>k2</sub> = c · U<sub>n</sub> / |2 · Z<sub>(1)</sub>| &nbsp;&nbsp;&nbsp; I″<sub>k1</sub> = √3 · c · U<sub>n</sub> / |2 · Z<sub>(1)</sub> + Z<sub>(0)</sub>|","Line-to-line and line-to-earth faults (Z<sub>(1)</sub> positive-, Z<sub>(0)</sub> zero-sequence)"]
   ],
+  vars:[["I″<sub>k3</sub>, I″<sub>k2</sub>, I″<sub>k1</sub>","Initial short-circuit current: three-phase, line-to-line, line-to-earth","A"],["i<sub>p</sub>","Peak short-circuit current","A"],["κ","Peak factor","—"],["c, c<sub>Q</sub>, c<sub>max</sub>","Voltage factor (at fault, at network feeder, maximum)","—"],["U<sub>n</sub>","Nominal voltage at the fault location","V"],["Z<sub>k</sub>","Total short-circuit impedance, Z<sub>Q</sub> + Z<sub>T</sub> + Z<sub>L</sub>","Ω"],["Z<sub>Q</sub>, R<sub>Q</sub>, X<sub>Q</sub>","Network feeder impedance, resistance, reactance","Ω"],["U<sub>nQ</sub>","Nominal voltage at the network connection point","V"],["S″<sub>kQ</sub>","Network short-circuit power","VA"],["Z<sub>T</sub>, R<sub>T</sub>, X<sub>T</sub>","Transformer impedance, resistance, reactance","Ω"],["u<sub>kr</sub>","Transformer rated short-circuit voltage","%"],["U<sub>rT</sub>","Transformer rated voltage (fault side)","V"],["S<sub>rT</sub>","Transformer rated power","VA"],["P<sub>krT</sub>","Transformer load (copper) losses at rated current","W"],["K<sub>T</sub>","Transformer impedance correction factor","—"],["x<sub>T</sub>","Transformer reactance in per unit, X<sub>T</sub> / (U<sub>rT</sub>²/S<sub>rT</sub>)","p.u."],["R<sub>L</sub>, X<sub>L</sub>","Cable resistance and reactance","Ω"],["ρ","Conductor resistivity at 20 °C","Ω·mm²/m"],["L","Cable length","m"],["A","Conductor cross-section","mm²"],["α","Temperature coefficient (≈ 0.004 for Cu and Al)","1/°C"],["θ","Conductor temperature","°C"],["X′","Cable reactance per unit length","Ω/km"],["Z<sub>(1)</sub>, Z<sub>(0)</sub>","Positive- and zero-sequence impedance","Ω"]],
   calc:{
     hint:"Radial feed: upstream network → transformer → cable → fault. Leave the transformer rating empty to calculate without a transformer.",
     inputs:[
@@ -863,7 +871,7 @@ const SECTIONS = [
     ["i<sub>p</sub> = √2 · I<sub>ac</sub>(T/2) + i<sub>dc</sub>(T/2)","Peak current, at half a period after fault inception"],
     ["I<sub>M</sub>(t) ≈ (I<sub>LR</sub>/I<sub>rM</sub>) · I<sub>rM</sub> · e<sup>−t/T″<sub>M</sub></sup>","Equivalent motor contribution (decays within a few cycles)"]
   ],
-  vars:[["X″<sub>d</sub>, X′<sub>d</sub>","Subtransient and transient reactance","p.u."],["R<sub>a</sub>","Stator (armature) resistance","p.u."],["T″<sub>d</sub>, T′<sub>d</sub>","Subtransient and transient short-circuit time constants","s"],["T<sub>dc</sub>","DC time constant","s"],["I<sub>kd</sub>","Steady-state current (set by the AVR / excitation system)","A"]],
+  vars:[["I<sub>ac</sub>(t)","AC component of the short-circuit current (rms) at time t","A"],["i<sub>dc</sub>(t)","DC (aperiodic) component at time t","A"],["I″<sub>kd</sub>, I′<sub>kd</sub>","Subtransient and transient initial short-circuit current","A"],["I<sub>kd</sub>","Steady-state short-circuit current (set by the AVR / excitation)","A"],["X″<sub>d</sub>, X′<sub>d</sub>","Subtransient and transient reactance","p.u."],["R<sub>a</sub>","Stator (armature) resistance","p.u."],["Z″<sub>d</sub>, Z′<sub>d</sub>","Subtransient and transient impedance, √(R<sub>a</sub>² + X<sup>2</sup>)","p.u."],["E″<sub>q0</sub>, E′<sub>q0</sub>","Subtransient and transient internal voltage before the fault","p.u."],["U<sub>0</sub>, I<sub>0</sub>","Voltage and current before the fault","p.u."],["φ","Pre-fault phase angle (cos φ = power factor)","°"],["T″<sub>d</sub>, T′<sub>d</sub>","Subtransient and transient short-circuit time constants","s"],["T<sub>dc</sub>","DC time constant","s"],["f","Frequency","Hz"],["T","Period, 1/f (T/2 = 10 ms at 50 Hz)","s"],["t","Time after fault inception","s"],["i<sub>p</sub>","Peak short-circuit current","A"],["I<sub>M</sub>(t)","Motor contribution at time t","A"],["I<sub>LR</sub>/I<sub>rM</sub>","Motor locked-rotor to rated current ratio","—"],["I<sub>rM</sub>","Rated current of the (equivalent) motor","A"],["T″<sub>M</sub>","Motor time constant","s"]],
   calc:{
     hint:"Three-phase fault at the main switchboard. Identical generators in parallel plus an equivalent motor.",
     inputs:[
@@ -942,6 +950,7 @@ const SECTIONS = [
     ["E<sub>kWh</sub> = P<sub>W</sub> · t<sub>h</sub> / 1000",""],
     ["Cost = E<sub>kWh</sub> · price per kWh",""]
   ],
+  vars:[["E","Energy","Wh, kWh"],["P","Power","W"],["t","Time","h"],["E<sub>kWh</sub>, P<sub>W</sub>, t<sub>h</sub>","The same quantities in kWh, W and hours","—"],["price","Energy price per kWh","currency/kWh"]],
   calc:{
     inputs:[
       {k:"P",label:"Power",unit:"W",def:2000},
@@ -966,7 +975,7 @@ const SECTIONS = [
     ["E = C<sub>Ah</sub> · V","Stored energy (Wh)"],
     ["t = C<sub>Ah</sub> · V · DoD · η / P","Runtime in hours"]
   ],
-  vars:[["C<sub>Ah</sub>","Battery capacity","Ah"],["DoD","Usable depth of discharge","%"],["η","Inverter/converter efficiency","%"],["P","Load power","W"]],
+  vars:[["E","Stored energy","Wh"],["C<sub>Ah</sub>","Battery capacity","Ah"],["V","Battery voltage","V"],["DoD","Usable depth of discharge (as a fraction, e.g. 0.8)","%"],["η","Inverter/converter efficiency (as a fraction, e.g. 0.9)","%"],["P","Load power","W"],["t","Runtime","h"]],
   calc:{
     inputs:[
       {k:"Ah",label:"Capacity",unit:"Ah",p:false,def:100},
