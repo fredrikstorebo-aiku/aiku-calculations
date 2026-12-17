@@ -153,7 +153,11 @@ th{font-weight:600;color:var(--muted);font-size:.8rem;text-transform:uppercase;l
 .fig text.m{fill:var(--muted)}
 .fig text.ta{fill:var(--accent);font-weight:600}
 .fig .sb{font-size:.72em}
-.ex strong{display:block;margin-bottom:4px}
+.calc-h .hint{margin:0}
+.live-h{margin:18px 0 -6px;font-size:.75rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.notes-list li::marker{color:var(--accent)}
+.fig .barf{fill:var(--line)}
+.fig .barf2{fill:color-mix(in srgb, var(--accent) 35%, var(--line))}
 textarea.notes{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 12px;resize:vertical;outline:none}
 textarea.notes:focus{border-color:var(--accent)}
 .small{font-size:.83rem;color:var(--muted)}
@@ -332,7 +336,8 @@ const SECTIONS = [
   },
   text:`<p>In <b>series</b> the same current flows through every resistor, so the voltage drops add up and so do the resistances. The total is always larger than the largest single resistor.</p>
   <p>In <b>parallel</b> every resistor sees the same voltage, so the currents add up. The total resistance is always smaller than the smallest single resistor. <i>n</i> equal resistors in parallel give R / n.</p>`,
-  ex:`<p>100 Ω and 220 Ω: in series 320 Ω; in parallel (100·220)/(100+220) = <b>68.75 Ω</b>.</p>`
+  ex:`<p>100 Ω and 220 Ω: in series 320 Ω; in parallel (100·220)/(100+220) = <b>68.75 Ω</b>.</p>`,
+  tips:["The parallel total is always smaller than the smallest resistor; the series total is always larger than the largest.","<i>n</i> equal resistors in parallel give R / n — two equal resistors give half the value.","Check the power rating of each resistor: P = I² · R for the current through that resistor."]
 },
 {
   id:"voltage-divider", g:"Fundamentals", t:"Voltage Divider",
@@ -441,7 +446,8 @@ const SECTIONS = [
   },
   text:`<p>Inductors combine the same way as resistors, as long as their magnetic fields don't interact. If coils are coupled (wound on the same core or placed close together), mutual inductance M changes the result: series-aiding gives L<sub>1</sub> + L<sub>2</sub> + 2M.</p>
   <p>An inductor resists changes in current. Interrupting the current quickly makes the stored energy appear as a high voltage spike, which is why relay coils need a flyback diode.</p>`,
-  ex:`<p>10 mH and 22 mH in series = 32 mH. With 2 A flowing: E = ½ · 0.032 · 2² = <b>64 mJ</b>.</p>`
+  ex:`<p>10 mH and 22 mH in series = 32 mH. With 2 A flowing: E = ½ · 0.032 · 2² = <b>64 mJ</b>.</p>`,
+  tips:["Coils on the same core are magnetically coupled: series-aiding gives L₁ + L₂ + 2M, series-opposing L₁ + L₂ − 2M.","Inductors saturate above their rated current, and the inductance then drops sharply.","Give inductive loads (relays, contactors, solenoids) a path for the current at switch-off — a flyback diode or RC snubber."]
 },
 {
   id:"time-constants", g:"Capacitors & Inductors", t:"RC & RL Time Constants",
@@ -482,7 +488,8 @@ const SECTIONS = [
   text:`<p>The time constant τ is the time it takes to cover about 63 % of the remaining distance to the final value. After each further τ, another 63 % of what remains is covered:</p>
   <table><tr><th>Time</th><td>1τ</td><td>2τ</td><td>3τ</td><td>4τ</td><td>5τ</td></tr><tr><th>Reached</th><td>63.2 %</td><td>86.5 %</td><td>95.0 %</td><td>98.2 %</td><td>99.3 %</td></tr></table>
   <p>For practical purposes a circuit is considered settled after 5τ. RC networks are used for timing, filtering and debouncing; the RL time constant governs how fast relays and solenoids pull in.</p>`,
-  ex:`<p>10 kΩ with 100 µF: τ = 10 000 · 0.0001 = <b>1 s</b>. The capacitor is effectively fully charged after about 5 s.</p>`
+  ex:`<p>10 kΩ with 100 µF: τ = 10 000 · 0.0001 = <b>1 s</b>. The capacitor is effectively fully charged after about 5 s.</p>`,
+  tips:["After 5τ the value is within 1 % of its final value — the usual “fully charged” rule.","The same e<sup>−t/τ</sup> curve describes heating and cooling of cables, motors and transformers (thermal time constants).","In a real RL circuit, R includes the coil's own winding resistance."]
 },
 
 /* ---------------- AC CIRCUITS ---------------- */
@@ -514,7 +521,8 @@ const SECTIONS = [
   },
   text:`<p>Reactance is opposition to alternating current caused by stored energy rather than heat. It is measured in ohms but, unlike resistance, it doesn't dissipate power — energy flows back and forth between the source and the component every cycle.</p>
   <p>An inductor's reactance is zero at DC and grows with frequency. A capacitor blocks DC (infinite reactance) and passes high frequencies easily. At the resonant frequency the two are equal and cancel, which is the basis of filters, oscillators and tuned circuits.</p>`,
-  ex:`<p>At 50 Hz a 10 mH coil has X<sub>L</sub> = 2π · 50 · 0.01 ≈ <b>3.14 Ω</b>, and a 10 µF capacitor has X<sub>C</sub> ≈ <b>318 Ω</b>. Together they resonate at ≈ 503 Hz.</p>`
+  ex:`<p>At 50 Hz a 10 mH coil has X<sub>L</sub> = 2π · 50 · 0.01 ≈ <b>3.14 Ω</b>, and a 10 µF capacitor has X<sub>C</sub> ≈ <b>318 Ω</b>. Together they resonate at ≈ 503 Hz.</p>`,
+  tips:["Rules of thumb at 50 Hz: 1 mH ≈ 0.314 Ω and 1 µF ≈ 3.18 kΩ.","A series LC circuit has minimum impedance at resonance; a parallel LC circuit has maximum impedance.","Harmonics (150 Hz, 250 Hz …) see a higher X<sub>L</sub> and a lower X<sub>C</sub> than the fundamental — important for capacitor banks."]
 },
 {
   id:"impedance", g:"AC Circuits", t:"Impedance (Series RLC)",
@@ -546,7 +554,8 @@ const SECTIONS = [
   },
   text:`<p>Impedance combines resistance and reactance. Because reactance makes current lead or lag the voltage by 90°, the two can't be added directly — they add as the sides of a right triangle (the impedance triangle), with Z as the hypotenuse.</p>
   <p>The phase angle φ tells you how far the current is shifted. A positive angle (inductive, like a motor) means the current lags; a negative angle (capacitive) means it leads. In a parallel circuit, add the admittances (1/Z) of the branches instead.</p>`,
-  ex:`<p>10 Ω in series with 50 mH at 50 Hz: X<sub>L</sub> ≈ 15.7 Ω, Z = √(10² + 15.7²) ≈ <b>18.6 Ω</b>, φ ≈ 57.5°, cos φ ≈ 0.54 lagging.</p>`
+  ex:`<p>10 Ω in series with 50 mH at 50 Hz: X<sub>L</sub> ≈ 15.7 Ω, Z = √(10² + 15.7²) ≈ <b>18.6 Ω</b>, φ ≈ 57.5°, cos φ ≈ 0.54 lagging.</p>`,
+  tips:["Impedance is a complex number, Z = R + jX. The calculator shows its magnitude |Z| and angle φ.","At resonance X<sub>L</sub> = X<sub>C</sub>, so Z = R and the current is at its maximum.","For parallel branches add admittances (Y = 1/Z) instead of impedances."]
 },
 {
   id:"ac-power", g:"AC Circuits", t:"AC Power (P, Q, S)",
@@ -572,7 +581,8 @@ const SECTIONS = [
   },
   text:`<p><b>Active power (P)</b> does the useful work — heat, light, mechanical output — and is what the energy meter bills. <b>Reactive power (Q)</b> sloshes back and forth to build magnetic and electric fields in motors, transformers and capacitors. <b>Apparent power (S)</b> is what the cables, fuses and transformers must actually carry.</p>
   <p>Power factor is the fraction of apparent power that is active. A low power factor means more current for the same useful power, which increases losses and voltage drop. See <a href="#power-factor">Power Factor Correction</a>.</p>`,
-  ex:`<p>230 V, 10 A, cos φ = 0.85: S = 2300 VA, P = 2300 · 0.85 = <b>1955 W</b>, Q ≈ 1212 var.</p>`
+  ex:`<p>230 V, 10 A, cos φ = 0.85: S = 2300 VA, P = 2300 · 0.85 = <b>1955 W</b>, Q ≈ 1212 var.</p>`,
+  tips:["Cables, breakers and transformers are sized for apparent power S (the current), not for active power P.","Inductive loads (motors, transformers) have a lagging power factor; capacitive loads a leading one.","Non-linear loads (drives, LED drivers, chargers) also cause harmonic distortion, so the true power factor is lower than cos φ."]
 },
 {
   id:"power-factor", g:"AC Circuits", t:"Power Factor Correction",
@@ -604,7 +614,8 @@ const SECTIONS = [
   },
   text:`<p>Inductive loads draw reactive current that lags the voltage. A capacitor draws reactive current that leads, so placing one in parallel with the load cancels part of the inductive reactive power. The active power is unchanged, but the supply current falls.</p>
   <p>Benefits include lower cable losses, less voltage drop, freed capacity in transformers and cables, and — where the utility charges for it — lower reactive-power fees. Avoid over-compensating to a leading power factor, and take care with harmonics, which can cause resonance with capacitor banks.</p>`,
-  ex:`<p>A 10 kW load at cos φ = 0.75 raised to 0.95: Q<sub>C</sub> = 10 000 · (0.882 − 0.329) ≈ <b>5.5 kvar</b>.</p>`
+  ex:`<p>A 10 kW load at cos φ = 0.75 raised to 0.95: Q<sub>C</sub> = 10 000 · (0.882 − 0.329) ≈ <b>5.5 kvar</b>.</p>`,
+  tips:["Switch capacitor banks in steps or with a controller so the system is not over-compensated at light load.","Where harmonics are present, use detuned (reactor-protected) capacitor banks to avoid resonance.","Capacitors stay charged after disconnection and must have discharge resistors."]
 },
 
 /* ---------------- THREE-PHASE ---------------- */
@@ -665,7 +676,8 @@ const SECTIONS = [
   },
   text:`<p>A transformer transfers power between two windings through a shared magnetic core. Voltage scales with the turns ratio, and because (ideally) power in equals power out, current scales the opposite way: step the voltage down by 10 and the available current goes up by 10.</p>
   <p>Transformers are rated in apparent power (VA or kVA) because their heating depends on current regardless of power factor. Real transformers have small losses and a voltage drop under load, so the no-load secondary voltage is typically slightly higher than the rated value.</p>`,
-  ex:`<p>A 100 VA, 230/24 V transformer: I<sub>p</sub> = 100/230 ≈ 0.43 A, I<sub>s</sub> = 100/24 ≈ <b>4.17 A</b>.</p>`
+  ex:`<p>A 100 VA, 230/24 V transformer: I<sub>p</sub> = 100/230 ≈ 0.43 A, I<sub>s</sub> = 100/24 ≈ <b>4.17 A</b>.</p>`,
+  tips:["Energising a transformer can draw an inrush current of 8–15 × rated current for a few cycles — consider it when choosing protection.","The secondary voltage falls slightly under load (related to u<sub>k</sub>), so the no-load voltage is a little above rated.","Never open-circuit the secondary of a current transformer while current flows in the primary."]
 },
 
 /* ---------------- INSTALLATION & CABLES ---------------- */
@@ -733,7 +745,8 @@ const SECTIONS = [
   },
   text:`<p>This rearranges the voltage drop formula to solve for area, then rounds up to the next standard metric size (${STD_SIZES.join(", ")} mm²).</p>
   <p><b>This is not a complete cable sizing.</b> The final size must also satisfy current-carrying capacity for the installation method, ambient temperature and grouping, plus protective device coordination and short-circuit/fault-loop requirements. Use the largest size that any criterion requires.</p>`,
-  ex:`<p>16 A, 30 m, single-phase 230 V, max 3 % (6.9 V): A = 2 · 30 · 16 · 0.0172 / 6.9 ≈ 2.39 mm² → <b>2.5 mm²</b>.</p>`
+  ex:`<p>16 A, 30 m, single-phase 230 V, max 3 % (6.9 V): A = 2 · 30 · 16 · 0.0172 / 6.9 ≈ 2.39 mm² → <b>2.5 mm²</b>.</p>`,
+  tips:["The final cross-section is the largest required by voltage drop, current-carrying capacity (with derating for installation method, temperature and grouping) and short-circuit/fault protection.","Check motor circuits for voltage drop during starting, when the current is 5–8 × rated.","Going up one size often costs little and reduces losses over the cable's whole life."]
 },
 
 /* ---------------- SHORT-CIRCUIT CALCULATIONS ---------------- */
@@ -771,7 +784,8 @@ const SECTIONS = [
   <tr><td>I<sub>th</sub> / I″<sub>k</sub> and duration</td><td>Thermal withstand of cables and switchgear (I<sub>cw</sub>)</td></tr>
   <tr><td>I″<sub>k</sub> (min), I″<sub>k1</sub></td><td>That protection trips fast enough (selectivity, disconnection time)</td></tr></table>
   <p>Use the <a href="#iec-60909">IEC 60909</a> section for utility-fed systems and the <a href="#iec-61363">IEC 61363</a> section for generator-fed systems on ships and offshore units.</p>`,
-  ex:`<p>1000 kVA, 400 V, u<sub>k</sub> = 6 %: I<sub>rT</sub> ≈ 1443 A, I″<sub>k</sub> ≈ 1443 · 100 / 6 ≈ <b>24 kA</b>. The real value is lower once the upstream network and cables are included.</p>`
+  ex:`<p>1000 kVA, 400 V, u<sub>k</sub> = 6 %: I<sub>rT</sub> ≈ 1443 A, I″<sub>k</sub> ≈ 1443 · 100 / 6 ≈ <b>24 kA</b>. The real value is lower once the upstream network and cables are included.</p>`,
+  tips:["I″<sub>k</sub> is highest close to the transformer and falls quickly along cables. Use the maximum value for equipment ratings and the minimum for protection settings.","Breakers have both a breaking capacity (rms) and a making capacity (peak) — check both against I″<sub>k</sub> and i<sub>p</sub>.","Running motors add to the fault current for the first few cycles."]
 },
 {
   id:"iec-60909", g:"Short-Circuit Calculations", t:"IEC 60909 – Three-Phase AC Systems",
@@ -844,6 +858,7 @@ const SECTIONS = [
       }
       r.push({l:"Short-circuit power S″<sub>k</sub>",v:SQ3*v.U*Ik3,u:"VA"});
       r.push({l:"I<sub>b</sub> = I<sub>k</sub> (far from generator)",v:Ik3,u:"A"});
+      r.plot={ZQ:Math.hypot(RQ,XQ),ZT:Math.hypot(RT,XT),ZL:Math.hypot(RL,XL),Z,hasT};   // used by the live figure
       return r;
     }
   },
@@ -965,7 +980,8 @@ const SECTIONS = [
   },
   text:`<p>Power (W) is a rate; energy (Wh or kWh) is the amount used over time. One kilowatt-hour is 1000 W running for one hour — the unit on your electricity bill. 1 kWh = 3.6 MJ.</p>
   <p>Many appliances don't draw rated power continuously: thermostats cycle heaters and fridges on and off. For a realistic estimate, use the average power or an energy meter reading.</p>`,
-  ex:`<p>A 2000 W heater for 3 h per day for 30 days: 2 kW · 3 h · 30 = <b>180 kWh</b>. Change the default price and currency under <b>Customize</b>.</p>`
+  ex:`<p>A 2000 W heater for 3 h per day for 30 days: 2 kW · 3 h · 30 = <b>180 kWh</b>. Change the default price and currency under <b>Customize</b>.</p>`,
+  tips:["Standby use adds up: 5 W running all year is about 44 kWh.","Many tariffs also include grid or capacity charges based on peak power, not only energy.","Use the measured average power for cycling loads such as heaters and fridges."]
 },
 {
   id:"battery", g:"Energy", t:"Battery Runtime",
@@ -993,7 +1009,8 @@ const SECTIONS = [
   },
   text:`<p>Battery capacity in amp-hours only becomes energy when multiplied by voltage. Not all of it is usable: lead-acid batteries are often limited to around 50 % depth of discharge for good life, while lithium (LiFePO₄) commonly allows 80–100 %.</p>
   <p>Real capacity also falls at high discharge rates and low temperatures (Peukert effect for lead-acid), so treat the result as a best-case estimate.</p>`,
-  ex:`<p>100 Ah at 12 V = 1200 Wh. With 80 % usable and 90 % efficiency: 864 Wh / 60 W ≈ <b>14.4 h</b>.</p>`
+  ex:`<p>100 Ah at 12 V = 1200 Wh. With 80 % usable and 90 % efficiency: 864 Wh / 60 W ≈ <b>14.4 h</b>.</p>`,
+  tips:["Lead-acid batteries are often limited to about 50 % depth of discharge; lithium (LiFePO₄) commonly allows 80–100 %.","High discharge rates reduce the usable capacity of lead-acid batteries (Peukert effect).","Cold reduces available capacity — size with a margin for winter use."]
 },
 
 /* ---------------- REFERENCE ---------------- */
@@ -1285,6 +1302,157 @@ const FIGS={
   "Read the bands from the end they are closest to.")}
 };
 
+/* ---- More helpers: switch, vertical capacitor/inductor, bar chart ---- */
+const SW=(x,y)=>`<rect class="nb" x="${x-16}" y="${y-16}" width="32" height="20"/>`+OC(x-14,y)+OC(x+14,y)+P(`M${x-11} ${y-2}L${x+12} ${y-14}`);
+const CV=(x,y)=>`<rect class="nb" x="${x-16}" y="${y-6}" width="32" height="12"/>`+P(`M${x-14} ${y-5}H${x+14}M${x-14} ${y+5}H${x+14}`);
+const LV=(x,y)=>`<rect class="nb" x="${x-4}" y="${y-25}" width="14" height="50"/>`+P(`M${x} ${y-24}a6 6 0 0 1 0 12a6 6 0 0 1 0 12a6 6 0 0 1 0 12a6 6 0 0 1 0 12`);
+// Horizontal bar chart. rows: [label, value, unit, highlight?, eng?]
+function BARS(rows,cap){
+  rows=rows.filter(r=>isFinite(r[1])&&r[1]>=0); if(!rows.length) return "";
+  const mx=Math.max(...rows.map(r=>r[1]))||1, h=30+rows.length*30; let b="";
+  rows.forEach(([l,val,u,hi,eng],k)=>{const y=22+k*30, w=Math.max(2,val/mx*250);
+    b+=T(150,y+14,l,hi?"ts ta":"ts","end")+`<rect class="${hi?"accf":"barf"}" x="160" y="${y}" width="${w.toFixed(1)}" height="20" rx="3"/>`+T(166+w,y+14,fmt(val,u,eng),hi?"ts ta":"ts","start");});
+  return FIG(520,h,b,cap);
+}
+function WAVE(Ik,rx,f,cap){
+  const w=PI2*f, Tdc=rx>0?1/(w*rx):1e9, per=1/f, tm=5*per, X=t=>60+t/tm*420;
+  const i=t=>Math.SQRT2*Ik*(Math.exp(-t/Tdc)-Math.cos(w*t)); let tp=0,ym=0;
+  for(let t=0;t<per;t+=per/400){if(i(t)>ym){ym=i(t);tp=t;}}
+  const top=ym*1.12, bot=-Math.SQRT2*Ik*1.25, Y=y=>24+(top-y)/(top-bot)*170;
+  return FIG(520,240,P(`M60 ${Y(0).toFixed(1)}H495`,"m")+P("M60 18V198","m")+
+    P(`M60 ${Y(Math.SQRT2*Ik).toFixed(1)}H485M60 ${Y(-Math.SQRT2*Ik).toFixed(1)}H485`,"dash m")+
+    T(485,Y(-Math.SQRT2*Ik)+16,`±√2·I″k = ±${fmt(Math.SQRT2*Ik,"A")}`,"ts m","end")+
+    P(curve(t=>Math.SQRT2*Ik*Math.exp(-t/Tdc),0,tm,X,Y),"dash a")+P(curve(i,0,tm,X,Y,500),"thick2")+
+    `<circle class="accf" cx="${X(tp).toFixed(1)}" cy="${Y(ym).toFixed(1)}" r="5"/>`+T(X(tp)+10,Y(ym)+4,`i_p = ${fmt(ym,"A")}`,"ts ta","start")+
+    LEG(70,228,[["thick2","total current"],["dash a","DC component"],["dash m","AC amplitude"]]),cap);
+}
+
+Object.assign(FIGS["time-constants"],{fig:FIG(520,215,
+  T(135,14,"RC circuit","th")+P("M40 50H230V170H40Z")+BAT(40,110)+SW(95,50)+RH(170,50)+CV(230,110)+
+  T(170,36,"R","tb")+T(250,115,"C","tb","start")+T(20,115,"V_s","tb","end")+T(135,200,"τ = R · C","tm")+
+  T(410,14,"RL circuit","th")+P("M330 50H490V170H330Z")+BAT(330,110)+SW(380,50)+RH(445,50)+LV(490,110)+
+  T(445,36,"R","tb")+T(508,115,"L","tb","start")+T(310,115,"V_s","tb","end")+T(410,200,"τ = L / R","tm"),
+  "When the switch closes, the capacitor voltage (RC) or the coil current (RL) rises exponentially with time constant τ.")});
+
+Object.assign(FIGS["impedance"],{fig:FIG(520,205,
+  P("M60 50H460V160H60Z")+ACS(60,105)+RH(170,50)+LH(270,50)+CH(370,50)+
+  T(170,34,"R","tb")+T(270,34,"L","tb")+T(370,30,"C","tb")+T(34,110,"V","tb","end")+AR(460,88,460,132,1)+T(474,115,"I","ta","start")+
+  T(260,192,"Z = R + j(X_L − X_C)","tm"),
+  "Series RLC circuit: the same current flows through R, L and C. The reactances of L and C partly cancel.")});
+
+Object.assign(FIGS["ac-power"],{fig:(()=>{
+  const ph=0.7, X=th=>60+th/(4*Math.PI)*420, Y=y=>105-y*60;
+  return FIG(520,215,P("M60 105H490","m")+P("M60 30V180","m")+
+    P(curve(th=>Math.sin(th),0,4*Math.PI,X,Y),"thick2")+P(curve(th=>0.7*Math.sin(th-ph),0,4*Math.PI,X,Y),"a thick2")+
+    P(`M${X(Math.PI/2)} ${Y(1)}V24M${X(Math.PI/2+ph)} ${Y(0.7)}V24`,"dash m")+AR(X(Math.PI/2),28,X(Math.PI/2+ph),28,0,1)+T(X(Math.PI/2+ph)+8,32,"φ","tb","start")+
+    T(X(2.5*Math.PI)-10,Y(1)-6,"v(t)","tb","end")+T(X(1.5*Math.PI+ph)+12,Y(-0.7)+18,"i(t)","tb ta","start")+T(490,122,"t","tb","end"),
+    "In an inductive load the current lags the voltage by the angle φ. Only the part of the current in phase with the voltage produces active power.");})()});
+
+Object.assign(FIGS["power-factor"],{fig:FIG(520,205,
+  P("M60 50H400M60 170H400M60 50V88M60 132V170M250 50V170M380 50V90M380 130V170")+ACS(60,110)+CV(250,110)+MACH(380,110,"M")+
+  DOT(250,50)+DOT(250,170)+AR(110,50,170,50,1)+T(140,38,"I_supply","ts ta")+AR(268,80,268,140,0)+T(280,114,"I_C","ts","start")+
+  AR(408,70,408,150,0)+T(420,114,"I_load","ts","start")+T(250,196,"capacitor bank","ts m")+T(380,196,"inductive load","ts m"),
+  "The capacitor supplies the motor's reactive current locally, so a smaller current flows from the supply.")});
+
+Object.assign(FIGS["cable-size"],{fig:FIG(520,200,
+  [["Voltage drop","(this calculator)",1],["Current-carrying","capacity + derating",0],["Short-circuit &","fault protection",0]].map(([a,b2,hi],k)=>{const x=20+k*165;
+    return `<rect class="w bg${hi?" a":""}" x="${x}" y="24" width="150" height="56" rx="8"/>`+T(x+75,48,a,hi?"ts ta":"ts")+T(x+75,66,b2,"ts m")+AR(x+75,84,260,128,0);}).join("")+
+  `<rect class="w a fs" x="140" y="132" width="240" height="44" rx="8"/>`+T(260,159,"Use the largest cross-section","ts ta"),
+  "A cable must satisfy every criterion. This calculator covers voltage drop — check the other two as well.")});
+
+/* ---- Live figures ---- */
+FIGS["ohms-law"].dfig=(v,res)=>{const [V,I,R,Pw]=res.map(r=>r.v);
+  return FIG(520,190,P("M130 40H340V160H130Z")+BAT(130,100)+RV(340,100)+AR(210,40,262,40,1)+T(236,28,`I = ${fmt(I,"A")}`,"ts ta")+
+    T(110,104,`V = ${fmt(V,"V")}`,"ts","end")+T(362,96,`R = ${fmt(R,"Ω")}`,"ts","start")+T(362,116,`P = ${fmt(Pw,"W")}`,"ts ta","start"),
+    "Your circuit, with the two values you entered and the two the calculator found.");};
+
+FIGS["resistors"].dfig=(v,res)=>BARS([...v.R.slice(0,8).map((r,k)=>[`R${k+1}`,r,"Ω"]),["Series total",res[0].v,"Ω",1],["Parallel total",res[1].v,"Ω",1]],
+  "Series total is larger than the largest resistor; parallel total is smaller than the smallest."+(v.R.length>8?" (First 8 resistors shown.)":""));
+
+FIGS["voltage-divider"].dfig=(v,res)=>{const I=v.Vin/(v.R1+v.R2), V1=I*v.R1, Vo=I*v.R2, H=150, h1=V1/v.Vin*H;
+  return FIG(520,200,`<rect class="w" x="200" y="25" width="70" height="${H}"/><rect class="barf" x="200" y="25" width="70" height="${h1.toFixed(1)}"/><rect class="accf" x="200" y="${(25+h1).toFixed(1)}" width="70" height="${(H-h1).toFixed(1)}"/>`+
+    AR(170,175,170,25,0,1)+T(160,104,SB("V","in")+` = ${fmt(v.Vin,"V")}`,"ts","end")+
+    T(284,25+h1/2+4,`across R₁: ${fmt(V1,"V")}`,"ts","start")+T(284,25+h1+(H-h1)/2+4,SB("V","out")+` = ${fmt(Vo,"V")}`,"ts ta","start")+
+    T(235,194,`${fmt(Vo/v.Vin*100,"",0)} % of the input`,"ts m"),
+    "How the input voltage is shared between R₁ and R₂.");};
+
+FIGS["conductor-resistance"].dfig=(v,res)=>{
+  if(!(v.A>0)) return ""; const R20=rho(v.m)*v.L/v.A*(+v.n), a=alpha(v.m), R=t=>R20*(1+a*(t-20)), t0=-20, t1=120;
+  const X=t=>70+(t-t0)/(t1-t0)*400, lo=R(t0), hi=R(t1), Y=r=>180-(r-lo)/(hi-lo)*140, tc=Math.max(t0,Math.min(t1,v.T));
+  return FIG(520,215,P("M70 30V180H480","m")+[-20,20,70,120].map(t=>P(`M${X(t)} 180v5`,"m")+T(X(t),198,t+" °C","ts m")).join("")+
+    P(`M70 ${Y(R20).toFixed(1)}H${X(20)}V180`,"dash m")+T(76,Y(R20)-6,`R₂₀ = ${fmt(R20,"Ω")}`,"ts m","start")+
+    P(`M${X(t0)} ${Y(lo)}L${X(t1)} ${Y(hi)}`,"a thick2")+`<circle class="accf" cx="${X(tc).toFixed(1)}" cy="${Y(R(tc)).toFixed(1)}" r="5"/>`+
+    T(X(tc)+(tc>80?-10:10),Y(R(tc))+(tc>80?-10:18),`${fmt(v.T,"",0)} °C: ${fmt(R(v.T),"Ω")}`,"ts ta",tc>80?"end":"start"),
+    "Resistance rises roughly linearly with temperature.");};
+
+FIGS["capacitors"].dfig=(v,res)=>BARS([...v.C.slice(0,8).map((c,k)=>[`C${k+1}`,c,"F"]),["Parallel total",res[0].v,"F",1],["Series total",res[1].v,"F",1]],
+  "Parallel adds up; series gives less than the smallest capacitor.");
+FIGS["inductors"].dfig=(v,res)=>BARS([...v.L.slice(0,8).map((x,k)=>[`L${k+1}`,x,"H"]),["Series total",res[0].v,"H",1],["Parallel total",res[1].v,"H",1]],
+  "Series adds up; parallel gives less than the smallest inductor.");
+
+FIGS["reactance"].dfig=(v)=>{
+  const hasL=v.L!=null&&v.L>0, hasC=v.C!=null&&v.C>0; if(!(v.f>0)||(!hasL&&!hasC)) return "";
+  const f0=hasL&&hasC?1/(PI2*Math.sqrt(v.L*v.C)):null, fc=f0||v.f, lx=Math.log10;
+  const lf0=Math.floor(lx(Math.min(fc,v.f))-1.5), lf1=Math.ceil(lx(Math.max(fc,v.f))+1.5);
+  const XL=f=>PI2*f*v.L, XC=f=>1/(PI2*f*v.C), vals=[];
+  if(hasL) vals.push(XL(10**lf0),XL(10**lf1)); if(hasC) vals.push(XC(10**lf0),XC(10**lf1));
+  let ly1=Math.ceil(lx(Math.max(...vals))), ly0=Math.floor(lx(Math.min(...vals))); if(ly1-ly0>8) ly0=ly1-8; if(ly1===ly0) ly0--;
+  const X=f=>70+(lx(f)-lf0)/(lf1-lf0)*410, Y=x=>Math.max(26,Math.min(186,186-(lx(x)-ly0)/(ly1-ly0)*160));
+  let b=P("M70 26V186H486","m");
+  for(let d=lf0;d<=lf1;d++) b+=P(`M${X(10**d)} 186v5`,"m")+T(X(10**d),202,fmt(10**d,"Hz"),"ts m");
+  for(let d=ly0;d<=ly1;d+=Math.max(1,Math.round((ly1-ly0)/4))) b+=T(64,Y(10**d)+4,fmt(10**d,"Ω"),"ts m","end");
+  if(hasL) b+=P(curve(u=>XL(10**u),lf0,lf1,u=>X(10**u),Y),"a thick2")+T(482,Y(XL(10**lf1))+(XL(10**lf1)>10**ly1?16:-8),"X_L","ts ta","end");
+  if(hasC) b+=P(curve(u=>XC(10**u),lf0,lf1,u=>X(10**u),Y),"thick2")+T(482,Y(XC(10**lf1))-8,"X_C","ts","end");
+  if(f0) b+=P(`M${X(f0).toFixed(1)} 26V186`,"dash m")+T(X(f0)+4,38,`f₀ = ${fmt(f0,"Hz")}`,"ts m","start");
+  b+=P(`M${X(v.f).toFixed(1)} 26V186`,"dash a")+T(X(v.f)-4,52,`f = ${fmt(v.f,"Hz")}`,"ts ta","end");
+  if(hasL) b+=`<circle class="accf" cx="${X(v.f).toFixed(1)}" cy="${Y(XL(v.f)).toFixed(1)}" r="4.5"/>`;
+  if(hasC) b+=`<circle class="dot" cx="${X(v.f).toFixed(1)}" cy="${Y(XC(v.f)).toFixed(1)}" r="4.5"/>`;
+  return FIG(520,215,b,"Logarithmic scales. The dashed blue line is your frequency"+(f0?"; the grey line is the resonant frequency.":"."));};
+
+FIGS["three-phase"].dfig=(v,res)=>{
+  if(!(v.pf>0&&v.pf<=1)) return ""; const cx=140, cy=115, Lp=80, phi=Math.acos(v.pf), I=res[0].v;
+  const pt=a=>[cx+Lp*Math.cos(a*Math.PI/180), cy-Lp*Math.sin(a*Math.PI/180)], p1=pt(90), p2=pt(-30), p3=pt(210);
+  const ia=(90-DEG(phi))*Math.PI/180;
+  let b=[p1,p2,p3].map((p,k)=>`<path class="w thick2" d="M${cx} ${cy}L${p[0].toFixed(1)} ${p[1].toFixed(1)}" marker-end="url(#ar)"/>`+T(p[0]+(k===0?0:k===1?14:-14),p[1]+(k===0?-8:16),"U"+"₁₂₃"[k],"ts",k===0?"middle":k===1?"start":"end")).join("")+
+    P(`M${p2[0].toFixed(1)} ${p2[1].toFixed(1)}L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`,"dash a")+T((p1[0]+p2[0])/2+22,(p1[1]+p2[1])/2+14,"U_L","ts ta","start")+
+    `<path class="w a thick2" d="M${cx} ${cy}L${(cx+55*Math.cos(ia)).toFixed(1)} ${(cy-55*Math.sin(ia)).toFixed(1)}" marker-end="url(#ara)"/>`+
+    T(cx+60*Math.cos(ia)+6,cy-60*Math.sin(ia)+14,"I₁","ts ta","start")+DOT(cx,cy);
+  const lines=[["U_L",fmt(v.U,"V")],["U_ph",fmt(v.U/SQ3,"V")],["I_L",fmt(I,"A")],["φ",fmt(DEG(phi),"",0)+"°"],["P",fmt(res[1].v,"W")],["S",fmt(res[2].v,"VA")],["Q",fmt(res[3].v,"var")]];
+  b+=lines.map(([a,c],k)=>T(310,40+k*24,a,"ts","start")+T(470,40+k*24,c,k===4?"ts ta":"ts","end")).join("");
+  return FIG(520,215,b,"Phasor diagram: the three phase voltages are 120° apart; the line voltage is the difference between two of them. The current lags by φ.");};
+
+FIGS["transformer"].dfig=(v,res)=>{const Ip=res[1].v, Is=res[2].v;
+  return FIG(520,170,P("M40 85H193M327 85H480")+`<circle class="w" cx="236" cy="85" r="42"/><circle class="w" cx="284" cy="85" r="42"/>`+
+    T(260,26,`${fmt(v.S,"VA")}, ${v.ph==="3"?"three-phase":"single-phase"}`,"ts m")+
+    AR(90,85,140,85,1)+T(115,72,`I_p = ${fmt(Ip,"A")}`,"ts ta")+AR(380,85,430,85,1)+T(405,72,`I_s = ${fmt(Is,"A")}`,"ts ta")+
+    T(40,112,`U_p = ${fmt(v.Up,"V")}`,"ts","start")+T(480,112,`U_s = ${fmt(v.Us,"V")}`,"ts","end")+T(260,152,`ratio ${fmt(v.Up/v.Us,"",0)} : 1`,"tm"),
+    v.Up>v.Us?"Step-down: lower voltage, higher current on the secondary side.":"Step-up: higher voltage, lower current on the secondary side.");};
+
+FIGS["voltage-drop"].dfig=(v,res)=>{const du=res[0].v, pct=res[1].v, mx=Math.max(6,pct*1.25), Y=p=>40+p/mx*140, X0=70, X1=430;
+  let b=P(`M${X0} 30V185`,"m")+[3,5].filter(p=>p<=mx).map(p=>P(`M${X0} ${Y(p)}H480`,"dash m")+T(484,Y(p)+4,p+" %","ts m","start")).join("")+
+    P(`M${X0} ${Y(0)}L${X1} ${Y(pct).toFixed(1)}`,"a thick2")+DOT(X0,Y(0))+`<circle class="accf" cx="${X1}" cy="${Y(pct).toFixed(1)}" r="5"/>`+
+    T(X0+6,Y(0)-8,`source: ${fmt(v.U,"V")}`,"ts","start")+T(X1-4,Y(pct)+22,`load: ${fmt(v.U-du,"V")} (−${fmt(pct,"%",0)})`,"ts ta","end")+
+    T(X0-6,Y(0)+4,"0 %","ts m","end")+T(250,204,`${v.L} m cable — ${pct<=3?"within 3 %":pct<=5?"between 3 % and 5 %":"above 5 %"}`,"ts m");
+  return FIG(520,215,b,"Voltage along the cable, as a percentage drop from the source. Dashed lines show common design limits.");};
+
+FIGS["short-circuit"].dfig=(v,res)=>WAVE(res[1].v,v.rx,S.freq,`Fault current for your transformer (R/X = ${v.rx}, ${S.freq} Hz). The first peak is the peak current i<sub>p</sub>.`);
+
+FIGS["iec-60909"].dfig=(v,res)=>{const p=res.plot; if(!p) return "";
+  const rows=[["Network Z_Q",p.ZQ,"Ω"]]; if(p.hasT) rows.push(["Transformer Z_T",p.ZT,"Ω"]); rows.push(["Cable Z_L",p.ZL,"Ω"],["Total Z_k",p.Z,"Ω",1]);
+  return BARS(rows,"Impedance of each part of the fault path — the largest one limits the fault current most. (Impedances add as vectors, so the bars don't sum exactly.)");};
+
+FIGS["energy-cost"].dfig=(v,res)=>BARS([["Per day",res[2].v,S.currency,0,false],[`${v.d} days`,res[3].v,S.currency,1,false],["Per year",res[4].v,S.currency,0,false]],
+  `Running cost at ${fmt(v.pr,"",0)} ${S.currency}/kWh.`);
+
+FIGS["battery"].dfig=(v,res)=>{const Wh=v.Ah*v.V, use=Wh*v.dod/100, del=use*v.eff/100, loss=use-del, res0=Wh-use;
+  if(!(Wh>0)) return ""; const W=420, x0=50; let x=x0, b="";
+  [[del,"accf","to the load"],[loss,"barf2","conversion losses"],[res0,"barf","kept in reserve"]].forEach(([e,c,l],k)=>{const w=e/Wh*W;
+    b+=`<rect class="${c}" x="${x.toFixed(1)}" y="40" width="${Math.max(0,w).toFixed(1)}" height="40"/>`; x+=w;
+    b+=`<rect class="${c}" x="${x0}" y="${98+k*22}" width="14" height="14"/>`+T(x0+22,110+k*22,`${l}: ${fmt(e,"Wh")}`,"ts","start");});
+  b+=`<rect class="w" x="${x0}" y="40" width="${W}" height="40"/>`+T(x0,30,`Battery: ${fmt(Wh,"Wh")}`,"ts","start")+
+    T(360,132,`Runtime at ${fmt(v.P,"W")}:`,"ts m")+T(360,156,res[3].v,"tl");
+  return FIG(520,175,b,"Where the stored energy goes.");};
+
 /* =====================================================================
    RENDERING
    ===================================================================== */
@@ -1390,17 +1558,17 @@ function runCalc(sec){
 }
 
 function renderSection(sec){
-  const vis=visible(), idx=vis.indexOf(sec), prev=vis[idx-1], next=vis[idx+1];
+  const vis=visible(), idx=vis.indexOf(sec), prev=vis[idx-1], next=vis[idx+1], F=FIGS[sec.id]||{};
+  // Fixed structure: description → formulas → variables → diagram → calculator (+ live diagram) → worked example → explanation → notes
   let h=`<p class="crumb"><a href="#home">All sections</a> / ${esc(sec.g)}</p><h1>${sec.t}</h1><p class="lead">${sec.intro}</p>`;
   if(sec.f) h+=`<h2>Formulas</h2><div class="formulas">${sec.f.map(([f,d])=>`<div class="f">${f}${d?`<span class="d">${d}</span>`:""}</div>`).join("")}</div>`;
-  if(sec.vars) h+=`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${s}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`;
-  const F=FIGS[sec.id]||{};
-  if(F.fig) h+=F.fig;
-  if(sec.calc) h+=`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><strong>Calculator</strong><button type="button" class="btn" id="resetCalc">Reset</button></div>${sec.calc.hint?`<p class="hint">${sec.calc.hint}</p>`:""}${sec.calc.inputs.map(inputHTML).join("")}<div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div id="dfig"></div>`:""}</form>`;
+  if(sec.vars) h+=`<h2>Variables</h2><table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${s}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`;
+  if(F.fig) h+=`<h2>Diagram</h2>${F.fig}`;
+  if(sec.calc) h+=`<h2>Calculator</h2><form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}</span><button type="button" class="btn" id="resetCalc">Reset</button></div>${sec.calc.inputs.map(inputHTML).join("")}<div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</form>`;
+  if(sec.ex) h+=`<h2>Worked example</h2><div class="ex">${sec.ex}</div>`;
   if(sec.text) h+=`<h2>Explanation</h2>${sec.text}`;
-  if(sec.ex) h+=`<div class="ex"><strong>Worked example</strong>${sec.ex}</div>`;
   if(sec.html) h+=sec.html;
-  if(sec.tips) h+=`<h2>Good to know</h2><ul>${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`;
+  if(sec.tips) h+=`<h2>Notes</h2><ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`;
   h+=`<h2>My notes</h2><textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`;
   h+=`<div class="pager">${prev?`<a href="#${prev.id}"><span>← Previous</span>${prev.t}</a>`:"<span></span>"}${next?`<a class="nx" href="#${next.id}"><span>Next →</span>${next.t}</a>`:"<span></span>"}</div>`;
   h+=footer();
