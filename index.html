@@ -1342,6 +1342,141 @@ const SECTIONS = [
   tips:["Earth-fault detection in compensated networks needs special methods (wattmetric, transient, admittance-based), because the fault current is small and almost resistive.","A parallel resistor is often switched in briefly during a fault to increase the active current and help directional relays.","Network asymmetry together with near-resonant tuning can give a significant neutral voltage even without a fault — watch the displacement voltage."]
 },
 
+/* ---------------- MOTOR STARTING (IEEE 3002.7) ---------------- */
+{
+  id:"motor-start-voltage", g:"Motor Starting", t:"Voltage Dip During Motor Starting",
+  kw:"motor starting study voltage drop dip sag locked rotor current kva impedance method ieee 3002.7 direct on line dol flicker",
+  intro:"Voltage at the main bus and at the motor terminals while a large motor starts, using the impedance method of a motor-starting study.",
+  f:[
+    ["I<sub>n</sub> = P / (√3 · U · η · cos φ) &nbsp;&nbsp;&nbsp; I<sub>LR</sub> = k<sub>LR</sub> · I<sub>n</sub>","Rated and locked-rotor current"],
+    ["Z<sub>M</sub> = U<sup>2</sup> / S<sub>LR</sub> = U / (√3 · I<sub>LR</sub>) &nbsp;&nbsp; at angle φ<sub>LR</sub> = arccos(cos φ<sub>LR</sub>)","Motor modelled as its locked-rotor impedance"],
+    ["I<sub>start</sub> = (U<sub>0</sub> / √3) / |Z<sub>s</sub> + Z<sub>c</sub> + Z<sub>M</sub>|","Starting current through source, cable and motor"],
+    ["U<sub>bus</sub> = √3 · I<sub>start</sub> · |Z<sub>c</sub> + Z<sub>M</sub>| &nbsp;&nbsp;&nbsp; U<sub>motor</sub> = √3 · I<sub>start</sub> · |Z<sub>M</sub>|","Voltage at the bus and at the motor terminals during starting"],
+    ["T<sub>start</sub> ≈ T<sub>LR</sub> · (U<sub>motor</sub> / U<sub>n</sub>)<sup>2</sup>","Starting torque falls with the square of the voltage"]
+  ],
+  vars:[["P","Motor rated output power","W"],["U, U<sub>n</sub>","Nominal (rated) voltage, line-to-line","V"],["U<sub>0</sub>","Source voltage before starting","V"],["η, cos φ","Rated efficiency and power factor","—"],["I<sub>n</sub>","Rated current","A"],["k<sub>LR</sub>","Locked-rotor current ratio I<sub>LR</sub>/I<sub>n</sub> (typically 5–8)","—"],["I<sub>LR</sub>","Locked-rotor current at rated voltage","A"],["S<sub>LR</sub>","Locked-rotor apparent power, √3 · U · I<sub>LR</sub>","VA"],["cos φ<sub>LR</sub>","Power factor at locked rotor (typically 0.15–0.35)","—"],["Z<sub>s</sub>, Z<sub>c</sub>, Z<sub>M</sub>","Source, cable and motor impedance","Ω"],["I<sub>start</sub>","Actual starting current at reduced voltage","A"],["T<sub>LR</sub>","Locked-rotor torque at rated voltage","% of T<sub>n</sub>"],["S″<sub>kQ</sub>, S<sub>rT</sub>, u<sub>k</sub>","Upstream short-circuit power, transformer rating and impedance","VA, VA, %"]],
+  calc:{
+    hint:"Direct-on-line start of one motor fed through a cable from a transformer-fed bus. Defaults: 160 kW on a 1 MVA, 400 V transformer.",
+    inputs:[
+      {k:"U",label:"System voltage U",unit:"V",def:()=>S.voltage3},
+      {k:"P",label:"Motor rated power P",unit:"W",def:"160k"},
+      {k:"eta",label:"Efficiency η",p:false,def:0.95},
+      {k:"pf",label:"Rated power factor cos φ",p:false,def:0.88},
+      {k:"klr",label:"Locked-rotor current I<sub>LR</sub>/I<sub>n</sub>",p:false,def:7},
+      {k:"pflr",label:"Locked-rotor power factor",p:false,def:0.25},
+      {k:"tlr",label:"Locked-rotor torque T<sub>LR</sub>",unit:"% T<sub>n</sub>",p:false,def:200},
+      {k:"Sk",label:"Upstream network S″<sub>kQ</sub>",unit:"VA",def:"250M"},
+      {k:"ST",label:"Transformer S<sub>rT</sub>",unit:"VA",def:"1M"},
+      {k:"uk",label:"Transformer u<sub>k</sub>",unit:"%",p:false,def:6},
+      {k:"xr",label:"Source X/R",p:false,def:6},
+      {k:"L",label:"Cable length",unit:"m",p:false,def:80},
+      {k:"A",label:"Cable cross-section",unit:"mm²",p:false,def:150},
+      {k:"np",label:"Parallel cables",p:false,def:1},
+      {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
+      {k:"xl",label:"Cable reactance",unit:"Ω/km",p:false,def:0.08},
+      {k:"u0",label:"Source voltage before start",unit:"%",p:false,def:100}
+    ],
+    compute(v){
+      if(!(v.P>0&&v.U>0&&v.eta>0&&v.pf>0&&v.klr>0&&v.pflr>0&&v.pflr<1&&v.Sk>0&&v.ST>0&&v.uk>0&&v.xr>0&&v.np>=1&&v.A>0)) fail("Check the inputs — all values must be positive.");
+      const ms=motorStart(v), In=ms.In;
+      const out=[{l:"Rated current I<sub>n</sub>",v:In,u:"A"},{l:"Locked-rotor current at U<sub>n</sub>",v:ms.ILR,u:"A"},{l:"Locked-rotor kVA S<sub>LR</sub>",v:ms.SLR,u:"VA"},
+        {l:"Actual starting current",v:ms.I,u:"A"},{l:"Bus voltage during start",v:ms.ub*100,u:"%",e:0,b:1},{l:"Voltage dip at bus",v:(v.u0/100-ms.ub)*100,u:"%",e:0},
+        {l:"Motor terminal voltage",v:ms.um*100,u:"%",e:0,b:1},{l:"Starting torque",v:v.tlr*ms.um**2,u:"% Tₙ",e:0},
+        {l:"Check",v:ms.um>=0.8&&ms.ub>=0.85?"✓ Within common criteria (motor ≥ 80 %, bus ≥ 85 %)":ms.um<0.8?"✗ Motor terminal voltage below 80 % — the motor may not accelerate":"⚠ Bus dip larger than 15 % — check other loads, contactors and lighting"}];
+      out.plot={ub:ms.ub,um:ms.um,u0:v.u0/100};
+      return out;
+    }
+  },
+  ex:`<p>160 kW, 400 V motor (η = 0.95, cos φ = 0.88) → I<sub>n</sub> ≈ 276 A, I<sub>LR</sub> = 7 · I<sub>n</sub> ≈ 1.93 kA (S<sub>LR</sub> ≈ 1.34 MVA). Fed from a 1 MVA, 6 % transformer on a 250 MVA network (bus S<sub>sc</sub> ≈ 15.6 MVA) through 80 m of 150 mm² Cu: the starting current is about 1.67 kA, the bus falls to <b>92.7 %</b> and the motor terminals to <b>86.4 %</b>. Most of the extra drop at the motor is in the cable. The starting torque drops from 200 % to about 149 % of rated (200 · 0.864²).</p>`,
+  text:`<p>When an induction motor starts direct-on-line it behaves like a short circuit through its own locked-rotor impedance: it draws 5–8 times rated current at a low power factor until it reaches speed. That current flows through the transformer and cables and causes a voltage dip across the whole system.</p>
+  <p>IEEE 3002.7 describes how to carry out a <b>motor-starting study</b>: model the source, transformers, cables and other loads; represent the motor by its locked-rotor impedance (static method) or its full dynamic model; and check the voltages, starting currents and acceleration against design criteria. The static impedance method used here is a good first check for a single large motor.</p>
+  <p>Two effects matter:</p>
+  <ul><li><b>Other equipment on the bus</b> — contactors may drop out, lights flicker, drives and electronics trip on undervoltage, and running motors slow down and draw more current.</li>
+  <li><b>The starting motor itself</b> — torque falls with the square of the voltage. At 80 % voltage only 64 % of the locked-rotor torque is available, which may not be enough to accelerate the load.</li></ul>
+  <p>Common design criteria (check project and utility requirements): at least 80 % of rated voltage at the motor terminals during starting, and a dip of no more than about 10–15 % at the main bus.</p>`,
+  tips:["Pre-start voltage matters: if the bus is already at 95 % because of other loads, the motor sees correspondingly less — set the source voltage before start.","Generator-fed systems have a much lower short-circuit power, so motor starting dips are far larger than on a utility supply.","For several motors starting together, or motor re-acceleration after a dip, use a dynamic simulation as recommended in IEEE 3002.7."]
+},
+{
+  id:"motor-start-methods", g:"Motor Starting", t:"Starting Methods Compared",
+  kw:"star delta wye delta autotransformer soft starter vfd direct on line reduced voltage starting current torque comparison",
+  intro:"Line current and starting torque for direct-on-line, star–delta, autotransformer, soft starter and frequency converter starting.",
+  f:[
+    ["DOL: &nbsp; I = I<sub>LR</sub> &nbsp;&nbsp; T = T<sub>LR</sub>","Direct-on-line — full voltage"],
+    ["Star–delta: &nbsp; I = I<sub>LR</sub> / 3 &nbsp;&nbsp; T = T<sub>LR</sub> / 3","Each winding sees U/√3, so current and torque fall to one third"],
+    ["Autotransformer (tap k): &nbsp; I<sub>line</sub> = k<sup>2</sup> · I<sub>LR</sub> &nbsp;&nbsp; T = k<sup>2</sup> · T<sub>LR</sub>","Reduced voltage k·U on the motor; the line current is reduced by the transformation ratio again"],
+    ["Soft starter (current limit I<sub>lim</sub>): &nbsp; U<sub>motor</sub> = I<sub>lim</sub> / I<sub>LR</sub> &nbsp;&nbsp; T = (I<sub>lim</sub> / I<sub>LR</sub>)<sup>2</sup> · T<sub>LR</sub>","Thyristor voltage control: torque falls with the square of the current reduction"],
+    ["Frequency converter: &nbsp; I ≈ (1 … 1.5) · I<sub>n</sub> &nbsp;&nbsp; T up to ≈ 1.5 · T<sub>n</sub>","Rated flux at low frequency gives torque with little current"]
+  ],
+  vars:[["I<sub>LR</sub>, T<sub>LR</sub>","Locked-rotor current and torque at full voltage","A (× I<sub>n</sub>), % T<sub>n</sub>"],["I<sub>n</sub>, T<sub>n</sub>","Rated current and torque","A, N·m"],["k","Autotransformer tap (e.g. 0.5, 0.65, 0.8)","—"],["I<sub>lim</sub>","Soft starter current limit","× I<sub>n</sub>"],["U<sub>motor</sub>","Motor voltage as a fraction of rated","—"],["T<sub>load</sub>","Load torque at standstill (breakaway)","% T<sub>n</sub>"]],
+  calc:{
+    inputs:[
+      {k:"klr",label:"Locked-rotor current I<sub>LR</sub>/I<sub>n</sub>",p:false,def:7},
+      {k:"tlr",label:"Locked-rotor torque T<sub>LR</sub>",unit:"% T<sub>n</sub>",p:false,def:200},
+      {k:"tl",label:"Load torque at start",unit:"% T<sub>n</sub>",p:false,def:30,hint:"Fans/pumps 10–30 %, conveyors and compressors under load 70–150 %"},
+      {k:"k",label:"Autotransformer tap k",unit:"%",p:false,def:65},
+      {k:"lim",label:"Soft starter current limit",unit:"× I<sub>n</sub>",p:false,def:3.5},
+      {k:"sel",label:"Highlight method",type:"select",options:[["dol","Direct-on-line"],["yd","Star–delta"],["at","Autotransformer"],["ss","Soft starter"],["vfd","Frequency converter"]],def:"yd"}
+    ],
+    compute(v){
+      if(!(v.klr>0&&v.tlr>0&&v.k>0&&v.k<=100&&v.lim>0)) fail("Check the inputs.");
+      const M=startMethods(v), s=M.find(m=>m.id===v.sel), ok=s.T>=v.tl*1.1;
+      const out=[{l:`${s.n}: line current`,v:s.I,u:"× Iₙ",e:0,b:1},{l:`${s.n}: starting torque`,v:s.T,u:"% Tₙ",e:0,b:1},
+        {l:"Torque margin over load",v:ok?`✓ ${fmt(s.T-v.tl,"",0)} % of Tₙ`:`✗ only ${fmt(s.T-v.tl,"",0)} % — the motor may stall or start very slowly`},
+        ...M.filter(m=>m.id!==v.sel).map(m=>({l:m.n,v:`${fmt(m.I,"",0)} × Iₙ, ${fmt(m.T,"",0)} % Tₙ`}))];
+      if(v.sel==="ss"&&v.lim>v.klr) out.push({l:"⚠ Note",v:"Current limit above I_LR has no effect".replace("I_LR","ILR")});
+      out.plot={M,sel:v.sel,tl:v.tl};
+      return out;
+    }
+  },
+  ex:`<p>A fan motor with I<sub>LR</sub> = 7 · I<sub>n</sub> and T<sub>LR</sub> = 200 %: DOL draws 7 · I<sub>n</sub>; star–delta draws <b>2.33 · I<sub>n</sub></b> with 67 % torque; a 65 % autotransformer tap draws 2.96 · I<sub>n</sub> with 84.5 % torque; a soft starter limited to 3.5 · I<sub>n</sub> gives (3.5/7)² · 200 = <b>50 %</b> torque. All are enough for a fan needing 30 % at standstill — but star–delta (67 %) or a soft starter (50 %) would struggle with a loaded conveyor needing 80 %.</p>`,
+  text:`<p>Reduced-voltage starting lowers the starting current and so the voltage dip, but torque falls with the square of the voltage. The method must still give enough torque to break the load away and accelerate it, with margin, over the whole speed range.</p>
+  <ul><li><b>Direct-on-line (DOL)</b> — simplest and full torque, but the highest current and mechanical shock.</li>
+  <li><b>Star–delta</b> — the motor starts in star (one third current and torque) and switches to delta near full speed. Needs a delta-rated motor with six terminals; the change-over causes a current and torque transient.</li>
+  <li><b>Autotransformer</b> — more torque per ampere than star–delta because the line current falls with k², the same as the torque.</li>
+  <li><b>Soft starter</b> — smooth voltage ramp or current limit; the torque reduction is the same as for any reduced-voltage method.</li>
+  <li><b>Frequency converter (VFD)</b> — starts at low frequency with rated flux, giving full torque at around rated current. Lowest dip; adds harmonics.</li></ul>`,
+  tips:["Check the load torque against the motor torque over the whole speed range, not just at standstill — the motor can have a dip in torque (pull-up torque) part way to full speed.","Reduced-voltage starting lengthens the acceleration time and the motor's heating during the start — see Acceleration Time.","Star–delta suits light starting loads such as fans and centrifugal pumps with closed valves."]
+},
+{
+  id:"motor-accel", g:"Motor Starting", t:"Acceleration Time",
+  kw:"motor acceleration starting time inertia j gd2 accelerating torque locked rotor safe stall time thermal limit",
+  intro:"How long a motor takes to reach speed, from the total inertia and the average accelerating torque — and whether it stays within its thermal limit.",
+  f:[
+    ["T<sub>n</sub> = P / ω<sub>n</sub> &nbsp;&nbsp;&nbsp; ω<sub>n</sub> = 2π · n / 60","Rated torque"],
+    ["T<sub>acc</sub> = T<sub>M,avg</sub> · (U / U<sub>n</sub>)<sup>2</sup> − T<sub>L,avg</sub>","Average accelerating torque at the voltage during starting"],
+    ["t<sub>a</sub> = J · ω<sub>n</sub> / T<sub>acc</sub>","Acceleration time"],
+    ["J<sub>load,motor</sub> = J<sub>load</sub> · (n<sub>load</sub> / n<sub>motor</sub>)<sup>2</sup>","Load inertia referred to the motor shaft through a gearbox or belt"]
+  ],
+  vars:[["P","Motor rated power","W"],["n","Rated speed","rpm"],["ω<sub>n</sub>","Rated angular speed","rad/s"],["T<sub>n</sub>","Rated torque","N·m"],["T<sub>M,avg</sub>","Average motor torque from standstill to rated speed at rated voltage","% T<sub>n</sub>"],["T<sub>L,avg</sub>","Average load torque over the same speed range","% T<sub>n</sub>"],["U / U<sub>n</sub>","Voltage during starting as a fraction of rated","—"],["T<sub>acc</sub>","Average accelerating torque","N·m"],["J","Total moment of inertia (motor + load referred to motor shaft)","kg·m²"],["t<sub>a</sub>","Acceleration time","s"],["t<sub>E</sub> / t<sub>stall</sub>","Permissible locked-rotor (safe stall) time from the motor data","s"]],
+  calc:{
+    inputs:[
+      {k:"P",label:"Motor rated power P",unit:"W",def:"160k"},
+      {k:"n",label:"Rated speed n",unit:"rpm",p:false,def:1485},
+      {k:"J",label:"Total inertia J (motor + load)",unit:"kg·m²",p:false,def:12},
+      {k:"tm",label:"Average motor torque T<sub>M,avg</sub>",unit:"% T<sub>n</sub>",p:false,def:180},
+      {k:"tl",label:"Average load torque T<sub>L,avg</sub>",unit:"% T<sub>n</sub>",p:false,def:40,hint:"Fan/pump (quadratic): about 1/3 of full-load torque"},
+      {k:"u",label:"Voltage during starting",unit:"%",p:false,def:90,hint:"From the voltage dip calculator"},
+      {k:"tst",label:"Permissible locked-rotor time (hot)",unit:"s",p:false,opt:1,def:15}
+    ],
+    compute(v){
+      if(!(v.P>0&&v.n>0&&v.J>0)) fail("Power, speed and inertia must be greater than zero.");
+      const w=PI2*v.n/60, Tn=v.P/w, Tacc=Tn*(v.tm*(v.u/100)**2-v.tl)/100;
+      if(!(Tacc>0)) fail("No accelerating torque — the motor cannot reach speed at this voltage (motor torque ≤ load torque).");
+      const t=v.J*w/Tacc;
+      const out=[{l:"Rated torque T<sub>n</sub>",v:Tn,u:"N·m",e:0},{l:"Rated angular speed ω<sub>n</sub>",v:w,u:"rad/s",e:0},{l:"Accelerating torque T<sub>acc</sub>",v:Tacc,u:"N·m",e:0},
+        {l:"Acceleration time t<sub>a</sub>",v:t,u:"s",e:0,b:1},{l:"Kinetic energy at full speed",v:0.5*v.J*w*w,u:"J"}];
+      if(v.tst) out.push({l:"Thermal check",v:t<0.8*v.tst?`✓ ${fmt(t,"",0)} s is well below ${v.tst} s`:t<v.tst?`⚠ ${fmt(t,"",0)} s is close to the ${v.tst} s limit`:`✗ ${fmt(t,"",0)} s exceeds the ${v.tst} s locked-rotor limit`,b:1});
+      out.plot={t,tst:v.tst,n:v.n};
+      return out;
+    }
+  },
+  ex:`<p>160 kW, 1485 rpm motor: ω<sub>n</sub> = 155.5 rad/s, T<sub>n</sub> ≈ 1029 N·m. With J = 12 kg·m², an average motor torque of 180 % at 90 % voltage (180 · 0.81 = 146 %) and 40 % load torque, T<sub>acc</sub> ≈ 1.06 · 1029 ≈ 1088 N·m, so t<sub>a</sub> = 12 · 155.5 / 1088 ≈ <b>1.7 s</b> — comfortably below a 15 s hot locked-rotor limit.</p>`,
+  text:`<p>During starting, the difference between the motor torque and the load torque accelerates the total inertia. The larger the inertia and the smaller the torque margin, the longer the start. Because the motor draws locked-rotor current for most of that time, the rotor and stator heat up quickly.</p>
+  <p>The motor manufacturer gives a permissible locked-rotor (safe stall) time, hot and cold. The acceleration time must be safely shorter, and the motor protection must allow the start but still trip for a genuine stall.</p>
+  <p>This calculator uses average torques, which is adequate for a first estimate. IEEE 3002.7 describes the dynamic method used in detailed studies: the motor and load torque–speed curves are integrated step by step, together with the voltage, which itself changes as the current falls during acceleration.</p>`,
+  tips:["High-inertia loads (large fans, centrifuges, crushers) are the critical cases — they may need a motor with a higher starting torque or a longer permissible stall time.","Inertia is sometimes given as GD² (kg·m²); J = GD² / 4.","Choose the overload relay trip class (10, 20, 30) so the start is allowed but a locked rotor is still detected."]
+},
+
 /* ---------------- ENERGY ---------------- */
 {
   id:"energy-cost", g:"Energy", t:"Energy Use & Cost",
@@ -1472,6 +1607,9 @@ const STDS={
 "grounding-methods":[["IEEE 142","IEEE Recommended Practice for Grounding of Industrial and Commercial Power Systems (Green Book)","Comparison of system grounding methods"],["IEEE 3003.1","IEEE Recommended Practice for System Grounding of Industrial and Commercial Power Systems","System grounding in the IEEE 3000 series"],["IEEE C62.92 series","IEEE Guide for the Application of Neutral Grounding in Electrical Utility Systems","Neutral grounding of generators, transmission and distribution systems"],["IEC 60364-1","Low-voltage electrical installations – Fundamental principles, assessment of general characteristics, definitions","TN, TT and IT earthing systems"],["IEC 61936-1","Power installations exceeding 1 kV AC – Common rules","Neutral point treatment and earthing in HV installations"],["IEC 60071-1","Insulation co-ordination – Definitions, principles and rules","Earth fault factor and temporary overvoltages"],["IEC 61557-8","Electrical safety in LV distribution systems – Insulation monitoring devices for IT systems","Monitoring isolated (IT) systems"]],
 "ngr-sizing":[["IEEE C57.32","IEEE Standard for Requirements, Terminology and Test Procedures for Neutral Grounding Devices","Ratings and tests for resistors, reactors and grounding transformers"],["IEEE 142","IEEE Recommended Practice for Grounding of Industrial and Commercial Power Systems","High- and low-resistance grounding design (I<sub>R</sub> ≥ I<sub>C</sub>)"],["IEEE 3003.1","IEEE Recommended Practice for System Grounding of Industrial and Commercial Power Systems","Resistance grounding practice"],["IEC 61936-1","Power installations exceeding 1 kV AC – Common rules","Neutral earthing in HV installations"],["IEC 60364-1","Low-voltage electrical installations – Fundamental principles …","IT systems with an impedance to earth"]],
 "petersen-coil":[["IEC 60076-6","Power transformers – Reactors","Requirements for arc-suppression reactors and earthing transformers"],["IEEE C57.32","IEEE Standard for Requirements, Terminology and Test Procedures for Neutral Grounding Devices","Ground-fault neutralizers (Petersen coils)"],["IEEE C62.92.1","IEEE Guide for the Application of Neutral Grounding in Electrical Utility Systems – Introduction","Resonant grounding in utility systems"],["IEC 61936-1","Power installations exceeding 1 kV AC – Common rules","Compensated (resonant-earthed) systems"],["IEC 60071-1","Insulation co-ordination – Definitions, principles and rules","Temporary overvoltages in compensated systems"]],
+"motor-start-voltage":[["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies and Analysis of Industrial and Commercial Power Systems (2018)","How to carry out a motor-starting study"],["IEC 60034-12","Rotating electrical machines – Starting performance of single-speed three-phase cage induction motors","Locked-rotor current and torque limits for design N/H motors"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Voltage and frequency variation zones motors must tolerate"],["IEC 60038","IEC standard voltages","Normal supply voltage tolerances"],["IEC 61000-3-3 / 61000-3-11","EMC – Limitation of voltage changes, voltage fluctuations and flicker in public LV supply systems","Voltage change limits when starting equipment on public networks"],["IEC TR 61000-3-7","EMC – Assessment of emission limits for fluctuating installations connected to MV, HV and EHV power systems","Voltage change and flicker limits for large installations"],["IEEE 1453","IEEE Recommended Practice for the Analysis of Fluctuating Installations on Power Systems","Voltage fluctuation and flicker assessment"]],
+"motor-start-methods":[["IEC 60947-4-1","Low-voltage switchgear and controlgear – Contactors and motor-starters – Electromechanical contactors and motor-starters","DOL, star–delta and autotransformer starters; utilization categories"],["IEC 60947-4-2","Low-voltage switchgear and controlgear – Semiconductor motor controllers, starters and soft-starters","Soft starters"],["IEC 61800-2","Adjustable speed electrical power drive systems – General requirements – Rating specifications for low voltage a.c. drives","Frequency converters"],["IEC 60034-12","Rotating electrical machines – Starting performance of single-speed three-phase cage induction motors","Torque characteristics, including at reduced voltage"],["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies …","Comparison of starting methods within a study"]],
+"motor-accel":[["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies …","Dynamic acceleration analysis"],["IEEE 620","IEEE Guide for the Presentation of Thermal Limit Curves for Squirrel Cage Induction Machines","Locked-rotor and acceleration thermal limits"],["IEC 60034-12","Rotating electrical machines – Starting performance of single-speed three-phase cage induction motors","Load inertia a motor must be able to start"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Duty types (S1 … S10), including starting duty"],["IEC 60947-4-1","Low-voltage switchgear and controlgear – Contactors and motor-starters","Overload relay trip classes 10, 20, 30"]],
 "energy-cost":[["IEC 62053-21","Electricity metering equipment – Static meters for AC active energy (classes 0.5, 1 and 2)","Energy meters used for billing"],["IEC 62052-11","Electricity metering equipment – General requirements, tests and test conditions","General metering requirements"],["IEEE 1459","IEEE Standard Definitions for the Measurement of Electric Power Quantities …","Definition of active power and energy"]],
 "battery":[["IEC 62619","Secondary lithium cells and batteries for use in industrial applications – Safety requirements","Safety of lithium battery systems"],["IEC 60896-21/-22","Stationary lead-acid batteries – Valve regulated types – Test methods / Requirements","Capacity and performance of VRLA batteries"],["IEC 61427-1","Secondary cells and batteries for renewable energy storage – Photovoltaic off-grid application","Batteries for solar and off-grid systems"],["IEEE 485","IEEE Recommended Practice for Sizing Lead-Acid Batteries for Stationary Applications","Detailed sizing with duty cycles, temperature and ageing"],["IEEE 1115","IEEE Recommended Practice for Sizing Nickel-Cadmium Batteries for Stationary Applications","Sizing NiCd batteries"]],
 "reference":[["IEC 60062","Marking codes for resistors and capacitors","The colour code and letter/number codes"],["IEC 60063","Preferred number series for resistors and capacitors","E-series values"],["IEC 80000-6","Quantities and units – Electromagnetism","SI units and symbols"],["IEC 60027-1","Letter symbols to be used in electrical technology – General","Quantity symbols"],["IEC 60617","Graphical symbols for diagrams","Circuit symbols used on this site"],["IEEE 315","Graphic Symbols for Electrical and Electronics Diagrams","North American circuit symbols"],["IEEE 260.1","IEEE Standard Letter Symbols for Units of Measurement","Unit symbols"]]
@@ -2139,6 +2277,65 @@ FIGS["petersen-coil"]={
       T(X(Math.max(-0.4,Math.min(0.4,p.v)))+(p.v>0.1?-8:8),Y(p.Ires)-10,`I_res = ${fmt(p.Ires,"A")}`,"ts ta",p.v>0.1?"end":"start")+
       T(64,Y(p.Ic*0.4)+4,fmt(p.Ic*0.4,"A"),"ts m","end")+T(476,222,`isolated network would give I_C = ${fmt(p.Ic,"A")}`,"ts m","end");
     return FIG(520,230,b,"Residual fault current against detuning. The minimum at exact tuning is set by the network losses (damping).");}
+};
+
+/* ---- Motor starting engine & figures ---- */
+function motorStart(v){
+  const U=v.U, In=v.P/(SQ3*U*v.eta*v.pf), ILR=v.klr*In, SLR=SQ3*U*ILR;
+  const Ssc=1/(1/v.Sk+v.uk/100/v.ST), Zs=U*U/Ssc, Xs=Zs/Math.sqrt(1+1/(v.xr*v.xr)), Rs=Xs/v.xr;
+  const Rc=rho(v.m)*v.L/(v.A*v.np), Xc=v.xl*v.L/1000/v.np;
+  const Zm=U/(SQ3*ILR), Rm=Zm*v.pflr, Xm=Zm*Math.sqrt(1-v.pflr**2);
+  const I=U*v.u0/100/SQ3/Math.hypot(Rs+Rc+Rm,Xs+Xc+Xm);
+  return {In,ILR,SLR,I,ub:SQ3*I*Math.hypot(Rc+Rm,Xc+Xm)/U,um:SQ3*I*Zm/U};
+}
+function startMethods(v){const k=v.k/100, u=Math.min(1,v.lim/v.klr);
+  return [{id:"dol",n:"Direct-on-line",s:"DOL",I:v.klr,T:v.tlr},{id:"yd",n:"Star–delta",s:"Y–Δ",I:v.klr/3,T:v.tlr/3},{id:"at",n:`Autotransformer ${v.k} %`,s:"Auto",I:k*k*v.klr,T:k*k*v.tlr},
+          {id:"ss",n:"Soft starter",s:"Soft",I:Math.min(v.lim,v.klr),T:u*u*v.tlr},{id:"vfd",n:"Frequency converter",s:"VFD",I:1.5,T:150}];}
+// Typical cage motor torque-speed shape (per unit of locked-rotor torque 2.0)
+const TSK=[[0,2.0],[0.2,1.85],[0.45,1.8],[0.7,2.3],[0.84,2.7],[0.93,2.0],[1,0]];
+const tsCurve=x=>{for(let i=1;i<TSK.length;i++){if(x<=TSK[i][0]){const [a,ya]=TSK[i-1],[b,yb]=TSK[i],f=(1-Math.cos(Math.PI*(x-a)/(b-a)))/2;return ya+(yb-ya)*f;}}return 0;};
+
+FIGS["motor-start-voltage"]={
+  fig:FIG(520,200,`<rect class="w bg" x="20" y="40" width="70" height="40" rx="4"/>`+T(55,65,"Network","ts")+P("M90 60H140")+`<circle class="w" cx="156" cy="60" r="16"/><circle class="w" cx="178" cy="60" r="16"/>`+
+    P("M194 60H240")+P("M240 25V150","bus")+T(240,170,"main bus","ts m")+P("M240 60H420")+T(330,80,"cable","ts m")+MACH(440,60,"M")+
+    P("M240 120H300")+AR(300,120,330,120,0)+T(336,124,"other loads","ts m","start")+AR(300,44,360,44,1)+T(330,34,"I_start ≈ 5–8 · I_n","ts ta")+
+    T(250,148,"U_bus","ts ta","start")+T(440,100,"U_motor","ts ta"),
+    "The starting current flows through the transformer and cable, lowering the voltage at the bus (for all other loads) and further at the motor."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const bars=[["Before start",p.u0],["Bus during start",p.ub],["Motor during start",p.um]], Y=x=>190-(x-0.5)/0.6*160;
+    let b=P("M70 24V190H480","m")+[0.5,0.6,0.7,0.8,0.9,1.0,1.1].map(x=>T(64,Y(x)+4,Math.round(x*100)+" %","ts m","end")).join("")+
+      P(`M70 ${Y(0.85)}H480`,"dash m")+T(476,Y(0.85)-5,"85 % bus","ts m","end")+P(`M70 ${Y(0.8)}H480`,"dash")+T(476,Y(0.8)+15,"80 % motor","ts","end");
+    bars.forEach(([l,x],k)=>{const bx=90+k*115, cls=k===0?"barf":(k===1?x>=0.85:x>=0.8)?"accf":"errf";
+      b+=`<rect class="${cls}" x="${bx}" y="${Y(Math.max(0.5,x)).toFixed(1)}" width="70" height="${(190-Y(Math.max(0.5,x))).toFixed(1)}" rx="3"/>`+T(bx+35,Y(Math.max(0.5,x))-6,fmt(x*100,"%",0),k?"ts ta":"ts")+T(bx+35,208,l,"ts");});
+    return FIG(520,222,b,"Voltages during the start against common criteria (red = below the criterion). The axis starts at 50 %.");}
+};
+
+FIGS["motor-start-methods"]={
+  fig:(()=>{const X=x=>70+x*390, Y=t=>190-t/2.9*165;
+    return FIG(520,230,P("M70 20V190H470","m")+T(470,206,"speed","ts m","end")+T(66,16,"torque","ts m","start")+
+      P(curve(tsCurve,0,1,X,Y),"thick2")+P(curve(x=>tsCurve(x)/3,0,1,X,Y),"a thick2")+P(curve(x=>0.15+0.85*x*x,0,1,X,Y),"dash")+
+      P(`M${X(0.85)} ${Y(tsCurve(0.85)/3)}V${Y(tsCurve(0.85))}`,"dash a")+AR(X(0.85),Y(tsCurve(0.85)/3)-4,X(0.85),Y(tsCurve(0.85))+10,1)+T(X(0.85)-6,Y(1.6),"switch to Δ","ts ta","end")+
+      LEG(80,224,[["thick2","DOL / delta"],["a thick2","star (⅓)"],["dash","fan load"]],140),
+      "Motor torque against speed: star connection gives one third of the delta torque. The motor must stay above the load curve until it switches to delta.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const M=p.M, mxI=Math.max(...M.map(m=>m.I))*1.15, mxT=Math.max(...M.map(m=>m.T),p.tl)*1.15;
+    let b=T(130,18,"Line current (× Iₙ)","th")+T(390,18,"Starting torque (% Tₙ)","th");
+    const bar=(x0,val,mx,hi,lab,unit)=>{const h=val/mx*150;return `<rect class="${hi?"accf":"barf"}" x="${x0}" y="${(180-h).toFixed(1)}" width="34" height="${h.toFixed(1)}" rx="2"/>`+T(x0+17,174-h,fmt(val,"",0),hi?"ts ta":"ts m");};
+    M.forEach((m,k)=>{const hi=m.id===p.sel; b+=bar(22+k*44,m.I,mxI,hi)+T(39+k*44,198,m.s,hi?"ts ta":"ts m")+bar(282+k*44,m.T,mxT,hi&&m.T>=p.tl*1.1||false)+T(299+k*44,198,m.s,hi?"ts ta":"ts m");
+      if(hi&&m.T<p.tl*1.1) b+=`<rect class="errf" x="${282+k*44}" y="${(180-m.T/mxT*150).toFixed(1)}" width="34" height="${(m.T/mxT*150).toFixed(1)}" rx="2"/>`;});
+    b+=P("M18 180H244M278 180H504","m")+P(`M278 ${(180-p.tl/mxT*150).toFixed(1)}H504`,"dash")+T(504,180-p.tl/mxT*150-5,`load ${p.tl} %`,"ts","end");
+    return FIG(520,212,b,"All methods for your motor; the selected one is highlighted (red torque bar = not enough margin over the load).");}
+};
+
+FIGS["motor-accel"]={
+  fig:FIG(520,170,MACH(110,80,"M")+P("M130 80H200","thick")+`<rect class="w bg" x="200" y="66" width="24" height="28" rx="3"/>`+P("M224 80H300","thick")+
+    `<rect class="w fs" x="300" y="45" width="110" height="70" rx="8"/>`+T(355,85,"load","ts")+T(212,58,"coupling","ts m")+
+    T(110,124,"J_motor, T_M","ts")+T(355,134,"J_load, T_L","ts")+AR(110,30,160,30,1)+T(110,24,"","ts")+T(170,34,"T_acc = T_M − T_L","ts ta","start")+T(260,160,"J = J_motor + J_load (referred to the motor shaft)","ts m"),
+    "The surplus of motor torque over load torque accelerates the combined inertia of motor and load."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const tmax=Math.max(p.t*1.3,(p.tst||0)*1.1), X=t=>70+t/tmax*400, Y=n=>180-n/p.n*150;
+    let b=P("M70 24V180H480","m")+T(66,20,"speed (rpm)","ts m","start")+T(480,214,"time (s)","ts m","end")+T(64,Y(p.n)+4,p.n,"ts m","end")+T(64,184,"0","ts m","end");
+    const st=NICE(tmax/5); for(let t=0;t<=tmax;t+=st) b+=P(`M${X(t)} 180v5`,"m")+T(X(t),196,fmt(t,"",0),"ts m");
+    b+=P(`M70 180L${X(p.t).toFixed(1)} ${Y(p.n)}H480`,"a thick2")+`<circle class="accf" cx="${X(p.t).toFixed(1)}" cy="${Y(p.n)}" r="5"/>`+T(X(p.t)+8,Y(p.n)+18,`t_a = ${fmt(p.t,"s")}`,"ts ta","start");
+    if(p.tst) b+=P(`M${X(p.tst).toFixed(1)} 24V180`,p.t<p.tst?"dash":"dash a")+T(X(p.tst)-6,110,`locked-rotor limit ${p.tst} s`,"ts","end");
+    return FIG(520,222,b,"Speed against time with average accelerating torque (a straight line). The motor must reach speed well before its locked-rotor limit.");}
 };
 
 
