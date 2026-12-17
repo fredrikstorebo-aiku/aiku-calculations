@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Electrical Calculations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!--
   ELECTRICAL CALCULATIONS — single-file website
   ------------------------------------------------
@@ -14,23 +17,32 @@
    • In the code: every section lives in the SECTIONS array below. Copy one entry,
      change id/title/formulas/text, and (optionally) give it a `calc` with
      `inputs` and a `compute(v)` function that returns [{l:label, v:value, u:unit}].
-   • Colours and spacing are CSS variables at the top of <style>.
+   • Colours and spacing are CSS variables at the top of <style> (light = "datasheet",
+     dark = "blueprint"); the THEME block further down styles the components.
 -->
 <style>
 :root{
-  --accent:#2563eb;
-  --bg:#fafaf9; --panel:#ffffff; --text:#1c1917; --muted:#6b6862;
-  --line:#e7e5e4; --soft:#f4f4f2; --err:#b91c1c; --hh:58px;
-  --soft-accent:color-mix(in srgb, var(--accent) 10%, transparent);
+  /* Light theme: "datasheet" — white, black rules, orange accent */
+  --accent-def:#ea580c; --accent:var(--accent-def);
+  --bg:#ffffff; --panel:#ffffff; --text:#0c0a09; --muted:#57534e;
+  --line:#d6d3d1; --soft:#f5f5f4; --err:#b91c1c; --hh:60px;
+  --edge:#0c0a09; --navbg:#fafaf9; --inbg:#ffffff;
+  --soft-accent:color-mix(in srgb, var(--accent) 9%, transparent);
+  --sans:Inter,"Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --math:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif;
 }
 [data-theme="dark"]{
-  --bg:#131313; --panel:#1b1b1b; --text:#ececea; --muted:#a3a19c;
-  --line:#2d2d2b; --soft:#222220; --err:#f87171;
-  --soft-accent:color-mix(in srgb, var(--accent) 18%, transparent);
+  /* Dark theme: "blueprint" — navy, dot grid, cyan accent */
+  --accent-def:#38bdf8;
+  --bg:#0b1220; --panel:#111a2c; --text:#e5edf9; --muted:#8a9bb8;
+  --line:#1f2b44; --soft:#16223a; --err:#f87171;
+  --edge:#2a3a5a; --navbg:#0d1526; --inbg:#0d1526;
+  --soft-accent:color-mix(in srgb, var(--accent) 13%, transparent);
 }
 *{box-sizing:border-box}
 html{font-size:16px}
-body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.6 var(--sans);-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -217,6 +229,148 @@ footer{margin-top:50px;font-size:.8rem;color:var(--muted)}
 .panel textarea{width:100%;min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 
+
+/* =====================================================================
+   THEME — datasheet (light) / blueprint (dark)
+   ===================================================================== */
+[data-theme="dark"] body{background:var(--bg) radial-gradient(circle,rgba(56,189,248,.07) 1px,transparent 1px) 0 0/22px 22px fixed}
+header{border-bottom:3px solid var(--edge);height:var(--hh)}
+[data-theme="dark"] header{border-bottom:1px solid var(--line);background:rgba(11,18,32,.88);backdrop-filter:blur(10px)}
+.brand .t{text-transform:uppercase;letter-spacing:.07em;font-weight:800;font-size:.92rem}
+.logo{border-radius:0;width:30px;height:30px}
+[data-theme="dark"] .logo{background:transparent;border:1.5px solid var(--accent);color:var(--accent);border-radius:6px}
+.search input{border-radius:0;background:var(--inbg)}
+[data-theme="dark"] .search input{border-radius:8px}
+.btn{border-radius:0;font-weight:500}
+[data-theme="dark"] .btn{border-radius:8px}
+.layout{max-width:1500px;grid-template-columns:270px minmax(0,1fr)}
+nav{background:var(--navbg);border-right:1px solid var(--line)}
+[data-theme="dark"] nav{background:transparent;border-right:0}
+nav a.on{background:var(--text);color:var(--bg);border-radius:0}
+[data-theme="dark"] nav a.on{background:var(--soft-accent);color:var(--accent);border-radius:6px}
+nav .ni{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;font:700 .6rem/1 var(--sans);letter-spacing:-.03em;background:var(--text);color:var(--bg);margin-right:2px}
+nav .ni svg{width:13px;height:13px}
+[data-theme="dark"] nav .ni{background:var(--soft-accent);color:var(--accent);border-radius:5px}
+nav .sub .ni{display:none}
+main{max-width:none;padding:32px 44px 90px}
+.page{max-width:1120px}
+h1{font-weight:800;letter-spacing:-.025em;font-size:2.15rem}
+h2{text-transform:uppercase;letter-spacing:.09em;font-size:.86rem;font-weight:700;border-bottom:2px solid var(--edge);padding-bottom:7px;margin-top:2.4em;scroll-margin-top:calc(var(--hh) + 16px)}
+h2::before{content:"";display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:10px;vertical-align:1px}
+[data-theme="dark"] h2{font-family:var(--mono);color:var(--accent);border-bottom:1px solid var(--line);font-weight:600}
+[data-theme="dark"] h2::before{border-radius:2px;box-shadow:0 0 10px var(--accent)}
+.crumb{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em}
+
+/* Hero */
+.hero{padding:18px 0 24px;border-bottom:3px solid var(--edge);margin-bottom:8px}
+[data-theme="dark"] .hero{border-bottom:1px solid var(--line)}
+.hero .eyebrow{display:inline-block;background:var(--accent);color:#fff;font:700 .72rem/1 var(--sans);letter-spacing:.13em;text-transform:uppercase;padding:6px 9px}
+[data-theme="dark"] .hero .eyebrow{background:none;color:var(--accent);font-family:var(--mono);padding:0;letter-spacing:.08em}
+.hero h1{font-size:clamp(2.1rem,4.4vw,3.3rem);text-transform:uppercase;line-height:1;margin:.35em 0 .3em;letter-spacing:-.03em}
+[data-theme="dark"] .hero h1{text-transform:none;background:linear-gradient(90deg,var(--text),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lead{font-size:1.12rem;max-width:720px}
+.stats{display:flex;flex-wrap:wrap;gap:0;margin-top:22px}
+.stats span{border-left:3px solid var(--accent);padding:0 18px 0 14px;margin-right:12px;color:var(--muted);font-size:.84rem;line-height:1.25}
+.stats b{display:block;font:700 1.7rem/1.1 var(--mono);color:var(--text)}
+[data-theme="dark"] .stats b{color:var(--accent);text-shadow:0 0 16px color-mix(in srgb,var(--accent) 45%,transparent)}
+
+/* Cards */
+.catgrid{grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.scards{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.catcard,.scard{border-radius:0;border:1px solid var(--edge);transition:box-shadow .15s,transform .15s,border-color .15s}
+.parentcard{border:2px solid var(--edge);background:var(--panel)}
+.catcard:hover,.scard:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--accent);border-color:var(--edge)}
+[data-theme="dark"] .catcard,[data-theme="dark"] .scard{border-radius:12px;background:rgba(17,26,44,.85)}
+[data-theme="dark"] .parentcard{border:1.5px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(135deg,var(--accent),var(--line)) border-box}
+[data-theme="dark"] .catcard:hover,[data-theme="dark"] .scard:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 12px 30px -12px color-mix(in srgb,var(--accent) 60%,transparent)}
+.catcard .ico{width:44px;height:44px;display:grid;place-items:center;background:var(--text);color:var(--bg);font:700 1.05rem/1 var(--sans);margin-bottom:14px}
+.catcard .ico svg{width:22px;height:22px}
+.catcard .ico sub{font-size:.62em}
+[data-theme="dark"] .catcard .ico{background:var(--soft-accent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:10px}
+.catcard h3{text-transform:uppercase;letter-spacing:.035em;font-size:.98rem;font-weight:750}
+.chips span{border-radius:0;background:transparent;border:1px solid var(--line);color:var(--text)}
+[data-theme="dark"] .chips span{border-radius:20px;background:var(--soft);border-color:transparent;color:var(--muted)}
+.scard .cf,.card .cf{font-family:var(--math)}
+
+/* Formulas & tables */
+.f{border-radius:0;border-left:4px solid var(--accent);background:var(--soft)}
+[data-theme="dark"] .f{border-radius:6px}
+th{color:var(--text)}
+.vars tr:nth-child(odd) td,.stds tr:nth-child(odd) td{background:color-mix(in srgb,var(--soft) 60%,transparent)}
+.ex{border-radius:0;border-left:4px solid var(--accent)}
+[data-theme="dark"] .ex{border-radius:8px}
+.fig{border-radius:0;border-color:var(--line)}
+[data-theme="dark"] .fig{border-radius:12px;background:rgba(17,26,44,.85)}
+.fig text{font-family:var(--sans)}
+
+/* Calculator */
+.calc{border:1px solid var(--edge);border-radius:0;padding:0;overflow:visible}
+[data-theme="dark"] .calc{border-color:var(--line);border-radius:14px;background:rgba(17,26,44,.9)}
+.calc-h{background:var(--text);color:var(--bg);padding:10px 18px;margin:0;gap:12px;flex-wrap:wrap}
+.calc-h .hint{color:inherit;opacity:.8;font-size:.84rem}
+.calc-h .acts{display:flex;gap:6px}
+.calc-h .btn{background:transparent;color:inherit;border-color:color-mix(in srgb,var(--bg) 55%,transparent);font-size:.8rem;padding:4px 10px}
+.calc-h .btn:hover{border-color:var(--accent);color:var(--accent)}
+[data-theme="dark"] .calc-h{background:transparent;color:var(--text);border-bottom:1px solid var(--line);border-radius:14px 14px 0 0}
+[data-theme="dark"] .calc-h .btn{border-color:var(--line)}
+.cgrid{display:grid;grid-template-columns:1fr;gap:0 30px;padding:16px 20px 20px}
+.cgrid .row{grid-template-columns:minmax(150px,1fr) minmax(0,1.5fr)}
+.inp{border-radius:0;background:var(--inbg);border-color:#a8a29e}
+[data-theme="dark"] .inp{border-radius:8px;border-color:var(--line)}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.inp input{font-family:var(--mono);font-size:.95rem}
+.inp .u{font-family:var(--mono);font-size:.82rem}
+.cout{min-width:0}
+.out-h,.live-h{font:700 .72rem/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:16px 0 10px}
+.cout .out-h:first-child{margin-top:4px}
+.out{margin:0;border:0;padding:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-bottom:10px}
+.kpi{border:1px solid var(--edge);border-left:4px solid var(--accent);padding:9px 12px;display:flex;flex-direction:column;gap:2px;background:var(--panel);min-width:0}
+[data-theme="dark"] .kpi{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--inbg)}
+.kpi .l{font-size:.76rem;color:var(--muted);line-height:1.3}
+.kpi .v{font:700 1.4rem/1.2 var(--mono);color:var(--accent);overflow-wrap:anywhere}
+.kpi.txt{grid-column:1/-1}
+.kpi.txt .v{font:600 .95rem/1.4 var(--sans);color:var(--text)}
+[data-theme="dark"] .kpi .v{text-shadow:0 0 18px color-mix(in srgb,var(--accent) 40%,transparent)}
+.res{border-bottom:1px solid var(--line)}
+.res .v{font-family:var(--mono);font-size:.92rem}
+.res.b .v{font-size:1rem}
+.calc .fig{margin:0;border-style:solid}
+.calc .fig svg{max-width:100%}
+.calc .err{border-left:4px solid var(--err);padding:8px 12px;background:color-mix(in srgb,var(--err) 8%,transparent)}
+@media (min-width:1180px){
+  .cgrid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+  .cgrid .row{grid-template-columns:1fr;gap:3px;margin:9px 0}
+  .cout{position:sticky;top:calc(var(--hh) + 14px);align-self:start;max-height:calc(100vh - var(--hh) - 28px);overflow:auto;padding:4px 2px 4px 22px;border-left:3px solid var(--accent)}
+  [data-theme="dark"] .cout{border-left:1px solid var(--line)}
+}
+
+/* Page with "On this page" */
+.secwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
+.toc{display:none}
+@media (min-width:1360px){
+  .secwrap{grid-template-columns:minmax(0,1fr) 190px}
+  .toc{display:block;position:sticky;top:calc(var(--hh) + 26px);align-self:start;font-size:.84rem}
+}
+.toc b{display:block;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.toc button{display:block;width:100%;text-align:left;border:0;background:none;padding:5px 10px;border-left:2px solid var(--line);color:var(--muted);cursor:pointer}
+.toc button:hover{color:var(--text)}
+.toc button.on{border-left-color:var(--accent);color:var(--text);font-weight:600}
+.toc .tacts{margin-top:16px;display:grid;gap:6px}
+.toc .tacts .btn{font-size:.8rem;text-align:left}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--text);color:var(--bg);padding:9px 16px;font-size:.88rem;opacity:0;transition:.2s;z-index:80;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.pager a{border-radius:0;border-color:var(--edge)}
+[data-theme="dark"] .pager a{border-radius:10px;border-color:var(--line)}
+textarea.notes{border-radius:0}
+[data-theme="dark"] textarea.notes{border-radius:8px}
+.printhead{display:none}
+nav .grp a.gn{display:flex;align-items:center;gap:9px}
+.ni>span,.ico>span{display:inline-flex;align-items:baseline;white-space:nowrap}
+.ni svg,.ico svg{display:block}
+.mbar{display:none}
+.navshade{display:none}
 @media (max-width:860px){
   .layout{grid-template-columns:1fr}
   nav{position:fixed;top:var(--hh);left:0;width:280px;z-index:30;background:var(--panel);transform:translateX(-100%);transition:transform .2s ease;box-shadow:0 10px 30px rgba(0,0,0,.15)}
@@ -226,6 +380,45 @@ footer{margin-top:50px;font-size:.8rem;color:var(--muted)}
   .brand .t{display:none}
   .row{grid-template-columns:1fr;gap:4px}
   header{padding:0 12px;gap:8px}
+}
+
+@media (max-width:860px){
+  main{padding:20px 16px 110px}
+  nav{background:var(--panel);height:calc(100vh - var(--hh))}
+  .navshade.on{display:block;position:fixed;inset:var(--hh) 0 0 0;background:rgba(0,0,0,.35);z-index:25}
+  .brand .t{display:none}
+  h1{font-size:1.7rem}
+  .hero h1{font-size:2rem}
+  .catgrid,.scards{grid-template-columns:1fr}
+  .cgrid{padding:12px 14px 16px}
+  .calc-h .hint{flex-basis:100%}
+  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:28;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--text);color:var(--bg);font-size:.82rem;transform:translateY(110%);transition:transform .2s}
+  [data-theme="dark"] .mbar{background:var(--panel);color:var(--text);border-top:1px solid var(--accent)}
+  .mbar.on{transform:none}
+  .mbar .mv{font:700 1.15rem/1.2 var(--mono);color:var(--accent)}
+  .mbar .ml{opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mbar button{border:1px solid currentColor;background:none;color:inherit;padding:5px 10px;font-size:.78rem}
+  .search{max-width:none}
+  #setBtn .bt{display:none}
+  #setBtn,#menuBtn{padding:7px 10px}
+}
+@media print{
+  :root,[data-theme="dark"]{--bg:#fff;--panel:#fff;--text:#000;--muted:#444;--line:#bbb;--soft:#f3f3f3;--edge:#000;--inbg:#fff;--accent:#c2410c}
+  body{background:#fff!important;font-size:10.5pt}
+  header,nav,.toc,.pager,.mbar,.toast,.calc-h .acts,.overlay,.panel,.navshade,footer,.notes-empty{display:none!important}
+  .layout{display:block;max-width:none}
+  main{padding:0;max-width:none}
+  .printhead{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px;font-size:9pt}
+  h2{break-after:avoid;margin-top:1.4em}
+  .fig,.calc,.kpi,.f,tr{break-inside:avoid}
+  .calc-h{background:#000!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .cgrid{grid-template-columns:1fr 1fr!important}
+  .cgrid .row{grid-template-columns:1fr;gap:1px;margin:5px 0}
+  .cout{position:static!important;max-height:none!important;overflow:visible!important;border-left:2px solid #000!important;padding-left:14px!important}
+  .inp{border-color:#999}
+  .h2::before,h2::before,.kpi,.stats span{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  a{color:#000}
+  body.pcalc .sblock{display:none!important}
 }
 </style>
 </head>
@@ -240,7 +433,7 @@ footer{margin-top:50px;font-size:.8rem;color:var(--muted)}
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Search formulas… (e.g. voltage drop)" autocomplete="off">
   </div>
-  <button class="btn" id="setBtn">Customize</button>
+  <button class="btn" id="setBtn" aria-label="Customize"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="bt"> Customize</span></button>
 </header>
 
 <div class="layout">
@@ -259,7 +452,7 @@ const DEFAULTS = {
   title: "Electrical Calculations",
   subtitle: "Formulas, explanations and calculators for everyday electrical work.",
   theme: "auto",          // auto | light | dark
-  accent: "#2563eb",
+  accent: "",            // empty = theme colour (orange light / cyan dark)
   fontSize: 16,
   sig: 4,                 // significant digits in results
   eng: true,              // use k, M, m, µ … prefixes in results
@@ -277,7 +470,7 @@ const DEFAULTS = {
 const KEY = "elcalc-settings-v1";
 let S = loadSettings();
 function loadSettings(){
-  try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); }
+  try { const o=Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); if(o.accent==="#2563eb") o.accent=""; return o; }
   catch(e){ return Object.assign({}, DEFAULTS); }
 }
 function saveSettings(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
@@ -3514,7 +3707,18 @@ function matches(s,q){
   const hay=(s.t+" "+s.g+" "+(s.kw||"")+" "+s.intro+" "+strip((s.f||[]).map(f=>f.join(" ")).join(" "))+" "+(STDS[s.id]||[]).map(x=>x[0]).join(" ")).toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w=>hay.includes(w));
 }
-function currentId(){ return decodeURIComponent((location.hash||"").slice(1)); }
+function currentId(){ return decodeURIComponent((location.hash||"").slice(1).split("?")[0]); }
+function hashParams(){ const q=(location.hash||"").split("?")[1]; return q?new URLSearchParams(q):null; }
+
+/* Category icons (glyph or small SVG) */
+const SVG_BOLT=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>`;
+const SVG_GND=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9M4 12h16M7 16.5h10M10 21h4"/></svg>`;
+const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3.5-4 5-3"/></svg>`;
+const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
+const ICON={"Base":"Ω","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Installation & Cables":"mm²","Protection":"t&gt;",
+  "Short-Circuit Calculations":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
+  "Load Flow":"P,Q","Equipment":"T","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ"};
+const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
    The category of the page being viewed opens automatically; a search opens all matches. */
@@ -3527,11 +3731,11 @@ function renderNav(){
   let h=`<a href="#home" class="${!cur||cur==="home"?"on":""}">Overview</a>`;
   if(!q) h+=`<div class="tools"><button type="button" data-all="1">Expand all</button><button type="button" data-all="0">Collapse all</button></div>`;
   const catRow=(g,items)=>{const hasCur=items.some(s=>s.id===cur)||catSlug(g)===cur, open=!!q || !!NAV_OPEN[g];
-    return `<div class="grp${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(g)}" aria-expanded="${open}" aria-label="Show or hide ${esc(g)}">${CHEV}</button><a class="gn" href="#${catSlug(g)}">${esc(g)}</a><span class="cnt">${items.length}</span></div>`
+    return `<div class="grp${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(g)}" aria-expanded="${open}" aria-label="Show or hide ${esc(g)}">${CHEV}</button><a class="gn" href="#${catSlug(g)}">${icon(g,"ni")}<span>${esc(g)}</span></a><span class="cnt">${items.length}</span></div>`
       +`<div class="items"${open?"":" hidden"}>`+items.map(s=>`<a href="#${s.id}" class="${s.id===cur?"on":""}">${s.t}</a>`).join("")+`</div>`;};
   for(const t of topItems(list)){
     if(t.p){ const open=!!q||!!NAV_OPEN[t.p], hasCur=parentSlug(t.p)===cur||t.cats.some(([g,items])=>catSlug(g)===cur||items.some(s=>s.id===cur));
-      h+=`<div class="grp parent${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(t.p)}" aria-expanded="${open}" aria-label="Show or hide ${esc(t.p)}">${CHEV}</button><a class="gn" href="#${parentSlug(t.p)}">${esc(t.p)}</a><span class="cnt">${t.cats.length}</span></div>`
+      h+=`<div class="grp parent${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(t.p)}" aria-expanded="${open}" aria-label="Show or hide ${esc(t.p)}">${CHEV}</button><a class="gn" href="#${parentSlug(t.p)}">${icon(t.p,"ni")}<span>${esc(t.p)}</span></a><span class="cnt">${t.cats.length}</span></div>`
         +`<div class="sub"${open?"":" hidden"}>`+t.cats.map(([g,items])=>catRow(g,items)).join("")+`</div>`;
     } else h+=catRow(t.g,t.items);
   }
@@ -3548,7 +3752,9 @@ navEl.addEventListener("click",e=>{
 
 function renderHome(){
   const q=qEl.value.trim(), list=visible().filter(s=>matches(s,q));
-  let h=`<div class="hero"><h1>${esc(S.title)}</h1><p class="lead">${esc(S.subtitle)}</p></div>`;
+  const nStd=new Set(Object.values(STDS).flat().map(x=>x[0])).size, nCalc=visible().filter(s=>s.calc).length;
+  let h=`<div class="page"><div class="hero"><span class="eyebrow">${nCalc} calculators · IEC &amp; IEEE</span><h1>${esc(S.title)}</h1><p class="lead">${esc(S.subtitle)}</p>
+    <div class="stats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><span><b>${nStd}</b>standards referenced</span></div></div>`;
   if(q){
     // Searching: show matching sections as detailed cards
     h+=`<p class="small">${list.length} result${list.length===1?"":"s"} for “${esc(q)}”</p>`;
@@ -3560,32 +3766,32 @@ function renderHome(){
     h+=`<div class="catgrid">`;
     for(const t of topItems(list)){
       if(t.p){ const n=t.cats.reduce((a,c)=>a+c[1].length,0);
-        h+=`<a class="catcard parentcard" href="#${parentSlug(t.p)}"><h3>${esc(t.p)}</h3><p>${PARENTS[t.p].desc}</p><div class="chips">${t.cats.map(([g])=>`<span>${esc(g)}</span>`).join("")}</div><span class="go">${t.cats.length} topics · ${n} calculations →</span></a>`;
-      } else h+=`<a class="catcard" href="#${catSlug(t.g)}"><h3>${esc(t.g)}</h3><p>${CAT_INFO[t.g]||""}</p><div class="chips">${t.items.map(s=>`<span>${s.t}</span>`).join("")}</div><span class="go">${t.items.length} ${t.items.length===1?"page":"calculations"} →</span></a>`;
+        h+=`<a class="catcard parentcard" href="#${parentSlug(t.p)}">${icon(t.p,"ico")}<h3>${esc(t.p)}</h3><p>${PARENTS[t.p].desc}</p><div class="chips">${t.cats.map(([g])=>`<span>${esc(g)}</span>`).join("")}</div><span class="go">${t.cats.length} topics · ${n} calculations →</span></a>`;
+      } else h+=`<a class="catcard" href="#${catSlug(t.g)}">${icon(t.g,"ico")}<h3>${esc(t.g)}</h3><p>${CAT_INFO[t.g]||""}</p><div class="chips">${t.items.map(s=>`<span>${s.t}</span>`).join("")}</div><span class="go">${t.items.length} ${t.items.length===1?"page":"calculations"} →</span></a>`;
     }
     h+=`</div>`;
   }
   if(!list.length) h+=`<p>No sections match your search. Try “power”, “cable” or “capacitor”.</p>`;
-  h+=footer();
+  h+=footer()+`</div>`;
   mainEl.innerHTML=h;
 }
 
 function renderParent(p){
   const cats=PARENTS[p].cats.filter(g=>catList().includes(g));
-  let h=`<p class="crumb"><a href="#home">Overview</a> <span>›</span> ${esc(p)}</p><h1>${esc(p)}</h1><p class="lead">${PARENTS[p].desc}</p>`;
+  let h=`<div class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${esc(p)}</p><h1>${esc(p)}</h1><p class="lead">${PARENTS[p].desc}</p>`;
   h+=`<div class="catgrid">`+cats.map(g=>{const items=visible().filter(s=>s.g===g);
-    return `<a class="catcard" href="#${catSlug(g)}"><h3>${esc(g)}</h3><p>${CAT_INFO[g]||""}</p><div class="chips">${items.map(s=>`<span>${s.t}</span>`).join("")}</div><span class="go">${items.length} calculations →</span></a>`;}).join("")+`</div>`;
-  h+=`<div class="pager"><a href="#home"><span>←</span>Overview</a><span></span></div>`+footer();
+    return `<a class="catcard" href="#${catSlug(g)}">${icon(g,"ico")}<h3>${esc(g)}</h3><p>${CAT_INFO[g]||""}</p><div class="chips">${items.map(s=>`<span>${s.t}</span>`).join("")}</div><span class="go">${items.length} calculations →</span></a>`;}).join("")+`</div>`;
+  h+=`<div class="pager"><a href="#home"><span>←</span>Overview</a><span></span></div>`+footer()+`</div>`;
   mainEl.innerHTML=h;
 }
 const crumbParent=g=>{const p=parentOf(g); return p?`<a href="#${parentSlug(p)}">${esc(p)}</a> <span>›</span> `:"";};
 
 function renderCategory(g){
   const items=visible().filter(s=>s.g===g), cats=catList(), i=cats.indexOf(g), prev=cats[i-1], next=cats[i+1];
-  let h=`<p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(g)}${esc(g)}</p><h1>${esc(g)}</h1><p class="lead">${CAT_INFO[g]||""}</p>`;
+  let h=`<div class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(g)}${esc(g)}</p><h1>${esc(g)}</h1><p class="lead">${CAT_INFO[g]||""}</p>`;
   h+=`<div class="scards">`+items.map(s=>`<a class="scard" href="#${s.id}"><b>${s.t}</b>${s.f?`<div class="cf">${s.f[0][0]}</div>`:""}<div class="cd">${s.intro}</div><span class="go">Open →</span></a>`).join("")+`</div>`;
   h+=`<div class="pager">${prev?`<a href="#${catSlug(prev)}"><span>← Previous topic</span>${esc(prev)}</a>`:`<a href="#home"><span>←</span>Overview</a>`}${next?`<a class="nx" href="#${catSlug(next)}"><span>Next topic →</span>${esc(next)}</a>`:"<span></span>"}</div>`;
-  h+=footer();
+  h+=footer()+`</div>`;
   mainEl.innerHTML=h;
 }
 
@@ -3626,37 +3832,78 @@ function runCalc(sec){
   const df=$("#dfig"), F=FIGS[sec.id]||{};
   try{
     const v=readInputs(sec,form), res=sec.calc.compute(v);
-    out.innerHTML=res.map(r=>`<div class="res${r.b?" b":""}"><span class="l">${r.l}</span><span class="v">${fmt(r.v,r.u,r.e===0?false:undefined)}</span></div>`).join("");
+    const fv=r=>fmt(r.v,r.u,r.e===0?false:undefined), big=res.filter(r=>r.b), rest=res.filter(r=>!r.b);
+    out.innerHTML=(big.length?`<div class="kpis">${big.map(r=>`<div class="kpi${typeof r.v==="string"&&strip(String(r.v)).length>14?" txt":""}"><span class="l">${r.l}</span><span class="v">${fv(r)}</span></div>`).join("")}</div>`:"")
+      +rest.map(r=>`<div class="res"><span class="l">${r.l}</span><span class="v">${fv(r)}</span></div>`).join("");
+    const first=big.find(r=>typeof r.v==="number")||res.find(r=>typeof r.v==="number");
+    if(first) mbar.innerHTML=`<span class="ml">${first.l}</span><span class="mv">${fv(first)}</span><button type="button" onclick="document.getElementById('cout').scrollIntoView({behavior:'smooth',block:'start'})">All results</button>`;
     if(df&&F.dfig){ try{ df.innerHTML=F.dfig(v,res); }catch(e){ df.innerHTML=""; } }
   }catch(e){ out.innerHTML=`<div class="err">${e.message}</div>`; if(df) df.innerHTML=""; }
 }
 
 function renderSection(sec){
   const vis=visible().filter(s=>s.g===sec.g), idx=vis.indexOf(sec), prev=vis[idx-1], next=vis[idx+1], F=FIGS[sec.id]||{}, cs=catSlug(sec.g);
-  // Fixed structure: description → formulas → variables → diagram → calculator (+ live diagram) → worked example → explanation → notes
-  let h=`<p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(sec.g)}<a href="#${catSlug(sec.g)}">${esc(sec.g)}</a> <span>›</span> ${sec.t}</p><h1>${sec.t}</h1><p class="lead">${sec.intro}</p>`;
-  if(sec.f) h+=`<h2>Formulas</h2><div class="formulas">${sec.f.map(([f,d])=>`<div class="f">${f}${d?`<span class="d">${d}</span>`:""}</div>`).join("")}</div>`;
-  if(sec.vars) h+=`<h2>Variables</h2><table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${s}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`;
-  if(F.fig) h+=`<h2>Diagram</h2>${F.fig}`;
-  if(sec.calc) h+=`<h2>Calculator</h2><form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}</span><button type="button" class="btn" id="resetCalc">Reset</button></div>${sec.calc.inputs.map(inputHTML).join("")}<div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</form>`;
-  if(sec.ex) h+=`<h2>Worked example</h2><div class="ex">${sec.ex}</div>`;
-  if(sec.text) h+=`<h2>Explanation</h2>${sec.text}`;
-  if(sec.html) h+=sec.html;
-  if(STDS[sec.id]) h+=`<h2>Standards</h2><table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${c}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Titles are shortened. Always use the current edition of each standard.</p>`;
-  if(sec.tips) h+=`<h2>Notes</h2><ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`;
-  h+=`<h2>My notes</h2><textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`;
+  // Fixed structure: description → formulas → variables → diagram → calculator (+ live diagram) → worked example → explanation → standards → notes
+  const B=[]; const add=(id,title,html,keep)=>B.push({id,title,html,keep});
+  if(sec.f) add("formulas","Formulas",`<div class="formulas">${sec.f.map(([f,d])=>`<div class="f">${f}${d?`<span class="d">${d}</span>`:""}</div>`).join("")}</div>`);
+  if(sec.vars) add("variables","Variables",`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${s}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`);
+  if(F.fig) add("diagram","Diagram",F.fig);
+  if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}</span><span class="acts"><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
+    <div class="cgrid"><div class="cin">${sec.calc.inputs.map(inputHTML).join("")}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
+  if(sec.ex) add("example","Worked example",`<div class="ex">${sec.ex}</div>`);
+  if(sec.text) add("explanation","Explanation",sec.text);
+  if(sec.html) add("ref","",sec.html);
+  if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${c}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Titles are shortened. Always use the current edition of each standard.</p>`);
+  if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
+  add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
+  let h=`<div class="printhead"><b>${esc(S.title)} — ${sec.t}</b><span>${new Date().toLocaleDateString(S.locale)}</span></div>`;
+  h+=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(sec.g)}<a href="#${catSlug(sec.g)}">${esc(sec.g)}</a> <span>›</span> ${sec.t}</p><h1>${sec.t}</h1><p class="lead">${sec.intro}</p>`;
+  h+=B.map(b=>`<section class="${b.keep?"kblock":"sblock"}${b.id==="mynotes"&&!S.notes[sec.id]?" notes-empty":""}">${b.title?`<h2 id="s-${b.id}">${b.title}</h2>`:""}${b.html}</section>`).join("");
   h+=`<div class="pager">${prev?`<a href="#${prev.id}"><span>← Previous</span>${prev.t}</a>`:`<a href="#${cs}"><span>← Back to</span>${esc(sec.g)}</a>`}${next?`<a class="nx" href="#${next.id}"><span>Next →</span>${next.t}</a>`:`<a class="nx" href="#${cs}"><span>Back to →</span>${esc(sec.g)}</a>`}</div>`;
-  h+=footer();
+  h+=footer()+`</article>`;
+  h+=`<aside class="toc"><b>On this page</b>${B.filter(b=>b.title).map(b=>`<button type="button" data-to="s-${b.id}">${b.title}</button>`).join("")}<div class="tacts">${sec.calc?`<button type="button" class="btn" data-act="share">Share link</button><button type="button" class="btn" data-act="pcalc">Print calculation</button>`:""}<button type="button" class="btn" data-act="pall">Print page</button></div></aside></div>`;
   mainEl.innerHTML=h;
+  // On-this-page navigation with highlighting of the current section
+  const tocBtns=[...mainEl.querySelectorAll(".toc [data-to]")];
+  tocBtns.forEach(b=>b.onclick=()=>document.getElementById(b.dataset.to).scrollIntoView({behavior:"smooth",block:"start"}));
+  mainEl.querySelectorAll(".toc [data-act]").forEach(b=>b.onclick=()=>({share:()=>shareCalc(sec),pcalc:()=>printPage(true),pall:()=>printPage(false)})[b.dataset.act]());
+  if(window.IntersectionObserver){ if(tocObs) tocObs.disconnect();
+    tocObs=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ tocBtns.forEach(b=>b.classList.toggle("on",b.dataset.to===e.target.id)); } }); },{rootMargin:"-70px 0px -65% 0px"});
+    mainEl.querySelectorAll("h2[id]").forEach(x=>tocObs.observe(x)); }
+  mbar.classList.remove("on"); mbar.innerHTML="";
   if(sec.calc){
-    const form=$("#calc");
+    const form=$("#calc"), prm=hashParams();
+    if(prm) for(const i of sec.calc.inputs){ if(prm.has(i.k)&&form.elements[i.k]) form.elements[i.k].value=prm.get(i.k); }
     form.addEventListener("input",()=>runCalc(sec));
     form.addEventListener("change",()=>runCalc(sec));
     form.addEventListener("submit",e=>{e.preventDefault();runCalc(sec);});
-    $("#resetCalc").onclick=()=>renderSection(sec);
+    $("#resetCalc").onclick=()=>{ if(location.hash.includes("?")) history.replaceState(null,"","#"+sec.id); renderSection(sec); };
+    $("#shareCalc").onclick=()=>shareCalc(sec);
+    $("#printCalc").onclick=()=>printPage(true);
     runCalc(sec);
+    if(window.IntersectionObserver){ if(barObs) barObs.disconnect();
+      const vis={calc:false,cout:false};
+      barObs=new IntersectionObserver(es=>{ es.forEach(e=>vis[e.target.id]=e.isIntersecting); mbar.classList.toggle("on",vis.calc&&!vis.cout); });
+      barObs.observe($("#calc")); barObs.observe($("#cout")); }
   }
   $("#notes").addEventListener("input",e=>{ S.notes[sec.id]=e.target.value; if(!e.target.value) delete S.notes[sec.id]; saveSettings(); });
+}
+let tocObs=null, barObs=null;
+const mbar=document.createElement("div"); mbar.className="mbar"; document.body.appendChild(mbar);
+const toastEl=document.createElement("div"); toastEl.className="toast"; document.body.appendChild(toastEl);
+function toast(t){ toastEl.textContent=t; toastEl.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>toastEl.classList.remove("on"),2200); }
+async function shareCalc(sec){
+  const form=$("#calc"); if(!form) return; const q=new URLSearchParams();
+  for(const i of sec.calc.inputs){ const el=form.elements[i.k]; if(el) q.set(i.k,el.value); }
+  const url=location.href.split("#")[0]+"#"+sec.id+"?"+q.toString();
+  history.replaceState(null,"","#"+sec.id+"?"+q.toString());
+  try{ await navigator.clipboard.writeText(url); toast("Link with your values copied"); }
+  catch(e){ prompt("Copy this link:",url); }
+}
+function printPage(calcOnly){
+  document.body.classList.toggle("pcalc",!!calcOnly);
+  const done=()=>{ document.body.classList.remove("pcalc"); window.removeEventListener("afterprint",done); };
+  window.addEventListener("afterprint",done); window.print(); setTimeout(done,1500);
 }
 
 function route(){
@@ -3666,7 +3913,7 @@ function route(){
   else if(cat && catList().includes(cat)){ openUp(cat); renderCategory(cat); }
   else if(par){ NAV_OPEN[par]=true; saveNav(); renderParent(par); }
   else renderHome();
-  renderNav(); navEl.classList.remove("open"); window.scrollTo(0,0);
+  renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0);
 }
 
 /* =====================================================================
@@ -3684,7 +3931,7 @@ function renderPanel(){
   ${field("Subtitle",txt("subtitle"))}
   <h3>Appearance</h3>
   ${field("Theme",sel("theme",[["auto","Match system"],["light","Light"],["dark","Dark"]]))}
-  ${field("Accent colour",`<div class="inp"><input data-k="accent" type="color" value="${S.accent}" style="height:38px;padding:4px"></div>`)}
+  ${field("Accent colour",`<div style="display:flex;gap:8px;align-items:center"><div class="inp" style="flex:1"><input data-k="accent" type="color" value="${S.accent||getComputedStyle(document.documentElement).getPropertyValue("--accent-def").trim()}" style="height:38px;padding:4px"></div><button type="button" class="btn" id="accDef">Theme colour</button></div>`)}
   ${field("Text size",sel("fontSize",[[14,"Small"],[16,"Normal"],[18,"Large"],[20,"Extra large"]]))}
   <h3>Numbers</h3>
   ${field("Significant digits",sel("sig",[[3,"3"],[4,"4"],[5,"5"],[6,"6"],[8,"8"]]))}
@@ -3719,6 +3966,7 @@ function renderPanel(){
     saveSettings(); route();
   }));
   $("#closeSet").onclick=closePanel;
+  $("#accDef").onclick=()=>{ S.accent=""; saveSettings(); applySettings(); renderPanel(); };
   const msg=$("#bkMsg");
   $("#cpy").onclick=async()=>{ const t=$("#bk"); t.value=JSON.stringify(S); try{ await navigator.clipboard.writeText(t.value); msg.textContent="Copied."; }catch(e){ t.select(); msg.textContent="Select the text above and copy it manually (Ctrl/Cmd + C)."; } };
   $("#apl").onclick=()=>{ try{ S=Object.assign({},DEFAULTS,JSON.parse($("#bk").value)); saveSettings(); applySettings(); renderPanel(); route(); $("#bkMsg").textContent="Settings applied."; }catch(e){ msg.textContent="That text isn't valid settings JSON."; } };
@@ -3738,7 +3986,7 @@ function applySettings(){
   const root=document.documentElement;
   const dark=S.theme==="dark"||(S.theme==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);
   root.dataset.theme=dark?"dark":"light";
-  root.style.setProperty("--accent",S.accent);
+  if(S.accent) root.style.setProperty("--accent",S.accent); else root.style.removeProperty("--accent");
   root.style.fontSize=S.fontSize+"px";
   $("#brandTitle").textContent=S.title;
   document.title=S.title;
@@ -3749,7 +3997,10 @@ function applySettings(){
    ===================================================================== */
 $("#setBtn").onclick=openPanel;
 overlay.onclick=closePanel;
-$("#menuBtn").onclick=()=>navEl.classList.toggle("open");
+const navShade=document.createElement("div"); navShade.className="navshade"; document.body.appendChild(navShade);
+const setNav=o=>{ navEl.classList.toggle("open",o); navShade.classList.toggle("on",o); };
+$("#menuBtn").onclick=()=>setNav(!navEl.classList.contains("open"));
+navShade.onclick=()=>setNav(false);
 qEl.addEventListener("input",()=>{ renderNav(); if(!SECTIONS.find(s=>s.id===currentId())) renderHome(); });
 qEl.addEventListener("keydown",e=>{
   if(e.key==="Enter"){ const hit=visible().find(s=>matches(s,qEl.value.trim())); if(hit){ location.hash=hit.id; qEl.blur(); } }
