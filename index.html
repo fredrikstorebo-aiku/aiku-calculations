@@ -1477,6 +1477,136 @@ const SECTIONS = [
   tips:["High-inertia loads (large fans, centrifuges, crushers) are the critical cases — they may need a motor with a higher starting torque or a longer permissible stall time.","Inertia is sometimes given as GD² (kg·m²); J = GD² / 4.","Choose the overload relay trip class (10, 20, 30) so the start is allowed but a locked rotor is still detected."]
 },
 
+/* ---------------- LOAD FLOW (IEEE 3002.2) ---------------- */
+{
+  id:"lf-two-bus", g:"Load Flow", t:"Two-Bus Power Flow & Voltage Stability",
+  kw:"load flow power flow two bus voltage stability pv curve nose curve maximum power transfer line losses voltage collapse ieee 3002.2",
+  intro:"The exact power flow from a source bus through a line to a load bus: receiving-end voltage, angle, losses — and how far the load can grow before the voltage collapses.",
+  f:[
+    ["U<sub>2</sub><sup>4</sup> + [2(PR + QX) − U<sub>1</sub><sup>2</sup>] · U<sub>2</sub><sup>2</sup> + (P<sup>2</sup> + Q<sup>2</sup>)(R<sup>2</sup> + X<sup>2</sup>) = 0","Exact receiving-end voltage (solve as a quadratic in U<sub>2</sub>²)"],
+    ["U<sub>1</sub>∠δ = U<sub>2</sub> + (RP + XQ)/U<sub>2</sub> + j(XP − RQ)/U<sub>2</sub>","Sending voltage and load angle, with U<sub>2</sub> as reference"],
+    ["ΔU ≈ (RP + XQ) / U","Common approximation of the voltage drop"],
+    ["P<sub>loss</sub> = (P<sup>2</sup> + Q<sup>2</sup>) · R / U<sub>2</sub><sup>2</sup> &nbsp;&nbsp;&nbsp; Q<sub>loss</sub> = (P<sup>2</sup> + Q<sup>2</sup>) · X / U<sub>2</sub><sup>2</sup>","Line losses"],
+    ["P<sub>max</sub> = U<sub>1</sub><sup>2</sup> / [2(R + X tan φ + |Z| / cos φ)]","Maximum load at constant power factor (tip of the PV curve)"]
+  ],
+  vars:[["U<sub>1</sub>","Sending-end (source bus) voltage, line-to-line","V"],["U<sub>2</sub>","Receiving-end (load bus) voltage, line-to-line","V"],["P, Q","Three-phase active and reactive load","W, var"],["R, X","Line resistance and reactance per phase","Ω"],["|Z|","Line impedance magnitude, √(R² + X²)","Ω"],["δ","Load angle between the two bus voltages","°"],["cos φ, tan φ","Load power factor and Q/P","—"],["P<sub>loss</sub>, Q<sub>loss</sub>","Active and reactive line losses","W, var"],["P<sub>max</sub>","Maximum transferable active power (voltage collapse point)","W"]],
+  calc:{
+    hint:"Line between a stiff source bus and a load bus. Defaults: 5 MW at cos φ 0.9 over a 15 km, 22 kV overhead line.",
+    inputs:[
+      {k:"U1",label:"Source voltage U<sub>1</sub>",unit:"V",def:"22k"},
+      {k:"len",label:"Line length",unit:"km",p:false,def:15},
+      {k:"r",label:"Resistance r′",unit:"Ω/km",p:false,def:0.25},
+      {k:"x",label:"Reactance x′",unit:"Ω/km",p:false,def:0.35},
+      {k:"P",label:"Load active power P",unit:"W",def:"5M"},
+      {k:"pf",label:"Load power factor cos φ",p:false,def:0.9},
+      {k:"lead",label:"Power factor type",type:"select",options:[["lag","Lagging (inductive)"],["lead","Leading (capacitive)"]],def:"lag"}
+    ],
+    compute(v){
+      pfCheck(v.pf); if(!(v.U1>0&&v.len>0&&v.P>=0)) fail("Enter positive values.");
+      const R=v.r*v.len, X=v.x*v.len, t=Math.tan(Math.acos(v.pf))*(v.lead==="lead"?-1:1), Q=v.P*t, r=lf2bus(v.U1,R,X,v.P,Q);
+      if(!r) fail("No solution — the load exceeds the maximum power the line can transfer (voltage collapse).");
+      const Pmax=lfPmax(v.U1,R,X,t);
+      const out=[{l:"Line impedance R + jX",v:`${fmt(R,"Ω")} + j${fmt(X,"Ω")}`},{l:"Load bus voltage U<sub>2</sub>",v:r.U2,u:"V",b:1},{l:"U<sub>2</sub> / U<sub>1</sub>",v:r.U2/v.U1*100,u:"%",e:0,b:1},
+        {l:"Approximate drop (RP + XQ)/U",v:(R*v.P+X*Q)/v.U1/v.U1*100,u:"%",e:0},{l:"Load angle δ",v:r.d,u:"°",e:0},{l:"Line current",v:r.I,u:"A"},
+        {l:"Active losses",v:r.Pl,u:"W"},{l:"Losses as % of load",v:v.P>0?r.Pl/v.P*100:0,u:"%",e:0},{l:"Source supplies P₁ + jQ₁",v:`${fmt(v.P+r.Pl,"W")} + j${fmt(Q+r.Ql,"var")}`},
+        {l:"Maximum load at this power factor",v:Pmax,u:"W",b:1},{l:"Loading margin",v:(Pmax/v.P-1)*100,u:"%",e:0}];
+      out.plot={U1:v.U1,R,X,t,P:v.P,U2:r.U2,Pmax};
+      return out;
+    }
+  },
+  ex:`<p>22 kV line, 15 km, r′ = 0.25 Ω/km, x′ = 0.35 Ω/km → R = 3.75 Ω, X = 5.25 Ω. Load 5 MW at cos φ 0.9 (Q = 2.42 Mvar). The approximation gives ΔU ≈ (3.75·5 + 5.25·2.42)/22² ≈ 6.5 %; the exact solution gives <b>U<sub>2</sub> ≈ 20.45 kV (92.9 %)</b>, a load angle of 2.2° and about 277 kW (5.5 %) of losses. The voltage would collapse at about <b>18 MW</b>, so the loading margin is roughly 260 %.</p>`,
+  text:`<p>A <b>load flow</b> (power flow) study calculates the steady-state voltages, currents, power flows and losses in a network for given loads and generation. IEEE 3002.2 describes how to set up and run such studies in industrial and commercial systems: collecting data, modelling sources, transformers, cables and loads, choosing operating cases, and checking results against voltage and loading limits.</p>
+  <p>The two-bus case shows the essential physics. The voltage drop depends mainly on <b>R·P</b> and <b>X·Q</b>: in cable networks R dominates, so active power matters most; in overhead lines and transformers X dominates, so reactive power controls the voltage — which is why capacitors raise voltage.</p>
+  <p>As the load increases, the receiving voltage falls ever faster, until at the tip of the <b>PV (nose) curve</b> no further power can be delivered. Operating near this point risks voltage collapse; the lower half of the curve is unstable for constant-power loads.</p>`,
+  tips:["Leading (capacitive) loads can make U₂ higher than U₁ — the Ferranti-like voltage rise seen on lightly loaded cables.","Real networks are solved with Newton–Raphson or similar iterative methods; the two-bus formula is exact only for one line and a constant-power load.","Keep a loading margin to the nose of the PV curve for contingencies such as losing a parallel line."]
+},
+{
+  id:"lf-radial", g:"Load Flow", t:"Radial Feeder Load Flow",
+  kw:"radial feeder load flow backward forward sweep voltage profile distributed loads losses distribution feeder",
+  intro:"Voltages and losses along a feeder with several loads, solved iteratively with the backward–forward sweep method.",
+  f:[
+    ["I<sub>k</sub> = (S<sub>k</sub> / (√3 · U<sub>k</sub>))*","Load current at node k for a constant-power load"],
+    ["J<sub>k</sub> = I<sub>k</sub> + J<sub>k+1</sub>","Backward sweep: branch current = load at the node + everything downstream"],
+    ["U<sub>k</sub> = U<sub>k−1</sub> − √3 · Z<sub>k</sub> · J<sub>k</sub>","Forward sweep: voltage at each node from the source outwards"],
+    ["P<sub>loss</sub> = Σ 3 · |J<sub>k</sub>|<sup>2</sup> · R<sub>k</sub>","Total feeder losses"]
+  ],
+  vars:[["S<sub>k</sub>","Complex load at node k, P + jQ (three-phase)","VA"],["U<sub>k</sub>","Voltage at node k (complex, line-to-line)","V"],["I<sub>k</sub>","Load current at node k","A"],["J<sub>k</sub>","Current in the segment feeding node k","A"],["Z<sub>k</sub>","Segment impedance (R + jX) per phase","Ω"],["P<sub>loss</sub>","Total feeder active losses","W"],["*","Complex conjugate","—"]],
+  calc:{
+    hint:"Segments and loads in order from the source. Segment k connects node k−1 to node k, where load k is connected. Defaults: a 400 V cable feeder with four loads.",
+    inputs:[
+      {k:"U",label:"Source voltage",unit:"V",def:()=>S.voltage3},
+      {k:"len",label:"Segment lengths",unit:"m",type:"list",def:"60 40 50 30"},
+      {k:"P",label:"Loads P",unit:"W",type:"list",def:"30k 20k 40k 25k"},
+      {k:"pf",label:"Load power factor cos φ",p:false,def:0.9},
+      {k:"r",label:"Cable resistance r′",unit:"Ω/km",p:false,def:0.125,hint:"e.g. 150 mm² Cu ≈ 0.125 Ω/km at operating temperature"},
+      {k:"x",label:"Cable reactance x′",unit:"Ω/km",p:false,def:0.08}
+    ],
+    compute(v){
+      if(v.len.length!==v.P.length) fail("Enter the same number of segment lengths and loads.");
+      if(v.len.length>12) fail("Up to 12 segments.");
+      pfCheck(v.pf);
+      const r=lfSweep(v.U,v.len.map(l=>[v.r*l/1000,v.x*l/1000]),v.P.map(p=>[p,p*Math.tan(Math.acos(v.pf))]));
+      if(!r) fail("The sweep did not converge — the feeder cannot supply these loads (voltage collapse).");
+      const Ptot=v.P.reduce((a,b)=>a+b,0), mn=Math.min(...r.Um);
+      const out=r.Um.map((u,k)=>({l:`Node ${k+1} voltage`,v:`${fmt(u,"V")} (${fmt(u/v.U*100,"",0)} %)`,b:k===r.Um.length-1}));
+      out.push({l:"Lowest voltage",v:mn/v.U*100,u:"%",e:0,b:1},{l:"Source current",v:r.J0,u:"A"},{l:"Total load",v:Ptot,u:"W"},{l:"Feeder losses",v:r.Pl,u:"W"},{l:"Losses as % of load",v:r.Pl/Ptot*100,u:"%",e:0},{l:"Iterations",v:r.it,u:"",e:0});
+      out.plot={U:v.U,Um:r.Um,len:v.len,P:v.P,J:r.J};
+      return out;
+    }
+  },
+  ex:`<p>400 V feeder, 150 mm² Cu (0.125 + j0.08 Ω/km), loads 30, 20, 40 and 25 kW at cos φ 0.9 at 60, 100, 150 and 180 m from the source. The sweep converges in 4 iterations: the far end is at about <b>98.5 %</b> (394.1 V) and the losses are about 1.3 kW (1.1 % of the load). The first segment carries the whole feeder current, about 187 A, and causes half of the total drop.</p>`,
+  text:`<p>Most distribution feeders are <b>radial</b>: power flows one way, from the source out to the loads. That makes a simple and robust solution method possible — the backward–forward sweep:</p>
+  <ol><li>Start with all node voltages equal to the source voltage.</li>
+  <li><b>Backward sweep:</b> from the far end towards the source, calculate each load current from its power and the present voltage estimate, and add up the branch currents.</li>
+  <li><b>Forward sweep:</b> from the source outwards, subtract the voltage drop in each segment to get new node voltages.</li>
+  <li>Repeat until the voltages stop changing.</li></ol>
+  <p>The voltage profile drops steeply near the source, where the segment currents are largest, and flattens towards the end. Moving large loads closer to the source, or increasing the cross-section of the first segments, has the biggest effect.</p>`,
+  tips:["Constant-power loads draw more current when the voltage falls, which is why an iterative solution is needed.","For meshed networks use Newton–Raphson or Gauss–Seidel (power-system software).","Check the result against the supply voltage tolerance (IEC 60038: ±10 % at the point of use for 230/400 V) and the design voltage drop."]
+},
+{
+  id:"lf-tap", g:"Load Flow", t:"Transformer Voltage Regulation & Tap Setting",
+  kw:"transformer voltage regulation tap changer off-circuit tap setting secondary voltage load voltage drop u_r u_x",
+  intro:"Secondary voltage of a transformer from no load to full load, and which off-circuit tap keeps it within the band.",
+  f:[
+    ["u<sub>R</sub> = P<sub>k</sub> / S<sub>rT</sub> · 100 % &nbsp;&nbsp;&nbsp; u<sub>X</sub> = √(u<sub>k</sub><sup>2</sup> − u<sub>R</sub><sup>2</sup>)","Resistive and reactive parts of the short-circuit voltage"],
+    ["ΔU % ≈ β(u<sub>R</sub> cos φ + u<sub>X</sub> sin φ) + β<sup>2</sup>(u<sub>X</sub> cos φ − u<sub>R</sub> sin φ)<sup>2</sup> / 200","Voltage regulation at load β = S / S<sub>rT</sub>"],
+    ["U<sub>2</sub> % ≈ U<sub>1</sub> % · (1 + t / 100) − ΔU %","Secondary voltage with tap setting t (positive t raises the secondary voltage)"]
+  ],
+  vars:[["S<sub>rT</sub>","Transformer rated power","VA"],["u<sub>k</sub>","Short-circuit voltage","%"],["P<sub>k</sub>","Load (copper) losses at rated current","W"],["u<sub>R</sub>, u<sub>X</sub>","Resistive and reactive short-circuit voltage","%"],["β","Load factor S / S<sub>rT</sub>","—"],["ΔU %","Voltage regulation (drop from no load to load)","%"],["U<sub>1</sub> %","Primary voltage as % of rated","%"],["t","Tap setting (boost of the secondary voltage)","%"],["U<sub>2</sub> %","Secondary voltage as % of rated","%"]],
+  calc:{
+    hint:"Off-circuit tap changer, e.g. ±2 × 2.5 %. Positive tap = higher secondary voltage (fewer primary turns in use).",
+    inputs:[
+      {k:"S",label:"Transformer S<sub>rT</sub>",unit:"VA",def:"1M"},
+      {k:"uk",label:"Short-circuit voltage u<sub>k</sub>",unit:"%",p:false,def:6},
+      {k:"Pk",label:"Load losses P<sub>k</sub>",unit:"W",def:"10.5k"},
+      {k:"L",label:"Load S",unit:"VA",def:"850k"},
+      {k:"pf",label:"Load power factor cos φ",p:false,def:0.9},
+      {k:"u1",label:"Primary voltage",unit:"%",p:false,def:97},
+      {k:"step",label:"Tap step",unit:"%",p:false,def:2.5},
+      {k:"n",label:"Steps each side",p:false,def:2},
+      {k:"tgt",label:"Target band",type:"select",options:[["100","Best at 100 % over the load range"],["105","Keep no-load ≤ 105 %, full load as high as possible"]],def:"100"}
+    ],
+    compute(v){
+      pfCheck(v.pf); if(!(v.S>0&&v.uk>0&&v.Pk>=0&&v.L>=0&&v.step>0&&v.n>=0)) fail("Check the inputs.");
+      const uR=v.Pk/v.S*100; if(uR>=v.uk) fail("Load losses are too high for the given u_k.".replace("u_k","uk"));
+      const uX=Math.sqrt(v.uk**2-uR**2), reg=b=>tapReg(b,uR,uX,v.pf), b=v.L/v.S;
+      const taps=[]; for(let i=-v.n;i<=v.n;i++) taps.push(i*v.step);
+      const U2=(t,bb)=>v.u1*(1+t/100)-reg(bb);
+      let best=taps[0], score=t=>v.tgt==="105"?(U2(t,0)>105?1e6:-U2(t,b)):Math.abs((U2(t,0)+U2(t,b))/2-100);
+      taps.forEach(t=>{if(score(t)<score(best)) best=t;});
+      const out=[{l:"u<sub>R</sub> / u<sub>X</sub>",v:`${fmt(uR,"",0)} % / ${fmt(uX,"",0)} %`},{l:"Load factor β",v:b*100,u:"%",e:0},{l:"Voltage regulation at this load",v:reg(b),u:"%",e:0,b:1},
+        {l:"Secondary at tap 0: no load / loaded",v:`${fmt(U2(0,0),"%",0)} / ${fmt(U2(0,b),"%",0)}`},
+        {l:"Recommended tap",v:`${best>0?"+":""}${best} %`,b:1},{l:"Secondary with that tap: no load / loaded",v:`${fmt(U2(best,0),"%",0)} / ${fmt(U2(best,b),"%",0)}`,b:1}];
+      out.plot={taps,best,U2,b,reg};
+      return out;
+    }
+  },
+  ex:`<p>1000 kVA, u<sub>k</sub> = 6 %, P<sub>k</sub> = 10.5 kW → u<sub>R</sub> = 1.05 %, u<sub>X</sub> = 5.91 %. At 850 kVA, cos φ 0.9 (β = 0.85): ΔU ≈ 0.85·(1.05·0.9 + 5.91·0.436) + second-order term ≈ <b>3.1 %</b>. With the primary at 97 %, tap 0 gives 97 % at no load and about 93.9 % loaded. The <b>+5 %</b> tap centres the range around 100 % (101.9 % at no load, 98.8 % loaded).</p>`,
+  text:`<p>A transformer's secondary voltage falls as load increases, because the load current flows through its leakage impedance. The <b>voltage regulation</b> depends on the load and its power factor: at lagging power factor the reactive part u<sub>X</sub> dominates, at unity power factor mainly u<sub>R</sub> matters, and at leading power factor the voltage can even rise.</p>
+  <p>Distribution transformers usually have an <b>off-circuit tap changer</b> (typically ±2 × 2.5 %) on the high-voltage winding. Choosing a tap with fewer primary turns raises the secondary voltage at all loads. In a load flow study the tap is chosen so that, with the expected range of primary voltage and load, the voltages throughout the network stay within limits. Larger transformers may have an on-load tap changer with automatic voltage control.</p>`,
+  tips:["Taps can only be changed with the transformer de-energized (off-circuit) — choose them for the whole year's range of load and primary voltage.","Check both extremes: maximum load with minimum primary voltage, and minimum load with maximum primary voltage.","The approximate formula is from the transformer application guide method; for unusual cases calculate with the full equivalent circuit."]
+},
+
 /* ---------------- ENERGY ---------------- */
 {
   id:"energy-cost", g:"Energy", t:"Energy Use & Cost",
@@ -1610,6 +1740,9 @@ const STDS={
 "motor-start-voltage":[["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies and Analysis of Industrial and Commercial Power Systems (2018)","How to carry out a motor-starting study"],["IEC 60034-12","Rotating electrical machines – Starting performance of single-speed three-phase cage induction motors","Locked-rotor current and torque limits for design N/H motors"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Voltage and frequency variation zones motors must tolerate"],["IEC 60038","IEC standard voltages","Normal supply voltage tolerances"],["IEC 61000-3-3 / 61000-3-11","EMC – Limitation of voltage changes, voltage fluctuations and flicker in public LV supply systems","Voltage change limits when starting equipment on public networks"],["IEC TR 61000-3-7","EMC – Assessment of emission limits for fluctuating installations connected to MV, HV and EHV power systems","Voltage change and flicker limits for large installations"],["IEEE 1453","IEEE Recommended Practice for the Analysis of Fluctuating Installations on Power Systems","Voltage fluctuation and flicker assessment"]],
 "motor-start-methods":[["IEC 60947-4-1","Low-voltage switchgear and controlgear – Contactors and motor-starters – Electromechanical contactors and motor-starters","DOL, star–delta and autotransformer starters; utilization categories"],["IEC 60947-4-2","Low-voltage switchgear and controlgear – Semiconductor motor controllers, starters and soft-starters","Soft starters"],["IEC 61800-2","Adjustable speed electrical power drive systems – General requirements – Rating specifications for low voltage a.c. drives","Frequency converters"],["IEC 60034-12","Rotating electrical machines – Starting performance of single-speed three-phase cage induction motors","Torque characteristics, including at reduced voltage"],["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies …","Comparison of starting methods within a study"]],
 "motor-accel":[["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies …","Dynamic acceleration analysis"],["IEEE 620","IEEE Guide for the Presentation of Thermal Limit Curves for Squirrel Cage Induction Machines","Locked-rotor and acceleration thermal limits"],["IEC 60034-12","Rotating electrical machines – Starting performance of single-speed three-phase cage induction motors","Load inertia a motor must be able to start"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Duty types (S1 … S10), including starting duty"],["IEC 60947-4-1","Low-voltage switchgear and controlgear – Contactors and motor-starters","Overload relay trip classes 10, 20, 30"]],
+"lf-two-bus":[["IEEE 3002.2","IEEE Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems (2018)","How to carry out a load-flow study"],["IEC 60038","IEC standard voltages","Voltage ranges the results are checked against"],["IEEE 1459","IEEE Standard Definitions for the Measurement of Electric Power Quantities …","Definitions of P, Q and S used in the power flow"],["IEC TR 61597","Overhead electrical conductors – Calculation methods for stranded bare conductors","Resistance and reactance of overhead line conductors"]],
+"lf-radial":[["IEEE 3002.2","IEEE Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems","Load-flow methods, data and result analysis"],["IEC 60038","IEC standard voltages","Supply voltage tolerances (±10 % for 230/400 V)"],["IEC 60364-5-52","Low-voltage electrical installations – Wiring systems","Voltage drop guidance (Annex G)"],["IEEE 1547","IEEE Standard for Interconnection and Interoperability of Distributed Energy Resources with Associated Electric Power Systems Interfaces","Voltage effects of generation connected along feeders"],["EN 50160 (related)","Voltage characteristics of electricity supplied by public distribution networks","Supply voltage quality at the customer's connection point"]],
+"lf-tap":[["IEC 60076-1","Power transformers – General","Tappings, rated voltages and impedance"],["IEC 60076-8","Power transformers – Application guide","Voltage drop (regulation) calculation and tap selection"],["IEC 60214-1","Tap-changers – Performance requirements and test methods","On-load and off-circuit tap-changers"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power and Regulating Transformers","Tap ranges and ratings"],["IEEE C57.131","IEEE Standard Requirements for Tap Changers","Tap-changer requirements"],["IEEE 3002.2","IEEE Recommended Practice for Conducting Load-Flow Studies …","Choosing tap settings in a load-flow study"]],
 "energy-cost":[["IEC 62053-21","Electricity metering equipment – Static meters for AC active energy (classes 0.5, 1 and 2)","Energy meters used for billing"],["IEC 62052-11","Electricity metering equipment – General requirements, tests and test conditions","General metering requirements"],["IEEE 1459","IEEE Standard Definitions for the Measurement of Electric Power Quantities …","Definition of active power and energy"]],
 "battery":[["IEC 62619","Secondary lithium cells and batteries for use in industrial applications – Safety requirements","Safety of lithium battery systems"],["IEC 60896-21/-22","Stationary lead-acid batteries – Valve regulated types – Test methods / Requirements","Capacity and performance of VRLA batteries"],["IEC 61427-1","Secondary cells and batteries for renewable energy storage – Photovoltaic off-grid application","Batteries for solar and off-grid systems"],["IEEE 485","IEEE Recommended Practice for Sizing Lead-Acid Batteries for Stationary Applications","Detailed sizing with duty cycles, temperature and ageing"],["IEEE 1115","IEEE Recommended Practice for Sizing Nickel-Cadmium Batteries for Stationary Applications","Sizing NiCd batteries"]],
 "reference":[["IEC 60062","Marking codes for resistors and capacitors","The colour code and letter/number codes"],["IEC 60063","Preferred number series for resistors and capacitors","E-series values"],["IEC 80000-6","Quantities and units – Electromagnetism","SI units and symbols"],["IEC 60027-1","Letter symbols to be used in electrical technology – General","Quantity symbols"],["IEC 60617","Graphical symbols for diagrams","Circuit symbols used on this site"],["IEEE 315","Graphic Symbols for Electrical and Electronics Diagrams","North American circuit symbols"],["IEEE 260.1","IEEE Standard Letter Symbols for Units of Measurement","Unit symbols"]]
@@ -2336,6 +2469,75 @@ FIGS["motor-accel"]={
     b+=P(`M70 180L${X(p.t).toFixed(1)} ${Y(p.n)}H480`,"a thick2")+`<circle class="accf" cx="${X(p.t).toFixed(1)}" cy="${Y(p.n)}" r="5"/>`+T(X(p.t)+8,Y(p.n)+18,`t_a = ${fmt(p.t,"s")}`,"ts ta","start");
     if(p.tst) b+=P(`M${X(p.tst).toFixed(1)} 24V180`,p.t<p.tst?"dash":"dash a")+T(X(p.tst)-6,110,`locked-rotor limit ${p.tst} s`,"ts","end");
     return FIG(520,222,b,"Speed against time with average accelerating torque (a straight line). The motor must reach speed well before its locked-rotor limit.");}
+};
+
+/* ---- Load flow engine & figures ---- */
+function lf2bus(U1,R,X,P,Q,lower){
+  const b=2*(P*R+Q*X)-U1*U1, c=(P*P+Q*Q)*(R*R+X*X), disc=b*b-4*c; if(disc<0) return null;
+  const U2s=(-b+(lower?-1:1)*Math.sqrt(disc))/2; if(!(U2s>0)) return null; const U2=Math.sqrt(U2s);
+  const re=U2+(R*P+X*Q)/U2, im=(X*P-R*Q)/U2, S2=P*P+Q*Q;
+  return {U2, d:DEG(Math.atan2(im,re)), Pl:S2*R/U2s, Ql:S2*X/U2s, I:Math.sqrt(S2)/(SQ3*U2)};
+}
+function lfPmax(U1,R,X,t){return U1*U1/(2*(R+X*t+Math.sqrt((1+t*t)*(R*R+X*X))));}
+function lfSweep(U,Z,Sl){ // per-phase complex backward-forward sweep; Z:[[R,X]], Sl:[[P,Q]] three-phase
+  const n=Z.length, Vs=U/SQ3; let V=Array.from({length:n},()=>[Vs,0]), J=[], it=0;
+  for(it=1;it<=200;it++){
+    const I=Sl.map(([P,Q],k)=>{const [a,b]=V[k], m=a*a+b*b; return [(P/3*a+Q/3*b)/m,(P/3*b-Q/3*a)/m];});   // conj(S/V)
+    J=new Array(n); for(let k=n-1;k>=0;k--) J[k]=[I[k][0]+(k<n-1?J[k+1][0]:0), I[k][1]+(k<n-1?J[k+1][1]:0)];
+    let prev=[Vs,0], dmax=0; const Vn=[];
+    for(let k=0;k<n;k++){const [R,X]=Z[k], dr=R*J[k][0]-X*J[k][1], di=R*J[k][1]+X*J[k][0], nv=[prev[0]-dr,prev[1]-di];
+      dmax=Math.max(dmax,Math.hypot(nv[0]-V[k][0],nv[1]-V[k][1])); Vn.push(nv); prev=nv;}
+    V=Vn; if(V.some(x=>Math.hypot(...x)<0.3*Vs)) return null; if(dmax<1e-7*Vs) break;
+  }
+  if(it>200) return null;
+  return {Um:V.map(x=>SQ3*Math.hypot(...x)), J:J.map(x=>Math.hypot(...x)), J0:Math.hypot(...J[0]), Pl:J.reduce((s,x,k)=>s+3*(x[0]**2+x[1]**2)*Z[k][0],0), it};
+}
+function tapReg(b,uR,uX,pf){const sn=Math.sin(Math.acos(pf));return b*(uR*pf+uX*sn)+b*b*(uX*pf-uR*sn)**2/200;}
+
+FIGS["lf-two-bus"]={
+  fig:FIG(520,170,`<rect class="w bg" x="20" y="50" width="70" height="40" rx="4"/>`+T(55,75,"source","ts")+P("M90 70H140")+P("M140 35V105","bus")+P("M140 70H200")+
+    `<rect class="w bg" x="200" y="58" width="110" height="24" rx="3"/>`+T(255,75,"R + jX","ts")+P("M310 70H370")+P("M370 35V105","bus")+P("M370 70H420")+AR(420,70,470,70,1)+T(478,66,"P + jQ","ts ta","start")+
+    T(140,26,"U₁ ∠ δ","tb")+T(370,26,"U₂ ∠ 0","tb")+T(140,126,"source bus","ts m")+T(370,126,"load bus","ts m")+AR(160,150,350,150,0)+T(255,144,"power flow","ts m"),
+    "Two buses connected by a line: the source bus holds U₁, the load draws P + jQ at the load bus."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const X=P=>70+P/(p.Pmax*1.05)*400, Y=u=>190-u*160;
+    const up=P=>{const r=lf2bus(p.U1,p.R,p.X,P,P*p.t);return r?r.U2/p.U1:NaN;}, lo=P=>{const r=lf2bus(p.U1,p.R,p.X,P,P*p.t,true);return r?r.U2/p.U1:NaN;};
+    let b=P("M70 24V190H480","m")+[0,0.25,0.5,0.75,1].map(u=>T(64,Y(u)+4,Math.round(u*100)+" %","ts m","end")).join("")+T(66,18,"U₂ / U₁","ts m","start")+T(480,206,"load P","ts m","end");
+    b+=P(curve(up,0,p.Pmax*0.99999,X,Y,300),"a thick2")+P(curve(lo,p.Pmax*0.02,p.Pmax*0.99999,X,Y,300),"dash");
+    const um=up(p.Pmax*0.99999); b+=`<circle class="dot" cx="${X(p.Pmax).toFixed(1)}" cy="${Y(um).toFixed(1)}" r="4.5"/>`+T(X(p.Pmax)-6,Y(um)-10,`P_max = ${fmt(p.Pmax,"W")}`,"ts","end");
+    if(p.P<=p.Pmax) b+=`<circle class="accf" cx="${X(p.P).toFixed(1)}" cy="${Y(p.U2/p.U1).toFixed(1)}" r="5"/>`+T(X(p.P)+6,Y(p.U2/p.U1)+30,`operating point ${fmt(p.U2/p.U1*100,"%",0)}`,"ts ta","start");
+    return FIG(520,215,b+LEG(90,212,[["a thick2","stable branch"],["dash","unstable branch"]],170).replace(/ 212/g," 212"),"PV (nose) curve at constant power factor: the voltage falls faster and faster until the maximum transferable power.");}
+};
+
+FIGS["lf-radial"]={
+  fig:FIG(520,175,ACS(40,60)+P("M58 60H480")+[140,240,340,440].map((x,k)=>DOT(x,60)+AR(x,62,x,108,0)+`<rect class="w bg" x="${x-24}" y="110" width="48" height="26" rx="4"/>`+T(x,128,"load "+(k+1),"ts")+T(x,46,"node "+(k+1),"ts m")+T(x-50,78,"Z"+"₁₂₃₄"[k],"ts ta")).join("")+
+    T(260,166,"current is largest in the first segment — it carries all downstream loads","ts m"),
+    "A radial feeder: segments in series with loads tapped off at each node."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const cum=[0]; p.len.forEach(l=>cum.push(cum[cum.length-1]+l)); const D=cum[cum.length-1]||1;
+    const u=[1,...p.Um.map(x=>x/p.U)], lo=Math.min(0.9,Math.min(...u)-0.01), X=d=>70+d/D*400, Y=x=>Math.max(24,190-(x-lo)/(1.005-lo)*165);
+    let b=P("M70 24V190H480","m")+T(66,18,"voltage","ts m","start")+T(480,224,"distance (m)","ts m","end");
+    const sy=NICE((1.005-lo)/4); for(let y=Math.ceil(lo/sy)*sy;y<=1.005;y+=sy) b+=T(64,Y(y)+4,fmt(y*100,"",0)+" %","ts m","end");
+    [0.95,0.9].filter(y=>y>lo).forEach(y=>b+=P(`M70 ${Y(y).toFixed(1)}H480`,"dash m")+T(476,Y(y)-5,(y*100)+" %","ts m","end"));
+    b+=P(cum.map((d,k)=>(k?"L":"M")+X(d).toFixed(1)+" "+Y(u[k]).toFixed(1)).join(""),"a thick2");
+    cum.forEach((d,k)=>{b+=`<circle class="${k?"accf":"dot"}" cx="${X(d).toFixed(1)}" cy="${Y(u[k]).toFixed(1)}" r="4.5"/>`+P(`M${X(d).toFixed(1)} 190v5`,"m")+T(X(d),206,Math.round(d),"ts m");
+      if(k) b+=T(X(d),Y(u[k])-10,fmt(u[k]*100,"",0),"ts ta");
+      if(k) b+=T((X(cum[k-1])+X(d))/2,Y((u[k-1]+u[k])/2)+22,fmt(p.J[k-1],"A"),"ts m");});
+    return FIG(520,232,b,"Voltage along the feeder (%, blue) and the current in each segment (grey).");}
+};
+
+FIGS["lf-tap"]={
+  fig:FIG(520,175,P("M40 85H183M337 85H480")+`<circle class="w" cx="226" cy="85" r="44"/><circle class="w" cx="294" cy="85" r="44"/>`+
+    `<path class="w a thick2" d="M196 128L256 40" marker-end="url(#ara)"/>`+T(160,40,"tap changer","ts ta","end")+T(160,56,"±2 × 2.5 %","ts ta","end")+
+    T(40,112,"U₁","tb","start")+T(480,112,"U₂","tb","end")+T(260,160,"fewer primary turns in use → higher secondary voltage","ts m"),
+    "An off-circuit tap changer on the HV winding adjusts the turns ratio in fixed steps."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const X=b=>70+b/1.2*400; let all=[];
+    p.taps.forEach(t=>{all.push(p.U2(t,0),p.U2(t,1.2));}); const lo=Math.min(90,...all)-1, hi=Math.max(108,...all)+1, Y=u=>190-(u-lo)/(hi-lo)*165;
+    let b=P("M70 24V190H480","m")+T(66,18,"secondary voltage","ts m","start")+T(480,224,"load (% of rating)","ts m","end");
+    [0,0.4,0.8,1.2].forEach(x=>b+=P(`M${X(x)} 190v5`,"m")+T(X(x),206,Math.round(x*100),"ts m"));
+    for(let u=Math.ceil(lo/5)*5;u<=hi;u+=5) b+=T(64,Y(u)+4,u+" %","ts m","end");
+    b+=`<rect class="fs" x="70" y="${Y(105).toFixed(1)}" width="410" height="${(Y(95)-Y(105)).toFixed(1)}" opacity=".6"/>`+T(476,Y(105)+14,"95–105 %","ts m","end");
+    p.taps.forEach(t=>{const best=t===p.best; b+=P(curve(x=>p.U2(t,x),0,1.2,X,Y,60),best?"a thick2":"m thin")+T(X(0)+4,Y(p.U2(t,0))-4,(t>0?"+":"")+t+" %",best?"ts ta":"ts m","start");});
+    b+=P(`M${X(p.b).toFixed(1)} 24V190`,"dash a")+`<circle class="accf" cx="${X(p.b).toFixed(1)}" cy="${Y(p.U2(p.best,p.b)).toFixed(1)}" r="5"/>`;
+    return FIG(520,232,b,"Secondary voltage against load for every tap position; the recommended tap is highlighted and your load is marked.");}
 };
 
 
