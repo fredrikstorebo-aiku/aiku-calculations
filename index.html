@@ -291,6 +291,18 @@ const alpha = m => m === "al" ? 0.00403 : 0.00393;
 const deg = r => r*180/Math.PI;
 const STD_SIZES = [0.75,1,1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300];
 const MAT = [["cu","Copper"],["al","Aluminium"]];
+// Voltage drop with resistance at conductor temperature and cable reactance (IEC 60364-5-52 Annex G approach)
+// Inverse-time relay curves: IEC 60255-151 (t = TMS·k/(M^α − 1)) and IEEE C37.112 (t = TD·(A/(M^p − 1) + B))
+const RELAY={SI:{iec:1,k:0.14,a:0.02,n:"IEC standard inverse"},VI:{iec:1,k:13.5,a:1,n:"IEC very inverse"},EI:{iec:1,k:80,a:2,n:"IEC extremely inverse"},LTI:{iec:1,k:120,a:1,n:"IEC long-time inverse"},
+  MI:{A:0.0515,B:0.114,p:0.02,n:"IEEE moderately inverse"},IVI:{A:19.61,B:0.491,p:2,n:"IEEE very inverse"},IEI:{A:28.2,B:0.1217,p:2,n:"IEEE extremely inverse"}};
+const RELAY_OPTS=Object.keys(RELAY).map(k=>[k,RELAY[k].n]);
+function relayT(c,m,M){const r=RELAY[c]; if(!(M>1)) return Infinity; return r.iec?m*r.k/(M**r.a-1):m*(r.A/(M**r.p-1)+r.B);}
+// Adiabatic k factor (IEC 60949 / IEC 60364-5-54 Annex A)
+function adiabaticK(m,ti,tf){const [Qc,b,r]=m==="al"?[2.5e-3,228,28.264e-6]:[3.45e-3,234.5,17.241e-6]; return Math.sqrt(Qc*(b+20)/r*Math.log((b+tf)/(b+ti)));}
+const rhoT=(m,th)=>rho(m)*(1+alpha(m)*(th-20));
+const sinOf=pf=>Math.sqrt(Math.max(0,1-pf*pf));
+function vdrop(v,A){const k=v.sys==="3"?SQ3:2; return k*v.L*v.I*(rhoT(v.m,v.th)/A*v.pf+v.x/1000*sinOf(v.pf));}
+function vdMinA(v){const k=v.sys==="3"?SQ3:2, dmax=v.U*v.pct/100, xr=k*v.L*v.I*v.x/1000*sinOf(v.pf); if(dmax<=xr) return Infinity; return k*v.L*v.I*rhoT(v.m,v.th)*v.pf/(dmax-xr);}
 // IEEE 519-2022 Table 2 — current distortion limits (% of IL), 120 V – 69 kV
 const IEEE519_ROWS=[{row:"< 20",max:20,v:[4.0,2.0,1.5,0.6,0.3],tdd:5.0},{row:"20 – < 50",max:50,v:[7.0,3.5,2.5,1.0,0.5],tdd:8.0},
   {row:"50 – < 100",max:100,v:[10.0,4.5,4.0,1.5,0.7],tdd:12.0},{row:"100 – < 1000",max:1000,v:[12.0,5.5,5.0,2.0,1.0],tdd:15.0},{row:"≥ 1000",max:Infinity,v:[15.0,7.0,6.0,2.5,1.4],tdd:20.0}];
@@ -717,11 +729,11 @@ const SECTIONS = [
   kw:"cable length drop percentage loss conductor circuit",
   intro:"Voltage lost along a cable run, as volts and as a percentage of the supply.",
   f:[
-    ["ΔU = 2 · L · I · ρ · cos φ / A","DC and single-phase (out and back)"],
-    ["ΔU = √3 · L · I · ρ · cos φ / A","Three-phase, balanced (line-to-line)"],
+    ["ΔU = b · L · I · (ρ<sub>θ</sub> / A · cos φ + x′ · sin φ)","b = 2 for DC and single-phase, b = √3 for three-phase (line-to-line)"],
+    ["ρ<sub>θ</sub> = ρ<sub>20</sub> · (1 + α (θ − 20 °C))","Resistivity at the conductor's operating temperature"],
     ["ΔU % = ΔU / U · 100","As a percentage of nominal voltage"]
   ],
-  vars:[["ΔU","Voltage drop","V"],["ΔU %","Voltage drop as a percentage of U","%"],["U","Nominal voltage","V"],["L","One-way cable length","m"],["I","Load current","A"],["ρ","Resistivity","Ω·mm²/m"],["A","Conductor cross-section","mm²"],["cos φ","Power factor of the load","—"]],
+  vars:[["ΔU","Voltage drop","V"],["ΔU %","Voltage drop as a percentage of U","%"],["b","2 for single-phase/DC (out and back), √3 for three-phase","—"],["U","Nominal voltage","V"],["L","One-way cable length","m"],["I","Load current","A"],["ρ<sub>20</sub>, ρ<sub>θ</sub>","Resistivity at 20 °C and at operating temperature θ","Ω·mm²/m"],["α","Temperature coefficient of resistance","1/°C"],["θ","Conductor operating temperature (70 °C PVC, 90 °C XLPE at full load)","°C"],["x′","Cable reactance per unit length (typically 0.08 Ω/km)","Ω/km"],["A","Conductor cross-section","mm²"],["cos φ","Power factor of the load","—"]],
   calc:{
     inputs:[
       {k:"sys",label:"System",type:"select",options:[["1","DC / single-phase"],["3","Three-phase"]],def:"1"},
@@ -730,18 +742,20 @@ const SECTIONS = [
       {k:"L",label:"Cable length (one way)",unit:"m",p:false,def:30},
       {k:"A",label:"Cross-section",unit:"mm²",p:false,def:2.5},
       {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
-      {k:"pf",label:"Power factor cos φ",p:false,def:1}
+      {k:"pf",label:"Power factor cos φ",p:false,def:1},
+      {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:70,hint:"70 °C PVC / 90 °C XLPE at full load; 20 °C for a cold cable"},
+      {k:"x",label:"Cable reactance x′",unit:"Ω/km",p:false,def:0.08}
     ],
     compute(v){
       pfCheck(v.pf); if(v.A<=0) fail("Cross-section must be greater than zero.");
-      const k=v.sys==="3"?SQ3:2, du=k*v.L*v.I*rho(v.m)*v.pf/v.A, Rc=rho(v.m)*v.L/v.A;
+      const du=vdrop(v,v.A), Rc=rhoT(v.m,v.th)*v.L/v.A;
       const loss=(v.sys==="3"?3:2)*v.I*v.I*Rc;
       return [{l:"Voltage drop ΔU",v:du,u:"V",b:1},{l:"Voltage drop",v:du/v.U*100,u:"%",e:0,b:1},{l:"Voltage at load",v:v.U-du,u:"V"},{l:"Resistance per conductor",v:Rc,u:"Ω"},{l:"Power lost in cable",v:loss,u:"W"}];
     }
   },
   text:`<p>Every cable has resistance, so current flowing through it causes a voltage drop. In single-phase and DC circuits the current flows out and back, hence the factor 2. In a balanced three-phase circuit there is no return current in the neutral, and the line-to-line drop uses √3.</p>
-  <p>This simplified formula uses only resistance at 20 °C and ignores cable reactance. That is accurate enough for smaller cross-sections; for large cables (roughly 50 mm² and up) or long runs at low power factor, include reactance or use tabulated mV/A/m values from your cable standard. Using a hotter resistivity (e.g. at 70 °C) gives a more conservative result.</p>`,
-  ex:`<p>16 A over 30 m of 2.5 mm² copper, single-phase 230 V: ΔU = 2 · 30 · 16 · 0.0172 / 2.5 ≈ <b>6.6 V (2.9 %)</b>.</p>`,
+  <p>The calculation follows the approach of IEC 60364-5-52 Annex G: the resistance is taken at the conductor's <b>operating temperature</b> — a loaded PVC cable at 70 °C has about 20 % more resistance than at 20 °C — and the cable <b>reactance</b> is included through the sin φ term. Reactance matters for large cross-sections (roughly 50 mm² and up) and for loads with low power factor such as motors; for small cables at unity power factor it has no effect.</p>`,
+  ex:`<p>16 A over 30 m of 2.5 mm² copper at 70 °C, single-phase 230 V, cos φ = 1: ρ<sub>70</sub> = 0.0172 · (1 + 0.00393 · 50) ≈ 0.0206 Ω·mm²/m, so ΔU = 2 · 30 · 16 · 0.0206 / 2.5 ≈ <b>7.9 V (3.4 %)</b>. Calculated with the 20 °C value it would be only 6.6 V (2.9 %) — the temperature correction matters.</p>`,
   tips:["Typical design limits are around 3–5 % depending on the standard and circuit type — always check the rules that apply where you work.","Voltage drop is only one criterion. A cable must also have adequate current-carrying capacity and short-circuit/fault protection."]
 },
 {
@@ -749,11 +763,11 @@ const SECTIONS = [
   kw:"minimum cross section mm2 sizing conductor selection",
   intro:"Find the smallest standard cross-section that keeps voltage drop within a limit.",
   f:[
-    ["A = 2 · L · I · ρ · cos φ / ΔU<sub>max</sub>","DC / single-phase"],
-    ["A = √3 · L · I · ρ · cos φ / ΔU<sub>max</sub>","Three-phase"],
+    ["A = b · L · I · ρ<sub>θ</sub> · cos φ / (ΔU<sub>max</sub> − b · L · I · x′ · sin φ)","b = 2 single-phase/DC, √3 three-phase; includes cable reactance"],
+    ["ρ<sub>θ</sub> = ρ<sub>20</sub> · (1 + α (θ − 20 °C))","Resistivity at operating temperature"],
     ["ΔU<sub>max</sub> = U · (allowed %) / 100",""]
   ],
-  vars:[["A","Minimum conductor cross-section","mm²"],["ΔU<sub>max</sub>","Allowed voltage drop","V"],["U","Nominal voltage","V"],["L","One-way cable length","m"],["I","Load current","A"],["ρ","Resistivity","Ω·mm²/m"],["cos φ","Power factor of the load","—"]],
+  vars:[["A","Minimum conductor cross-section","mm²"],["ΔU<sub>max</sub>","Allowed voltage drop","V"],["b","2 single-phase/DC, √3 three-phase","—"],["U","Nominal voltage","V"],["L","One-way cable length","m"],["I","Load current","A"],["ρ<sub>θ</sub>","Resistivity at operating temperature θ","Ω·mm²/m"],["x′","Cable reactance per unit length","Ω/km"],["cos φ","Power factor of the load","—"]],
   calc:{
     inputs:[
       {k:"sys",label:"System",type:"select",options:[["1","DC / single-phase"],["3","Three-phase"]],def:"1"},
@@ -762,22 +776,197 @@ const SECTIONS = [
       {k:"L",label:"Cable length (one way)",unit:"m",p:false,def:30},
       {k:"pct",label:"Max voltage drop",unit:"%",p:false,def:3},
       {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
-      {k:"pf",label:"Power factor cos φ",p:false,def:1}
+      {k:"pf",label:"Power factor cos φ",p:false,def:1},
+      {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:70},
+      {k:"x",label:"Cable reactance x′",unit:"Ω/km",p:false,def:0.08}
     ],
     compute(v){
       pfCheck(v.pf); if(v.pct<=0) fail("Allowed voltage drop must be greater than zero.");
-      const k=v.sys==="3"?SQ3:2, dmax=v.U*v.pct/100, Amin=k*v.L*v.I*rho(v.m)*v.pf/dmax;
+      const dmax=v.U*v.pct/100, Amin=vdMinA(v);
+      if(!isFinite(Amin)) fail("The reactive part of the drop alone exceeds the limit — a larger conductor cannot fix this; use parallel cables or a shorter route.");
       const std=STD_SIZES.find(s=>s>=Amin-1e-9);
       const r=[{l:"Allowed drop ΔU<sub>max</sub>",v:dmax,u:"V"},{l:"Minimum cross-section",v:Amin,u:"mm²",e:0}];
-      if(std){ const du=k*v.L*v.I*rho(v.m)*v.pf/std; r.push({l:"Next standard size",v:std,u:"mm²",e:0,b:1},{l:"Actual drop with that size",v:fmt(du,"V",1)+" ("+fmt(du/v.U*100,"%",0)+")"}); }
+      if(std){ const du=vdrop(v,std); r.push({l:"Next standard size",v:std,u:"mm²",e:0,b:1},{l:"Actual drop with that size",v:fmt(du,"V",1)+" ("+fmt(du/v.U*100,"%",0)+")"}); }
       else r.push({l:"Next standard size",v:"Above 300 mm² — consider parallel cables or a higher voltage",b:1});
       return r;
     }
   },
   text:`<p>This rearranges the voltage drop formula to solve for area, then rounds up to the next standard metric size (${STD_SIZES.join(", ")} mm²).</p>
-  <p><b>This is not a complete cable sizing.</b> The final size must also satisfy current-carrying capacity for the installation method, ambient temperature and grouping, plus protective device coordination and short-circuit/fault-loop requirements. Use the largest size that any criterion requires.</p>`,
-  ex:`<p>16 A, 30 m, single-phase 230 V, max 3 % (6.9 V): A = 2 · 30 · 16 · 0.0172 / 6.9 ≈ 2.39 mm² → <b>2.5 mm²</b>.</p>`,
+  <p><b>This is not a complete cable sizing.</b> The final size must also satisfy <a href="#cable-ampacity">current-carrying capacity</a> for the installation method, ambient temperature and grouping, <a href="#cable-adiabatic">short-circuit withstand</a> and <a href="#loop-impedance">automatic disconnection</a>. Use the largest size that any criterion requires.</p>`,
+  ex:`<p>16 A, 30 m, single-phase 230 V, cos φ = 1, copper at 70 °C, max 3 % (6.9 V): A = 2 · 30 · 16 · 0.0206 / 6.9 ≈ 2.86 mm² → <b>4 mm²</b>, giving 4.9 V (2.1 %). With the 20 °C resistivity 2.5 mm² would have appeared to be enough.</p>`,
   tips:["The final cross-section is the largest required by voltage drop, current-carrying capacity (with derating for installation method, temperature and grouping) and short-circuit/fault protection.","Check motor circuits for voltage drop during starting, when the current is 5–8 × rated.","Going up one size often costs little and reduces losses over the cable's whole life."]
+},
+
+{
+  id:"cable-ampacity", g:"Installation & Cables", t:"Cable Ampacity & Derating",
+  kw:"current carrying capacity ampacity derating correction factor ambient temperature grouping iz ib in overload protection 1.45 iec 60364-5-52 60364-4-43",
+  intro:"Correct a cable's tabulated current-carrying capacity for ambient temperature and grouping, and check overload protection with I_B ≤ I_n ≤ I_z and I₂ ≤ 1.45 · I_z.",
+  f:[
+    ["I<sub>z</sub> = I<sub>0</sub> · k<sub>θ</sub> · k<sub>g</sub> · k<sub>x</sub>","Corrected current-carrying capacity"],
+    ["k<sub>θ</sub> = √((θ<sub>max</sub> − θ<sub>amb</sub>) / (θ<sub>max</sub> − θ<sub>ref</sub>))","Ambient temperature correction (reference 30 °C in air, 20 °C in ground)"],
+    ["I<sub>B</sub> ≤ I<sub>n</sub> ≤ I<sub>z</sub>","Design current, device rating and cable capacity"],
+    ["I<sub>2</sub> ≤ 1.45 · I<sub>z</sub>","The device's conventional operating current must not overload the cable too much"]
+  ],
+  vars:[["I<sub>0</sub>","Tabulated current-carrying capacity for the installation method (from IEC 60364-5-52 or cable data)","A"],["I<sub>z</sub>","Corrected current-carrying capacity","A"],["k<sub>θ</sub>","Ambient temperature correction factor","—"],["k<sub>g</sub>","Grouping correction factor","—"],["k<sub>x</sub>","Other factors (soil thermal resistivity, harmonics in the neutral, …)","—"],["θ<sub>max</sub>","Maximum conductor temperature (70 °C PVC, 90 °C XLPE/EPR)","°C"],["θ<sub>amb</sub>","Actual ambient (air or ground) temperature","°C"],["θ<sub>ref</sub>","Reference ambient of the table (30 °C air, 20 °C ground)","°C"],["I<sub>B</sub>","Design (load) current","A"],["I<sub>n</sub>","Rated or set current of the protective device","A"],["I<sub>2</sub>","Conventional operating current of the device (e.g. 1.45 · I<sub>n</sub> for MCBs, 1.6 · I<sub>n</sub> for gG fuses)","A"]],
+  calc:{
+    hint:"Look up I₀ for your cable, size and installation method in IEC 60364-5-52 (or the manufacturer's data), then apply the corrections here.",
+    inputs:[
+      {k:"I0",label:"Tabulated capacity I<sub>0</sub>",unit:"A",def:36},
+      {k:"ins",label:"Insulation",type:"select",options:[["70","PVC (70 °C)"],["90","XLPE / EPR (90 °C)"]],def:"90"},
+      {k:"ref",label:"Installed in",type:"select",options:[["30","Air (reference 30 °C)"],["20","Ground (reference 20 °C)"]],def:"30"},
+      {k:"amb",label:"Ambient temperature",unit:"°C",p:false,def:40},
+      {k:"kg",label:"Grouping factor k<sub>g</sub>",p:false,def:0.8,hint:"From the grouping tables, e.g. 0.8 for 2 circuits touching"},
+      {k:"kx",label:"Other factors k<sub>x</sub>",p:false,def:1},
+      {k:"IB",label:"Design current I<sub>B</sub>",unit:"A",def:20},
+      {k:"In",label:"Protective device I<sub>n</sub>",unit:"A",def:25},
+      {k:"dev",label:"Device type",type:"select",options:[["1.45","MCB, IEC 60898 (I₂ = 1.45 · Iₙ)"],["1.6","gG fuse ≥ 16 A (I₂ = 1.6 · Iₙ)"],["1.3","Circuit-breaker, IEC 60947-2 (I₂ = 1.3 · Iₙ)"]],def:"1.45"}
+    ],
+    compute(v){
+      const tm=+v.ins, tr=+v.ref; if(!(v.amb<tm)) fail("Ambient temperature must be below the maximum conductor temperature.");
+      if(!(v.I0>0&&v.kg>0&&v.kx>0&&v.IB>=0&&v.In>0)) fail("Enter positive values.");
+      const kt=Math.sqrt((tm-v.amb)/(tm-tr)), Iz=v.I0*kt*v.kg*v.kx, I2=+v.dev*v.In;
+      const c1=v.IB<=v.In, c2=v.In<=Iz, c3=I2<=1.45*Iz+1e-9;
+      const out=[{l:"Temperature factor k<sub>θ</sub>",v:kt,u:"",e:0},{l:"Total correction",v:kt*v.kg*v.kx,u:"",e:0},{l:"Corrected capacity I<sub>z</sub>",v:Iz,u:"A",b:1},
+        {l:"I<sub>B</sub> ≤ I<sub>n</sub>",v:c1?`✓ ${fmt(v.IB,"A")} ≤ ${fmt(v.In,"A")}`:`✗ the device is smaller than the load current`},
+        {l:"I<sub>n</sub> ≤ I<sub>z</sub>",v:c2?`✓ ${fmt(v.In,"A")} ≤ ${fmt(Iz,"A")}`:`✗ the cable is too small for the device`},
+        {l:"I<sub>2</sub> ≤ 1.45 · I<sub>z</sub>",v:c3?`✓ ${fmt(I2,"A")} ≤ ${fmt(1.45*Iz,"A")}`:`✗ ${fmt(I2,"A")} > ${fmt(1.45*Iz,"A")}`},
+        {l:"Result",v:c1&&c2&&c3?"✓ Overload protection is coordinated":"✗ Choose a larger cable or a different device",b:1},
+        {l:"Cable loading I<sub>B</sub> / I<sub>z</sub>",v:v.IB/Iz*100,u:"%",e:0}];
+      out.plot={IB:v.IB,In:v.In,Iz,I2,lim:1.45*Iz};
+      return out;
+    }
+  },
+  ex:`<p>A cable with a tabulated capacity of 36 A (XLPE, in air) runs where the ambient is 40 °C, grouped with one other circuit (k<sub>g</sub> = 0.8): k<sub>θ</sub> = √((90 − 40)/(90 − 30)) = 0.913, so <b>I<sub>z</sub> = 36 · 0.913 · 0.8 ≈ 26.3 A</b>. For a 20 A load protected by a 25 A MCB: 20 ≤ 25 ≤ 26.3 ✓ and I<sub>2</sub> = 1.45 · 25 = 36.3 A ≤ 1.45 · 26.3 = 38.1 A ✓.</p>`,
+  text:`<p>The tables in IEC 60364-5-52 give the current a cable can carry continuously without its insulation exceeding its maximum temperature, for a reference installation: one circuit, at 30 °C in air or 20 °C in the ground. Any other condition must be corrected for:</p>
+  <ul><li><b>Ambient temperature</b> — a hotter environment leaves less temperature rise for the current. The square-root formula follows from the heat balance (losses ∝ I²) and matches the standard's correction tables closely.</li>
+  <li><b>Grouping</b> — cables close together heat each other. Factors are tabulated by arrangement and number of circuits.</li>
+  <li><b>Other factors</b> — soil thermal resistivity, depth, thermal insulation around the cable, and third-harmonic currents in the neutral of four-core cables.</li></ul>
+  <p>IEC 60364-4-43 then requires the overload device to fit between the load and the cable: <b>I<sub>B</sub> ≤ I<sub>n</sub> ≤ I<sub>z</sub></b> and <b>I<sub>2</sub> ≤ 1.45 · I<sub>z</sub></b>. Because a gG fuse has I<sub>2</sub> = 1.6 · I<sub>n</sub>, a fuse in practice needs I<sub>n</sub> ≤ 0.9 · I<sub>z</sub>.</p>`,
+  tips:["Apply all correction factors that apply at the same time, at the worst point of the route (e.g. a hot plant room or a crowded tray).","Cable data in manufacturers' catalogues may differ from the IEC tables — use the data for the actual cable.","Also check voltage drop, short-circuit withstand and disconnection time; the largest requirement decides the size."]
+},
+{
+  id:"cable-adiabatic", g:"Installation & Cables", t:"Cable Short-Circuit Withstand",
+  kw:"adiabatic short circuit withstand cable k factor 115 143 i2t let-through energy minimum cross section iec 60364-5-54 60949 60364-4-43",
+  intro:"Check that a cable survives a short circuit until the protection clears it, using the adiabatic equation S ≥ √(I²t) / k.",
+  f:[
+    ["S ≥ √(I<sup>2</sup> · t) / k","Minimum conductor cross-section (adiabatic, t ≤ 5 s)"],
+    ["t ≤ (k · S / I)<sup>2</sup> &nbsp;&nbsp;&nbsp; I<sup>2</sup>t ≤ k<sup>2</sup> · S<sup>2</sup>","Maximum permissible time, or maximum let-through energy"],
+    ["k = √[Q<sub>c</sub>(β + 20)/ρ<sub>20</sub> · ln((β + θ<sub>f</sub>)/(β + θ<sub>i</sub>))]","The k factor from the material and the initial and final temperatures (IEC 60949)"]
+  ],
+  vars:[["S","Conductor cross-section","mm²"],["I","Fault current (rms)","A"],["t","Fault duration (protection clearing time)","s"],["I²t","Let-through energy of the protective device","A²s"],["k","Material and insulation factor (e.g. 115 Cu/PVC, 143 Cu/XLPE, 76 Al/PVC, 94 Al/XLPE)","A·√s/mm²"],["θ<sub>i</sub>, θ<sub>f</sub>","Initial (operating) and final permitted conductor temperature","°C"],["Q<sub>c</sub>","Volumetric heat capacity (Cu 3.45·10⁻³, Al 2.5·10⁻³)","J/(°C·mm³)"],["β","Reciprocal of the temperature coefficient at 0 °C (Cu 234.5, Al 228)","°C"],["ρ<sub>20</sub>","Resistivity at 20 °C","Ω·mm"]],
+  calc:{
+    hint:"For fast devices (fuses and breakers that clear within 0.1 s) enter the let-through I²t from the manufacturer instead of I and t.",
+    inputs:[
+      {k:"m",label:"Conductor",type:"select",options:MAT,def:"cu"},
+      {k:"ins",label:"Insulation (θ<sub>i</sub> → θ<sub>f</sub>)",type:"select",options:[["70-160","PVC ≤ 300 mm² (70 → 160 °C)"],["70-140","PVC > 300 mm² (70 → 140 °C)"],["90-250","XLPE / EPR (90 → 250 °C)"],["60-200","Rubber 60 °C (60 → 200 °C)"]],def:"70-160"},
+      {k:"I",label:"Fault current I",unit:"A",def:"10k"},
+      {k:"t",label:"Clearing time t",unit:"s",def:"100m"},
+      {k:"i2t",label:"Let-through I²t (optional)",unit:"A²s",opt:1,hint:"Overrides I and t"},
+      {k:"S",label:"Cross-section to check",unit:"mm²",p:false,def:16}
+    ],
+    compute(v){
+      const [ti,tf]=v.ins.split("-").map(Number), k=adiabaticK(v.m,ti,tf), I2t=v.i2t>0?v.i2t:v.I*v.I*v.t;
+      if(!(I2t>0)) fail("Enter a fault current and time, or a let-through I²t.");
+      if(!(v.i2t>0)&&v.t>5) fail("The adiabatic method is valid up to 5 s.");
+      const Smin=Math.sqrt(I2t)/k, std=STD_SIZES.find(x=>x>=Smin-1e-9), ok=k*k*v.S*v.S>=I2t;
+      const out=[{l:"k factor",v:k,u:"",e:0},{l:"Fault energy I²t",v:I2t,u:"A²s",e:0},{l:"Minimum cross-section",v:Smin,u:"mm²",e:0,b:1},{l:"Next standard size",v:std?std+" mm²":"above 300 mm²",b:1},
+        {l:`Withstand of ${v.S} mm²: k²S²`,v:k*k*v.S*v.S,u:"A²s",e:0}];
+      if(!(v.i2t>0)) out.push({l:`Max. time for ${v.S} mm² at ${fmt(v.I,"A")}`,v:(k*v.S/v.I)**2,u:"s"});
+      out.push({l:"Check",v:ok?`✓ ${v.S} mm² withstands the fault`:`✗ ${v.S} mm² is too small — needs ${fmt(Smin,"mm²",0)} or faster protection`,b:1});
+      out.plot={k,S:v.S,I:v.i2t>0?null:v.I,t:v.t,I2t};
+      return out;
+    }
+  },
+  ex:`<p>10 kA cleared in 0.1 s on a copper PVC cable (k = 115): S ≥ √(10 000² · 0.1) / 115 = 3162 / 115 ≈ <b>27.5 mm² → 35 mm²</b>. A 16 mm² cable could only carry 10 kA for (115 · 16 / 10 000)² ≈ 0.034 s — fine behind a current-limiting fuse, not behind a 0.1 s breaker.</p>`,
+  text:`<p>During a short circuit the conductor heats so quickly that practically no heat escapes to the surroundings — the heating is <b>adiabatic</b>. The energy I²t must then not raise the conductor from its operating temperature θ<sub>i</sub> above the limit θ<sub>f</sub> that the insulation tolerates for a short time.</p>
+  <p>IEC 60364-4-43 requires every fault current to be interrupted before the conductors reach that limit. For faults lasting up to 5 s this gives the condition S ≥ √(I²t) / k, with k from IEC 60364-5-54 / IEC 60949. For devices that clear in less than about 0.1 s, or that limit the current (fuses, current-limiting breakers), the asymmetric peak and the current limitation matter, so the manufacturer's let-through I²t should be used.</p>`,
+  tips:["Check both ends of the range: the maximum fault current (fastest clearing, highest I²) and the minimum fault current (slowest clearing).","The same equation sizes protective earth conductors (with the k for the PE conductor's insulation and arrangement).","For faults longer than about 5 s, heat dissipation is no longer negligible — use IEC 60949 non-adiabatic methods or the continuous rating."]
+},
+{
+  id:"loop-impedance", g:"Installation & Cables", t:"Earth Fault Loop & Disconnection Time",
+  kw:"automatic disconnection of supply earth fault loop impedance zs ze r1 r2 tn system 0.4 s 5 s mcb b c d fuse maximum cable length iec 60364-4-41 nek 400",
+  intro:"Check automatic disconnection in a TN system: the earth fault loop impedance must be low enough for the protective device to trip within the required time.",
+  f:[
+    ["Z<sub>s</sub> · I<sub>a</sub> ≤ c<sub>min</sub> · U<sub>0</sub>","Condition for automatic disconnection in TN systems"],
+    ["Z<sub>s</sub> = Z<sub>e</sub> + (R<sub>1</sub> + R<sub>2</sub>) &nbsp;&nbsp;&nbsp; R<sub>1</sub> + R<sub>2</sub> = ρ<sub>θ</sub> · L · (1/S<sub>ph</sub> + 1/S<sub>PE</sub>)","Loop impedance: supply part plus phase and protective conductor of the circuit"],
+    ["L<sub>max</sub> = (c<sub>min</sub> · U<sub>0</sub> / I<sub>a</sub> − Z<sub>e</sub>) / (ρ<sub>θ</sub> · (1/S<sub>ph</sub> + 1/S<sub>PE</sub>))","Longest cable that still disconnects in time"],
+    ["I<sub>f</sub> = c<sub>min</sub> · U<sub>0</sub> / Z<sub>s</sub>","Prospective earth fault current"]
+  ],
+  vars:[["Z<sub>s</sub>","Earth fault loop impedance","Ω"],["Z<sub>e</sub>","External loop impedance (source side of the circuit)","Ω"],["R<sub>1</sub>, R<sub>2</sub>","Resistance of the phase and protective conductor","Ω"],["U<sub>0</sub>","Nominal voltage to earth","V"],["c<sub>min</sub>","Voltage factor (1.0 in IEC 60364-4-41; 0.95 in some national versions)","—"],["I<sub>a</sub>","Current that operates the device within the required time","A"],["S<sub>ph</sub>, S<sub>PE</sub>","Cross-section of phase and protective conductor","mm²"],["ρ<sub>θ</sub>","Resistivity at the assumed conductor temperature","Ω·mm²/m"],["L","Cable length (one way)","m"],["I<sub>f</sub>","Earth fault current","A"]],
+  calc:{
+    hint:"TN system, final circuit. For MCBs, I<sub>a</sub> is the upper limit of the instantaneous trip range (B: 5·Iₙ, C: 10·Iₙ, D: 20·Iₙ). For fuses, read I<sub>a</sub> for 0.4 s or 5 s from the fuse curve.",
+    inputs:[
+      {k:"U0",label:"Voltage to earth U<sub>0</sub>",unit:"V",def:230},
+      {k:"Ze",label:"External loop impedance Z<sub>e</sub>",unit:"Ω",def:0.35},
+      {k:"L",label:"Cable length",unit:"m",p:false,def:40},
+      {k:"Sph",label:"Phase conductor S<sub>ph</sub>",unit:"mm²",p:false,def:2.5},
+      {k:"Spe",label:"Protective conductor S<sub>PE</sub>",unit:"mm²",p:false,def:2.5},
+      {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
+      {k:"th",label:"Conductor temperature",unit:"°C",p:false,def:70,hint:"Operating temperature at the start of the fault"},
+      {k:"dev",label:"Protective device",type:"select",options:[["B","MCB type B (Iₐ = 5 · Iₙ)"],["C","MCB type C (Iₐ = 10 · Iₙ)"],["D","MCB type D (Iₐ = 20 · Iₙ)"],["X","Fuse / other — enter Iₐ"]],def:"C"},
+      {k:"In",label:"Rated current I<sub>n</sub>",unit:"A",def:16},
+      {k:"Ia",label:"I<sub>a</sub> (for fuse / other)",unit:"A",opt:1},
+      {k:"c",label:"Voltage factor c<sub>min</sub>",type:"select",options:[["1","1.0 (IEC 60364-4-41)"],["0.95","0.95 (e.g. CENELEC HD 60364-4-41)"]],def:"1"}
+    ],
+    compute(v){
+      const mult={B:5,C:10,D:20}[v.dev], Ia=v.dev==="X"?v.Ia:mult*v.In; if(!(Ia>0)) fail("Enter I<sub>a</sub> for the fuse or device (from its time–current curve).");
+      if(!(v.Sph>0&&v.Spe>0&&v.L>=0&&v.Ze>=0)) fail("Enter positive values.");
+      const c=+v.c, r=rhoT(v.m,v.th), perm=r*(1/v.Sph+1/v.Spe), R12=perm*v.L, Zs=v.Ze+R12, Zmax=c*v.U0/Ia, Lmax=(Zmax-v.Ze)/perm, ok=Zs<=Zmax;
+      const out=[{l:"R<sub>1</sub> + R<sub>2</sub>",v:R12,u:"Ω"},{l:"Loop impedance Z<sub>s</sub>",v:Zs,u:"Ω",b:1},{l:"Disconnection current I<sub>a</sub>",v:Ia,u:"A"},{l:"Maximum Z<sub>s</sub>",v:Zmax,u:"Ω",b:1},
+        {l:"Earth fault current I<sub>f</sub>",v:c*v.U0/Zs,u:"A"},{l:"Maximum cable length",v:Lmax>0?fmt(Lmax,"m",0):"none — Zₑ alone is too high",b:1},
+        {l:"Check",v:ok?`✓ Disconnects in time (I_f = ${fmt(c*v.U0/Zs/Ia,"",0)} × I_a)`.replace(/I_f/,"If").replace(/I_a/,"Ia"):"✗ Z_s too high — shorten the cable, increase the cross-section, use an RCD or a more sensitive device".replace("Z_s","Zs"),b:1}];
+      out.plot={Ze:v.Ze,perm,Zmax,L:v.L,Lmax};
+      return out;
+    }
+  },
+  ex:`<p>230 V TN system, Z<sub>e</sub> = 0.35 Ω, 40 m of 2.5 mm² Cu with a 2.5 mm² PE at 70 °C: R<sub>1</sub> + R<sub>2</sub> = 0.0206 · 40 · (1/2.5 + 1/2.5) ≈ 0.66 Ω, so Z<sub>s</sub> ≈ <b>1.01 Ω</b> and I<sub>f</sub> ≈ 228 A. A C16 MCB needs I<sub>a</sub> = 160 A, i.e. Z<sub>s</sub> ≤ 230/160 = 1.44 Ω ✓ — the circuit could be up to about <b>66 m</b>. With a B16 (I<sub>a</sub> = 80 A) it could be about 153 m.</p>`,
+  text:`<p>In a TN system an insulation fault between a phase and an exposed metal part becomes a short circuit through the protective conductor. Touch voltage appears on the metal until the protective device trips, so IEC 60364-4-41 sets maximum disconnection times. For final circuits up to 32 A at 230 V these are 0.4 s (TN) and 0.2 s (TT); for distribution circuits and larger circuits 5 s (TN).</p>
+  <p>The device trips that fast only if the fault current is large enough, which means the whole fault loop — transformer, supply cables (Z<sub>e</sub>) and the circuit's own phase and protective conductors — must have low enough impedance. MCBs trip instantaneously above their magnetic threshold (5, 10 or 20 times I<sub>n</sub> for types B, C and D), well within 0.4 s. For fuses, the current that melts them within 0.4 s or 5 s is read from their time–current curve.</p>
+  <p>When the loop impedance is too high, the usual remedies are a larger cross-section, a shorter route, a more sensitive device, or an RCD (residual current device), which trips on the earth fault current itself.</p>`,
+  tips:["Measure Z<sub>e</sub> at the origin of the installation, or ask the network operator for the maximum value.","Check the loop impedance at the far end of every final circuit during commissioning.","An RCD (30 mA for socket outlets) gives fault protection and additional protection regardless of the loop impedance in most cases."]
+},
+
+/* ---------------- PROTECTION ---------------- */
+{
+  id:"protection-coordination", g:"Protection", t:"Overcurrent Protection Coordination",
+  kw:"protection coordination selectivity discrimination grading margin inverse time overcurrent relay iec 60255-151 ieee c37.112 tms time dial standard inverse very extremely",
+  intro:"Grade two inverse-time overcurrent relays in series so the one nearest the fault trips first, using the IEC 60255-151 and IEEE C37.112 curves.",
+  f:[
+    ["t = TMS · k / ((I / I<sub>s</sub>)<sup>α</sup> − 1)","IEC 60255-151 inverse-time curves"],
+    ["t = TD · (A / ((I / I<sub>s</sub>)<sup>p</sup> − 1) + B)","IEEE C37.112 inverse-time curves"],
+    ["Δt = t<sub>upstream</sub> − t<sub>downstream</sub> ≥ margin","Grading margin at the maximum fault current seen by both relays"],
+    ["TMS<sub>up,req</sub> = (t<sub>down</sub> + margin) / (k / ((I / I<sub>s,up</sub>)<sup>α</sup> − 1))","Required upstream time multiplier (IEC curves)"]
+  ],
+  vars:[["t","Operating time","s"],["I","Fault current through the relay","A"],["I<sub>s</sub>","Current setting (pickup)","A"],["TMS","Time multiplier setting (IEC)","—"],["TD","Time dial (IEEE)","—"],["k, α","IEC constants: SI 0.14/0.02, VI 13.5/1, EI 80/2, LTI 120/1","—"],["A, B, p","IEEE constants: MI 0.0515/0.114/0.02, VI 19.61/0.491/2, EI 28.2/0.1217/2","—"],["Δt","Grading margin (typically 0.2–0.4 s)","s"]],
+  calc:{
+    hint:"Downstream relay = nearest the fault. Use the maximum fault current at the downstream relay's location (both relays see it).",
+    inputs:[
+      {k:"cd",label:"Downstream curve",type:"select",options:RELAY_OPTS,def:"SI"},
+      {k:"isd",label:"Downstream pickup I<sub>s</sub>",unit:"A",def:200},
+      {k:"td",label:"Downstream TMS / TD",p:false,def:0.1},
+      {k:"cu",label:"Upstream curve",type:"select",options:RELAY_OPTS,def:"SI"},
+      {k:"isu",label:"Upstream pickup I<sub>s</sub>",unit:"A",def:400},
+      {k:"tu",label:"Upstream TMS / TD",p:false,def:0.2},
+      {k:"I",label:"Maximum fault current",unit:"A",def:"4k"},
+      {k:"mg",label:"Required grading margin",unit:"s",p:false,def:0.3}
+    ],
+    compute(v){
+      if(!(v.isd>0&&v.isu>0&&v.td>0&&v.tu>0&&v.I>0)) fail("Enter positive values.");
+      if(v.I<=v.isd*1.05) fail("The fault current must be well above the downstream pickup.");
+      const t1=relayT(v.cd,v.td,v.I/v.isd), t2=v.I>v.isu*1.05?relayT(v.cu,v.tu,v.I/v.isu):Infinity, dt=t2-t1;
+      const unit=relayT(v.cu,1,v.I/v.isu), req=isFinite(unit)?(t1+v.mg)/unit:NaN;
+      const out=[{l:"Downstream operating time",v:t1,u:"s",b:1},{l:"Upstream operating time",v:t2,u:"s",b:1},{l:"Grading margin Δt",v:isFinite(dt)?fmt(dt,"s")+(dt>=v.mg?" ✓":" ✗ too small"):"upstream does not pick up"},
+        {l:`Upstream ${RELAY[v.cu].iec?"TMS":"TD"} for exactly ${v.mg} s margin`,v:req,u:"",e:0},
+        {l:"Multiples of pickup (down / up)",v:`${fmt(v.I/v.isd,"",0)} × / ${fmt(v.I/v.isu,"",0)} ×`}];
+      out.plot={cd:v.cd,td:v.td,isd:v.isd,cu:v.cu,tu:v.tu,isu:v.isu,I:v.I,t1,t2};
+      return out;
+    }
+  },
+  ex:`<p>Downstream relay: IEC standard inverse, I<sub>s</sub> = 200 A, TMS 0.1. Upstream: standard inverse, I<sub>s</sub> = 400 A, TMS 0.2. At 4 kA the downstream relay sees 20 × I<sub>s</sub>: t = 0.1 · 0.14 / (20<sup>0.02</sup> − 1) ≈ <b>0.227 s</b>. The upstream relay sees 10 × I<sub>s</sub>: t = 0.2 · 0.14 / (10<sup>0.02</sup> − 1) ≈ <b>0.594 s</b>. The margin of 0.37 s meets a 0.3 s requirement.</p>`,
+  text:`<p><b>Selectivity</b> (discrimination) means that only the protective device nearest to a fault operates, so the rest of the system stays in service. With inverse-time overcurrent relays this is achieved by <b>time grading</b>: each upstream relay is set to operate a margin Δt later than the downstream relay at every current both of them can see. The critical point is usually the maximum fault current at the downstream relay, where the curves are closest.</p>
+  <p>The margin covers the downstream breaker's interrupting time, relay overshoot, time errors and a safety allowance — typically 0.3–0.4 s with electromechanical relays and 0.2–0.3 s with numerical relays. A study plots all devices on a common log–log time–current chart, from the largest motor or transformer inrush up to the maximum fault current.</p>
+  <p>The same idea applies to fuses and circuit-breakers in LV systems, where manufacturers publish selectivity tables (current up to which two devices are selective) based on their let-through energy and time–current curves.</p>`,
+  tips:["Use the same curve family for relays in series where possible — the curves then stay parallel and the margin holds over the whole current range.","Check the pickup settings too: above maximum load (and cold-load or motor starting current), and below the minimum fault current at the end of the protected zone.","Instantaneous (high-set) elements can be added upstream only if they cannot see faults beyond the downstream device."]
 },
 
 /* ---------------- SHORT-CIRCUIT CALCULATIONS ---------------- */
@@ -829,9 +1018,10 @@ const SECTIONS = [
     ["K<sub>T</sub> = 0.95 · c<sub>max</sub> / (1 + 0.6 · x<sub>T</sub>)","Impedance correction factor for network transformers (x<sub>T</sub> = X<sub>T</sub> in per unit)"],
     ["R<sub>L</sub> = ρ · L / A · (1 + α(θ − 20 °C)) &nbsp;&nbsp;&nbsp; X<sub>L</sub> = X′ · L","Cable or line"],
     ["κ = 1.02 + 0.98 · e<sup>−3R/X</sup> &nbsp;&nbsp;&nbsp; i<sub>p</sub> = κ · √2 · I″<sub>k3</sub>","Peak current (method B, radial network)"],
-    ["I″<sub>k2</sub> = c · U<sub>n</sub> / |2 · Z<sub>(1)</sub>| &nbsp;&nbsp;&nbsp; I″<sub>k1</sub> = √3 · c · U<sub>n</sub> / |2 · Z<sub>(1)</sub> + Z<sub>(0)</sub>|","Line-to-line and line-to-earth faults (Z<sub>(1)</sub> positive-, Z<sub>(0)</sub> zero-sequence)"]
+    ["I″<sub>k2</sub> = c · U<sub>n</sub> / |2 · Z<sub>(1)</sub>| &nbsp;&nbsp;&nbsp; I″<sub>k1</sub> = √3 · c · U<sub>n</sub> / |2 · Z<sub>(1)</sub> + Z<sub>(0)</sub>|","Line-to-line and line-to-earth faults (Z<sub>(1)</sub> positive-, Z<sub>(0)</sub> zero-sequence)"],
+    ["Z<sub>M</sub> = (1 / (I<sub>LR</sub>/I<sub>rM</sub>)) · U<sub>rM</sub><sup>2</sup> / S<sub>rM</sub> &nbsp;&nbsp;&nbsp; I″<sub>kM</sub> = c · U<sub>n</sub> / (√3 · Z<sub>M</sub>)","Motor contribution, added to the network current"]
   ],
-  vars:[["I″<sub>k3</sub>, I″<sub>k2</sub>, I″<sub>k1</sub>","Initial short-circuit current: three-phase, line-to-line, line-to-earth","A"],["i<sub>p</sub>","Peak short-circuit current","A"],["κ","Peak factor","—"],["c, c<sub>Q</sub>, c<sub>max</sub>","Voltage factor (at fault, at network feeder, maximum)","—"],["U<sub>n</sub>","Nominal voltage at the fault location","V"],["Z<sub>k</sub>","Total short-circuit impedance, Z<sub>Q</sub> + Z<sub>T</sub> + Z<sub>L</sub>","Ω"],["Z<sub>Q</sub>, R<sub>Q</sub>, X<sub>Q</sub>","Network feeder impedance, resistance, reactance","Ω"],["U<sub>nQ</sub>","Nominal voltage at the network connection point","V"],["S″<sub>kQ</sub>","Network short-circuit power","VA"],["Z<sub>T</sub>, R<sub>T</sub>, X<sub>T</sub>","Transformer impedance, resistance, reactance","Ω"],["u<sub>kr</sub>","Transformer rated short-circuit voltage","%"],["U<sub>rT</sub>","Transformer rated voltage (fault side)","V"],["S<sub>rT</sub>","Transformer rated power","VA"],["P<sub>krT</sub>","Transformer load (copper) losses at rated current","W"],["K<sub>T</sub>","Transformer impedance correction factor","—"],["x<sub>T</sub>","Transformer reactance in per unit, X<sub>T</sub> / (U<sub>rT</sub>²/S<sub>rT</sub>)","p.u."],["R<sub>L</sub>, X<sub>L</sub>","Cable resistance and reactance","Ω"],["ρ","Conductor resistivity at 20 °C","Ω·mm²/m"],["L","Cable length","m"],["A","Conductor cross-section","mm²"],["α","Temperature coefficient (≈ 0.004 for Cu and Al)","1/°C"],["θ","Conductor temperature","°C"],["X′","Cable reactance per unit length","Ω/km"],["Z<sub>(1)</sub>, Z<sub>(0)</sub>","Positive- and zero-sequence impedance","Ω"]],
+  vars:[["I″<sub>k3</sub>, I″<sub>k2</sub>, I″<sub>k1</sub>","Initial short-circuit current: three-phase, line-to-line, line-to-earth","A"],["i<sub>p</sub>","Peak short-circuit current","A"],["κ","Peak factor","—"],["c, c<sub>Q</sub>, c<sub>max</sub>","Voltage factor (at fault, at network feeder, maximum)","—"],["U<sub>n</sub>","Nominal voltage at the fault location","V"],["Z<sub>k</sub>","Total short-circuit impedance, Z<sub>Q</sub> + Z<sub>T</sub> + Z<sub>L</sub>","Ω"],["Z<sub>Q</sub>, R<sub>Q</sub>, X<sub>Q</sub>","Network feeder impedance, resistance, reactance","Ω"],["U<sub>nQ</sub>","Nominal voltage at the network connection point","V"],["S″<sub>kQ</sub>","Network short-circuit power","VA"],["Z<sub>T</sub>, R<sub>T</sub>, X<sub>T</sub>","Transformer impedance, resistance, reactance","Ω"],["u<sub>kr</sub>","Transformer rated short-circuit voltage","%"],["U<sub>rT</sub>","Transformer rated voltage (fault side)","V"],["S<sub>rT</sub>","Transformer rated power","VA"],["P<sub>krT</sub>","Transformer load (copper) losses at rated current","W"],["K<sub>T</sub>","Transformer impedance correction factor","—"],["x<sub>T</sub>","Transformer reactance in per unit, X<sub>T</sub> / (U<sub>rT</sub>²/S<sub>rT</sub>)","p.u."],["R<sub>L</sub>, X<sub>L</sub>","Cable resistance and reactance","Ω"],["ρ","Conductor resistivity at 20 °C","Ω·mm²/m"],["L","Cable length","m"],["A","Conductor cross-section","mm²"],["α","Temperature coefficient (≈ 0.004 for Cu and Al)","1/°C"],["θ","Conductor temperature","°C"],["X′","Cable reactance per unit length","Ω/km"],["Z<sub>(1)</sub>, Z<sub>(0)</sub>","Positive- and zero-sequence impedance","Ω"],["Z<sub>M</sub>, S<sub>rM</sub>","Motor impedance and total rated apparent power of the motors","Ω, VA"],["I<sub>LR</sub>/I<sub>rM</sub>","Motor locked-rotor current ratio","—"],["I″<sub>kM</sub>","Initial short-circuit current from the motors","A"]],
   calc:{
     hint:"Radial feed: upstream network → transformer → cable → fault. Leave the transformer rating empty to calculate without a transformer.",
     inputs:[
@@ -848,7 +1038,9 @@ const SECTIONS = [
       {k:"np",label:"Parallel cables per phase",p:false,def:1},
       {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
       {k:"xl",label:"Cable reactance X′",unit:"Ω/km",p:false,def:0.08},
-      {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:20,hint:"20 °C for max, end-of-fault temperature for min"}
+      {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:20,hint:"20 °C for max, end-of-fault temperature for min"},
+      {k:"SM",label:"Motors at the fault bus, total S<sub>rM</sub>",unit:"VA",opt:1,hint:"Optional — leave empty to ignore motors (use for maximum currents only)"},
+      {k:"lrm",label:"Motor I<sub>LR</sub>/I<sub>rM</sub>",p:false,def:5}
     ],
     compute(v){
       const c=+v.c, cmax={"1.10":1.10,"1.05":1.05,"0.95":1.05,"0.90":1.10,"1.00":1.10}[v.c], cQ=c>=1.05?1.10:1.00;
@@ -869,26 +1061,31 @@ const SECTIONS = [
       // Cable
       const RL=v.A>0?rho(v.m)*v.L/(v.A*v.np)*(1+alpha(v.m)*(v.th-20)):0, XL=v.xl*v.L/1000/v.np;
       const R=RQ+RT+RL, X=XQ+XT+XL, Z=Math.hypot(R,X);
-      const Ik3=c*v.U/(SQ3*Z), kap=1.02+0.98*Math.exp(-3*R/X), ip=kap*Math.SQRT2*Ik3;
+      const Ik3n=c*v.U/(SQ3*Z), kap=1.02+0.98*Math.exp(-3*R/X);
+      // Asynchronous motors (IEC 60909-0): Z_M = (1/(I_LR/I_rM))·U²/S_rM, LV motor groups R_M/X_M = 0.42 → κ_M ≈ 1.3
+      const hasM=v.SM>0, ZM=hasM?v.U*v.U/(v.lrm*v.SM):Infinity, IkM=hasM?c*v.U/(SQ3*ZM):0, kapM=1.02+0.98*Math.exp(-3*0.42);
+      const Ik3=Ik3n+IkM, ip=kap*Math.SQRT2*Ik3n+kapM*Math.SQRT2*IkM;
       const r=[
         {l:"Network Z<sub>Q</sub>",v:fmt(RQ,"Ω")+" + j"+fmt(XQ,"Ω")},
         hasT?{l:"Transformer Z<sub>T</sub> (K<sub>T</sub> = "+fmt(KT,"",0)+")",v:fmt(RT,"Ω")+" + j"+fmt(XT,"Ω")}:{l:"Transformer",v:"not included"},
         {l:"Cable Z<sub>L</sub>",v:fmt(RL,"Ω")+" + j"+fmt(XL,"Ω")},
         {l:"Total Z<sub>k</sub>",v:Z,u:"Ω"},
         {l:"R/X",v:R/X,u:"",e:0},
-        {l:"I″<sub>k3</sub> (three-phase)",v:Ik3,u:"A",b:1},
+        ...(hasM?[{l:"I″<sub>k3</sub> from the network",v:Ik3n,u:"A"},{l:"Motor contribution I″<sub>kM</sub>",v:IkM,u:"A"},
+          {l:"Motors significant?",v:(v.SM/(SQ3*v.U))>0.01*Ik3n?"Yes — Σ I_rM > 1 % of I″k, include them".replace("I_rM","IrM"):"No — Σ I_rM ≤ 1 % of I″k, may be neglected".replace("I_rM","IrM")}]:[]),
+        {l:"I″<sub>k3</sub> (three-phase)"+(hasM?" incl. motors":""),v:Ik3,u:"A",b:1},
         {l:"Peak factor κ",v:kap,u:"",e:0},
-        {l:"Peak current i<sub>p</sub>",v:ip,u:"A",b:1},
-        {l:"I″<sub>k2</sub> (line-to-line)",v:Ik3*SQ3/2,u:"A"}
+        {l:"Peak current i<sub>p</sub>"+(hasM?" (network + motors)":""),v:ip,u:"A",b:1},
+        {l:"I″<sub>k2</sub> (line-to-line, network part)",v:Ik3n*SQ3/2,u:"A"}
       ];
       if(hasT){
         // Line-to-earth estimate: Dyn transformer (Z0T ≈ ZT), TN system, N/PE same size as phase (R0L ≈ 4·RL, X0L ≈ 3·XL)
-        const R0=RT+4*RL, X0=XT+3*XL, Ik1=SQ3*c*v.U/Math.hypot(2*R+R0,2*X+X0);
+        const R0=RT+4*RL, X0=XT+3*XL, Ik1=SQ3*c*v.U/Math.hypot(2*R+R0,2*X+X0);   // network part only
         r.push({l:"I″<sub>k1</sub> (line-to-earth, estimate*)",v:Ik1,u:"A"});
         r.push({l:"Transformer rated current I<sub>rT</sub>",v:v.ST/(SQ3*v.U),u:"A"});
       }
       r.push({l:"Short-circuit power S″<sub>k</sub>",v:SQ3*v.U*Ik3,u:"VA"});
-      r.push({l:"I<sub>b</sub> = I<sub>k</sub> (far from generator)",v:Ik3,u:"A"});
+      r.push({l:"I<sub>b</sub> network part (far from generator)",v:Ik3n,u:"A"});
       r.plot={ZQ:Math.hypot(RQ,XQ),ZT:Math.hypot(RT,XT),ZL:Math.hypot(RL,XL),Z,hasT};   // used by the live figure
       return r;
     }
@@ -900,7 +1097,7 @@ const SECTIONS = [
   <tr><td>Medium / high voltage &gt; 1 kV</td><td>1.10</td><td>1.00</td></tr></table>
   <p><b>Maximum short-circuit current</b> (breaking and making capacity, thermal and mechanical stress): use c<sub>max</sub>, the strongest network, conductor resistance at 20 °C, and include motor contributions. <b>Minimum short-circuit current</b> (protection settings, disconnection time): use c<sub>min</sub>, the weakest network, and conductor resistance at the end-of-fault temperature, e.g. 80 °C or higher.</p>
   <p>The K<sub>T</sub> factor corrects network transformer impedance for the voltage and load conditions before the fault. For far-from-generator faults the AC component does not decay, so I<sub>b</sub> = I<sub>k</sub> = I″<sub>k</sub>. The thermal equivalent current is then I<sub>th</sub> ≈ I″<sub>k</sub> · √(1 + m), where m accounts for the DC component and is small for fault durations above ~0.1 s.</p>
-  <p><b>Motor contribution:</b> asynchronous motors feed the fault for a short time with roughly their locked-rotor current, Z<sub>M</sub> = (1 / (I<sub>LR</sub>/I<sub>rM</sub>)) · U<sub>rM</sub><sup>2</sup>/S<sub>rM</sub>. In LV systems they can be neglected if their total rated current is below 1 % of I″<sub>k</sub> without motors.</p>
+  <p><b>Motor contribution:</b> asynchronous motors feed the fault for a short time with roughly their locked-rotor current, Z<sub>M</sub> = (1 / (I<sub>LR</sub>/I<sub>rM</sub>)) · U<sub>rM</sub><sup>2</sup>/S<sub>rM</sub>. The calculator treats the motors as connected at the faulted bus, in parallel with the network, with R<sub>M</sub>/X<sub>M</sub> = 0.42 (κ<sub>M</sub> ≈ 1.3) as given for low-voltage motor groups. Their partial currents add to I″<sub>k</sub> and i<sub>p</sub>; their contribution to the breaking current decays quickly. They can be neglected if their total rated current is below 1 % of I″<sub>k</sub> without motors.</p>
   <p class="small">*The line-to-earth estimate assumes a Dyn transformer (Z<sub>(0)T</sub> ≈ Z<sub>T</sub>), a TN system, neutral/PE conductors the same size as the phase (R<sub>(0)L</sub> ≈ 4·R<sub>L</sub>) and X<sub>(0)L</sub> ≈ 3·X<sub>L</sub>. Use real zero-sequence data from the cable manufacturer for design work.</p>`,
   ex:`<p>400 V, S″<sub>kQ</sub> = 250 MVA, 1000 kVA transformer (u<sub>k</sub> = 6 %, P<sub>k</sub> = 10.5 kW), 50 m of 240 mm² Cu, c = 1.10: the calculator gives Z<sub>k</sub> ≈ 15.2 mΩ, I″<sub>k3</sub> ≈ <b>16.7 kA</b> and i<sub>p</sub> ≈ <b>31.6 kA</b> (κ ≈ 1.34).</p>`,
   tips:["Meshed networks, multiple sources and generator-near faults need a full network calculation (software such as a dedicated power-system tool). This calculator covers one radial path.","The method is described in IEC 60909-0; IEC TR 60909-4 contains worked examples useful for checking your own calculations."]
@@ -917,9 +1114,9 @@ const SECTIONS = [
     ["i<sub>p</sub> = √2 · I<sub>ac</sub>(T/2) + i<sub>dc</sub>(T/2)","Peak current, at half a period after fault inception"],
     ["I<sub>M</sub>(t) ≈ (I<sub>LR</sub>/I<sub>rM</sub>) · I<sub>rM</sub> · e<sup>−t/T″<sub>M</sub></sup>","Equivalent motor contribution (decays within a few cycles)"]
   ],
-  vars:[["I<sub>ac</sub>(t)","AC component of the short-circuit current (rms) at time t","A"],["i<sub>dc</sub>(t)","DC (aperiodic) component at time t","A"],["I″<sub>kd</sub>, I′<sub>kd</sub>","Subtransient and transient initial short-circuit current","A"],["I<sub>kd</sub>","Steady-state short-circuit current (set by the AVR / excitation)","A"],["X″<sub>d</sub>, X′<sub>d</sub>","Subtransient and transient reactance","p.u."],["R<sub>a</sub>","Stator (armature) resistance","p.u."],["Z″<sub>d</sub>, Z′<sub>d</sub>","Subtransient and transient impedance, √(R<sub>a</sub>² + X<sup>2</sup>)","p.u."],["E″<sub>q0</sub>, E′<sub>q0</sub>","Subtransient and transient internal voltage before the fault","p.u."],["U<sub>0</sub>, I<sub>0</sub>","Voltage and current before the fault","p.u."],["φ","Pre-fault phase angle (cos φ = power factor)","°"],["T″<sub>d</sub>, T′<sub>d</sub>","Subtransient and transient short-circuit time constants","s"],["T<sub>dc</sub>","DC time constant","s"],["f","Frequency","Hz"],["T","Period, 1/f (T/2 = 10 ms at 50 Hz)","s"],["t","Time after fault inception","s"],["i<sub>p</sub>","Peak short-circuit current","A"],["I<sub>M</sub>(t)","Motor contribution at time t","A"],["I<sub>LR</sub>/I<sub>rM</sub>","Motor locked-rotor to rated current ratio","—"],["I<sub>rM</sub>","Rated current of the (equivalent) motor","A"],["T″<sub>M</sub>","Motor time constant","s"]],
+  vars:[["I<sub>ac</sub>(t)","AC component of the short-circuit current (rms) at time t","A"],["i<sub>dc</sub>(t)","DC (aperiodic) component at time t","A"],["I″<sub>kd</sub>, I′<sub>kd</sub>","Subtransient and transient initial short-circuit current","A"],["I<sub>kd</sub>","Steady-state short-circuit current (set by the AVR / excitation)","A"],["X″<sub>d</sub>, X′<sub>d</sub>","Subtransient and transient reactance","p.u."],["R<sub>a</sub>","Stator (armature) resistance","p.u."],["Z″<sub>d</sub>, Z′<sub>d</sub>","Subtransient and transient impedance, √(R<sub>a</sub>² + X<sup>2</sup>)","p.u."],["E″<sub>q0</sub>, E′<sub>q0</sub>","Subtransient and transient internal voltage before the fault","p.u."],["U<sub>0</sub>, I<sub>0</sub>","Voltage and current before the fault","p.u."],["φ","Pre-fault phase angle (cos φ = power factor)","°"],["T″<sub>d</sub>, T′<sub>d</sub>","Subtransient and transient short-circuit time constants","s"],["T<sub>dc</sub>","DC time constant","s"],["X<sub>d</sub>","Synchronous reactance (used for the steady state with a cable)","p.u."],["R<sub>e</sub>, X<sub>e</sub>","Cable resistance and reactance to the fault, per unit on each generator's base","p.u."],["f","Frequency","Hz"],["T","Period, 1/f (T/2 = 10 ms at 50 Hz)","s"],["t","Time after fault inception","s"],["i<sub>p</sub>","Peak short-circuit current","A"],["I<sub>M</sub>(t)","Motor contribution at time t","A"],["I<sub>LR</sub>/I<sub>rM</sub>","Motor locked-rotor to rated current ratio","—"],["I<sub>rM</sub>","Rated current of the (equivalent) motor","A"],["T″<sub>M</sub>","Motor time constant","s"]],
   calc:{
-    hint:"Three-phase fault at the main switchboard. Identical generators in parallel plus an equivalent motor.",
+    hint:"Three-phase fault at the main switchboard — or, with a cable entered, at a sub-board. Identical generators in parallel plus an equivalent motor at the main switchboard.",
     inputs:[
       {k:"U",label:"Rated voltage U<sub>r</sub>",unit:"V",def:690},
       {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
@@ -929,6 +1126,7 @@ const SECTIONS = [
       {k:"pf",label:"Rated power factor",p:false,def:0.8},
       {k:"xs",label:"X″<sub>d</sub>",unit:"p.u.",p:false,def:0.12},
       {k:"xt",label:"X′<sub>d</sub>",unit:"p.u.",p:false,def:0.25},
+      {k:"xd",label:"X<sub>d</sub> (synchronous)",unit:"p.u.",p:false,def:2.0,hint:"Used only when a cable to the fault is entered"},
       {k:"ra",label:"R<sub>a</sub>",unit:"p.u.",p:false,def:0.01},
       {k:"Ts",label:"T″<sub>d</sub>",unit:"s",def:"20m"},
       {k:"Tt",label:"T′<sub>d</sub>",unit:"s",def:"300m"},
@@ -937,7 +1135,11 @@ const SECTIONS = [
       {k:"SM",label:"Running motors (total)",unit:"VA",opt:1,def:"1.5M"},
       {k:"lr",label:"Motor I<sub>LR</sub>/I<sub>rM</sub>",p:false,def:6},
       {k:"TM",label:"Motor time constant T″<sub>M</sub>",unit:"s",def:"20m",hint:"Used for both AC and DC decay of the motor part"},
-      {k:"t",label:"Time after fault t",unit:"s",def:"50m"}
+      {k:"t",label:"Time after fault t",unit:"s",def:"50m"},
+      {k:"Lc",label:"Cable to the fault (length)",unit:"m",p:false,opt:1,hint:"Optional — fault at a sub-board instead of the main switchboard"},
+      {k:"Ac",label:"Cable cross-section",unit:"mm²",p:false,def:240},
+      {k:"npc",label:"Parallel cables",p:false,def:2},
+      {k:"xc",label:"Cable reactance",unit:"Ω/km",p:false,def:0.08}
     ],
     compute(v){
       pfCheck(v.pf,"Rated power factor");
@@ -947,11 +1149,18 @@ const SECTIONS = [
       const w=PI2*v.f, i0=+v.pre, s=Math.sin(Math.acos(v.pf)), cph=v.pf;
       const E=x=>Math.hypot(1+v.ra*i0*cph+x*i0*s, x*i0*cph-v.ra*i0*s);
       const es=E(v.xs), et=E(v.xt), In=v.S/(SQ3*v.U);
-      const Is=es/Math.hypot(v.ra,v.xs)*In, It=et/Math.hypot(v.ra,v.xt)*In, Iss=v.kss*In;
-      const Tdc=v.Tdc!=null?v.Tdc:v.xs/(w*v.ra);
-      const iac=t=>(Is-It)*Math.exp(-t/v.Ts)+(It-Iss)*Math.exp(-t/v.Tt)+Iss;
+      // Optional cable between switchboard and fault (IEC 61363-1 clause 8.2): its impedance, referred to each
+      // generator's base (n generators share it), is added in series and modifies the time constants.
+      const hasC=v.Lc>0, Zb=v.U*v.U/v.S, Rc=hasC?rho("cu")*(1+alpha("cu")*(20-20))*v.Lc/(v.Ac*v.npc):0, Xc=hasC?v.xc*v.Lc/1000/v.npc:0;
+      if(hasC&&!(v.Ac>0&&v.npc>=1)) fail("Enter the cable cross-section and number of parallel cables.");
+      if(hasC&&!(v.xd>v.xt)) fail("X<sub>d</sub> must be larger than X′<sub>d</sub>.");
+      const rc=Rc*v.n/Zb, xe=Xc*v.n/Zb;
+      const Is=es/Math.hypot(v.ra+rc,v.xs+xe)*In, It=et/Math.hypot(v.ra+rc,v.xt+xe)*In, Iss=v.kss*In*(hasC?v.xd/(v.xd+xe):1);
+      const Tse=hasC?v.Ts*(v.xs+xe)/(v.xt+xe)*v.xt/v.xs:v.Ts, Tte=hasC?v.Tt*(v.xt+xe)/(v.xd+xe)*v.xd/v.xt:v.Tt;
+      const Tdc=v.Tdc!=null&&!hasC?v.Tdc:(v.xs+xe)/(w*(v.ra+rc));
+      const iac=t=>(Is-It)*Math.exp(-t/Tse)+(It-Iss)*Math.exp(-t/Tte)+Iss;
       const idc=t=>Math.SQRT2*Is*Math.exp(-t/Tdc);
-      const InM=v.SM?v.SM/(SQ3*v.U):0, IM0=v.lr*InM;
+      const InM=v.SM?v.SM/(SQ3*v.U):0, ZM=InM?v.U/(SQ3*v.lr*InM):Infinity, IM0=InM?v.U/SQ3/Math.hypot(0.42*ZM/Math.hypot(1,0.42)+Rc,ZM/Math.hypot(1,0.42)+Xc):0;
       const iacM=t=>IM0*Math.exp(-t/v.TM), idcM=t=>Math.SQRT2*IM0*Math.exp(-t/v.TM);
       const Iac=t=>v.n*iac(t)+iacM(t), Idc=t=>v.n*idc(t)+idcM(t), h=1/(2*v.f);
       const ip=Math.SQRT2*Iac(h)+Idc(h);
@@ -963,6 +1172,7 @@ const SECTIONS = [
         {l:"I′<sub>kd</sub> per generator",v:It,u:"A"},
         {l:"I<sub>kd</sub> per generator (steady state)",v:Iss,u:"A"},
         {l:"T<sub>dc</sub> used",v:Tdc,u:"s"},
+        ...(hasC?[{l:"Cable to fault R + jX",v:`${fmt(Rc,"Ω")} + j${fmt(Xc,"Ω")}`},{l:"Effective T″<sub>d</sub> / T′<sub>d</sub> with cable",v:`${fmt(Tse,"s")} / ${fmt(Tte,"s")}`}]:[]),
         {l:"Motor contribution at t = 0",v:IM0,u:"A"},
         {l:"Total initial I″<sub>k</sub> (rms)",v:Iac(0),u:"A",b:1},
         {l:"Total peak i<sub>p</sub> (at T/2)",v:ip,u:"A",b:1},
@@ -976,7 +1186,7 @@ const SECTIONS = [
     }
   },
   text:`<p>Ship and offshore power systems are fed by local generators, so faults are always <b>near to generator</b>. The AC component decays over the first few hundred milliseconds as the machine passes from its subtransient to its transient state, while the AVR tries to hold up the steady-state current. IEC 60909's constant-AC assumption doesn't fit this, and IEC 61363-1 instead calculates the current as a function of time.</p>
-  <p>The method gives the time-dependent envelope of the current during the first 100 ms or so. Generators are described by their reactances, resistance and time constants. Running motors are combined into an <b>equivalent motor</b>. Cables, transformers and reactors between the sources and the fault add impedance and change the effective time constants (in this calculator they are not included — the fault is at the main switchboard).</p>
+  <p>The method gives the time-dependent envelope of the current during the first 100 ms or so. Generators are described by their reactances, resistance and time constants. Running motors are combined into an <b>equivalent motor</b>. Cables, transformers and reactors between the sources and the fault add impedance and change the effective time constants. Enter a cable to the fault and the calculator adds its impedance in series with each source and corrects the time constants: T″<sub>d,e</sub> = T″<sub>d</sub> · (X″<sub>d</sub> + X<sub>e</sub>)/(X′<sub>d</sub> + X<sub>e</sub>) · X′<sub>d</sub>/X″<sub>d</sub>, T′<sub>d,e</sub> = T′<sub>d</sub> · (X′<sub>d</sub> + X<sub>e</sub>)/(X<sub>d</sub> + X<sub>e</sub>) · X<sub>d</sub>/X′<sub>d</sub> and T<sub>dc,e</sub> = (X″<sub>d</sub> + X<sub>e</sub>)/(ω(R<sub>a</sub> + R<sub>e</sub>)).</p>
   <p>Typical uses:</p>
   <ul><li>Peak current i<sub>p</sub> → making capacity of breakers and busbar strength.</li>
   <li>I<sub>ac</sub> and i<sub>dc</sub> at the breaker's contact parting time (often 30–50 ms) → breaking capacity, including the DC component when the breaker is rated for limited asymmetry.</li>
@@ -984,6 +1194,131 @@ const SECTIONS = [
   <p>Assuming rated load before the fault gives a higher internal voltage E″ and therefore higher currents — the conservative choice for equipment ratings. Use the minimum number of running generators and no motors to check protection.</p>`,
   ex:`<p>Two 2.5 MVA, 690 V generators (X″<sub>d</sub> = 0.12, X′<sub>d</sub> = 0.25, R<sub>a</sub> = 0.01 p.u.) with 1.5 MVA of running motors: each generator has I<sub>r</sub> ≈ 2.09 kA. The calculator gives a total initial current of about <b>45 kA</b>, a peak of about <b>97 kA</b>, and about 21 kA AC remaining after 50 ms.</p>`,
   tips:["The standard is IEC 61363-1:1998 (edition 1.0). Class societies (DNV, ABS, Lloyd's) may set further requirements — check the applicable rules.","Get X″<sub>d</sub>, X′<sub>d</sub>, R<sub>a</sub>, T″<sub>d</sub>, T′<sub>d</sub> and T<sub>dc</sub> from the generator manufacturer's data sheet; typical values vary a lot between machines.","Converter-fed drives (VFDs) normally contribute little or no short-circuit current unless they are regenerative."]
+},
+
+{
+  id:"per-unit", g:"Short-Circuit Calculations", t:"Per-Unit System & MVA Method",
+  kw:"per unit pu base conversion mva method short circuit level fault level impedance base kva",
+  intro:"Express impedances on a common base, convert per-unit values between bases, and find the fault level quickly with the per-unit and MVA methods.",
+  f:[
+    ["Z<sub>base</sub> = U<sub>base</sub><sup>2</sup> / S<sub>base</sub> &nbsp;&nbsp;&nbsp; I<sub>base</sub> = S<sub>base</sub> / (√3 · U<sub>base</sub>)","Base impedance and current"],
+    ["z<sub>new</sub> = z<sub>old</sub> · (S<sub>base,new</sub> / S<sub>base,old</sub>) · (U<sub>base,old</sub> / U<sub>base,new</sub>)<sup>2</sup>","Change of base"],
+    ["z<sub>Q</sub> = S<sub>base</sub> / S″<sub>kQ</sub> &nbsp;&nbsp; z<sub>T</sub> = (u<sub>k</sub>/100) · S<sub>base</sub> / S<sub>rT</sub> &nbsp;&nbsp; z<sub>L</sub> = Z<sub>L</sub> / Z<sub>base</sub>","Element impedances in per unit"],
+    ["I″<sub>k</sub> = c · I<sub>base</sub> / |z<sub>Q</sub> + z<sub>T</sub> + z<sub>L</sub>|","Fault current from the per-unit sum"],
+    ["1 / S<sub>k</sub> = Σ 1 / S<sub>k,i</sub> (series) &nbsp;&nbsp;&nbsp; S<sub>k</sub> = Σ S<sub>k,i</sub> (parallel)","MVA method: each element's own short-circuit power"]
+  ],
+  vars:[["S<sub>base</sub>, U<sub>base</sub>","Chosen base power and voltage","VA, V"],["Z<sub>base</sub>, I<sub>base</sub>","Base impedance and current","Ω, A"],["z","Impedance in per unit (p.u.)","—"],["S″<sub>kQ</sub>","Network short-circuit power","VA"],["S<sub>rT</sub>, u<sub>k</sub>","Transformer rating and short-circuit voltage","VA, %"],["Z<sub>L</sub>","Cable or line impedance","Ω"],["S<sub>k,i</sub>","Short-circuit power of element i alone (S<sub>rT</sub>/u<sub>k</sub>, U²/Z<sub>L</sub> …)","VA"],["c","Voltage factor (1.1 for maximum currents)","—"]],
+  calc:{
+    hint:"Network → transformer → cable to the fault. Defaults match the IEC 60909 example, so the results can be compared.",
+    inputs:[
+      {k:"Sb",label:"Base power S<sub>base</sub>",unit:"VA",def:"10M"},
+      {k:"Ub",label:"Base voltage U<sub>base</sub> (fault side)",unit:"V",def:()=>S.voltage3},
+      {k:"Sk",label:"Network S″<sub>kQ</sub>",unit:"VA",def:"250M"},
+      {k:"rxQ",label:"Network R/X",p:false,def:0.1},
+      {k:"ST",label:"Transformer S<sub>rT</sub>",unit:"VA",def:"1M"},
+      {k:"uk",label:"Transformer u<sub>k</sub>",unit:"%",p:false,def:6},
+      {k:"rxT",label:"Transformer R/X",p:false,def:0.15},
+      {k:"Rc",label:"Cable R",unit:"Ω",def:"3.583m"},
+      {k:"Xc",label:"Cable X",unit:"Ω",def:"4m"},
+      {k:"c",label:"Voltage factor c",p:false,def:1.1},
+      {k:"zo",label:"Convert: z on old base",unit:"p.u.",p:false,opt:1,def:0.06,hint:"Optional base conversion"},
+      {k:"So",label:"Convert: old S<sub>base</sub>",unit:"VA",opt:1,def:"1M"},
+      {k:"Uo",label:"Convert: old U<sub>base</sub>",unit:"V",opt:1,def:400}
+    ],
+    compute(v){
+      if(!(v.Sb>0&&v.Ub>0&&v.Sk>0&&v.ST>0&&v.uk>0)) fail("Enter positive values.");
+      const Zb=v.Ub*v.Ub/v.Sb, Ib=v.Sb/(SQ3*v.Ub), zc=(m,rx)=>{const x=m/Math.sqrt(1+rx*rx);return [rx*x,x];};
+      const zq=zc(v.Sb/v.Sk,v.rxQ), zt=zc(v.uk/100*v.Sb/v.ST,v.rxT), zl=[(v.Rc||0)/Zb,(v.Xc||0)/Zb], zr=zq[0]+zt[0]+zl[0], zx=zq[1]+zt[1]+zl[1], z=Math.hypot(zr,zx);
+      const Zl=Math.hypot(v.Rc||0,v.Xc||0), SkL=Zl>0?v.Ub*v.Ub/Zl:Infinity, SkT=v.ST/(v.uk/100), mva=1/(1/v.Sk+1/SkT+(isFinite(SkL)?1/SkL:0));
+      const out=[{l:"Base impedance / current",v:`${fmt(Zb,"Ω")} / ${fmt(Ib,"A")}`},{l:"z<sub>Q</sub> network",v:Math.hypot(...zq),u:"p.u.",e:0},{l:"z<sub>T</sub> transformer",v:Math.hypot(...zt),u:"p.u.",e:0},{l:"z<sub>L</sub> cable",v:Math.hypot(...zl),u:"p.u.",e:0},
+        {l:"Total |z| (complex sum)",v:z,u:"p.u.",e:0},{l:`I″k (per-unit, c = ${v.c})`,v:v.c*Ib/z,u:"A",b:1},{l:"MVA method: fault level (c = 1)",v:mva,u:"VA"},{l:"MVA method: I″k (c = 1, magnitudes)",v:mva/(SQ3*v.Ub),u:"A"}];
+      if(v.zo>0&&v.So>0&&v.Uo>0) out.push({l:"Converted z on the new base",v:v.zo*(v.Sb/v.So)*(v.Uo/v.Ub)**2,u:"p.u.",e:0,b:1});
+      out.plot={rows:[["Network",v.Sk],["Transformer",SkT],["Cable",SkL],["Fault level",mva]]};
+      return out;
+    }
+  },
+  ex:`<p>Base 10 MVA at 400 V: Z<sub>base</sub> = 0.016 Ω, I<sub>base</sub> = 14.43 kA. Network 250 MVA → z<sub>Q</sub> = 0.04; 1 MVA, 6 % transformer → z<sub>T</sub> = 0.6; cable 3.58 + j4 mΩ → z<sub>L</sub> = 0.336. The complex sum is |z| ≈ 0.938, so I″<sub>k</sub> = 1.1 · 14.43 / 0.938 ≈ <b>16.9 kA</b> — close to the 16.7 kA from the full IEC 60909 calculation. The MVA method gives 10.2 MVA (14.8 kA at c = 1) by adding magnitudes, which slightly underestimates the current.</p>`,
+  text:`<p>Power systems contain many voltage levels connected by transformers. Expressing every impedance as a fraction of a common <b>base</b> removes the transformer ratios from the calculation: a 6 % transformer is simply 0.06 p.u. on its own rating, wherever it sits. Choose one base power for the whole system and a base voltage on each side of every transformer, in the transformer's ratio.</p>
+  <p>Manufacturers give equipment impedances in per unit (or %) on their own rating, so they must be converted to the system base with the change-of-base formula before adding them.</p>
+  <p>The <b>MVA method</b> is a quick hand method: every element is replaced by the short-circuit power it would allow on its own (S/z), series elements combine like resistors in parallel and parallel sources add. It works with magnitudes only, so it ignores the different R/X ratios and gives a slightly low current; the per-unit sum with complex values is more accurate.</p>`,
+  tips:["Pick a round base such as 10 or 100 MVA — the choice does not change the answer.","Base voltages must follow the transformer ratios; if the actual tap or nominal voltage differs, correct the impedance with the voltage ratio squared.","IEC 60909 adds the voltage factor c and the transformer correction K_T; the per-unit method here applies c only."]
+},
+{
+  id:"busbar-forces", g:"Short-Circuit Calculations", t:"Busbar Short-Circuit Forces",
+  kw:"busbar electromagnetic force short circuit stress mechanical iec 60865-1 support span bending section modulus rp0.2",
+  intro:"Electromagnetic force on busbars during a short circuit, the resulting bending stress, and the force on the supports, following the IEC 60865-1 method.",
+  f:[
+    ["F<sub>m3</sub> = (μ<sub>0</sub>/2π) · (√3/2) · i<sub>p3</sub><sup>2</sup> · l / a<sub>m</sub>","Maximum force on the centre conductor, three-phase fault"],
+    ["σ<sub>m</sub> = V<sub>σ</sub>V<sub>r</sub> · β · F<sub>m</sub> · l / (8 · Z)","Bending stress in the conductor"],
+    ["σ<sub>m</sub> ≤ q · R<sub>p0.2</sub>","Conductor strength criterion (q = 1.5 for rectangular bars)"],
+    ["F<sub>d</sub> = V<sub>F</sub>V<sub>r</sub> · α · F<sub>m</sub>","Dynamic force on a support"],
+    ["Z = b · h<sup>2</sup> / 6","Section modulus of a rectangular bar bending across its thickness h"]
+  ],
+  vars:[["F<sub>m3</sub>","Peak electromagnetic force between conductors","N"],["μ<sub>0</sub>/2π","2 · 10⁻⁷","H/m"],["i<sub>p3</sub>","Peak short-circuit current (three-phase)","A"],["l","Span between supports","m"],["a<sub>m</sub>","Effective distance between phase conductors","m"],["σ<sub>m</sub>","Bending stress","N/mm² (MPa)"],["Z","Section modulus about the bending axis","mm³"],["b, h","Bar width and thickness","mm"],["β","Factor for the support type (1.0 simple–simple, 0.73 fixed–simple or continuous, 0.5 fixed–fixed)","—"],["α","Factor for the support force (0.5 for single spans; up to 1.1 at inner supports of continuous bars)","—"],["V<sub>σ</sub>V<sub>r</sub>, V<sub>F</sub>V<sub>r</sub>","Dynamic factors; upper bounds 1.0 and 2.7 (three-phase) used when the natural frequency is not calculated","—"],["R<sub>p0.2</sub>","0.2 % proof stress of the conductor material","N/mm²"],["q","Plasticity factor (1.5 for rectangular sections)","—"]],
+  calc:{
+    hint:"Single rectangular bar per phase, phases side by side. Uses the conservative upper values V<sub>σ</sub>V<sub>r</sub> = 1.0 and V<sub>F</sub>V<sub>r</sub> = 2.7.",
+    inputs:[
+      {k:"ip",label:"Peak current i<sub>p</sub>",unit:"A",def:"40k",hint:"From the IEC 60909 calculator"},
+      {k:"am",label:"Phase spacing a<sub>m</sub>",unit:"mm",p:false,def:150},
+      {k:"l",label:"Span between supports l",unit:"mm",p:false,def:800},
+      {k:"b",label:"Bar width b",unit:"mm",p:false,def:60},
+      {k:"h",label:"Bar thickness h",unit:"mm",p:false,def:10},
+      {k:"or",label:"Orientation",type:"select",options:[["flat","Flat sides facing each other (bending across thickness)"],["edge","Edgewise (bending across width)"]],def:"flat"},
+      {k:"sup",label:"Supports",type:"select",options:[["1|0.5","Simply supported both ends (β 1.0, α 0.5)"],["0.73|0.625","Fixed one end, simple other (β 0.73, α 0.625)"],["0.5|0.5","Fixed both ends (β 0.5, α 0.5)"],["0.73|1.1","Continuous, ≥ 3 spans (β 0.73, α 1.1)"]],def:"1|0.5"},
+      {k:"rp",label:"Proof stress R<sub>p0.2</sub>",unit:"N/mm²",p:false,def:200,hint:"Copper typically 200–300, aluminium 50–150; check the material data"}
+    ],
+    compute(v){
+      if(!(v.ip>0&&v.am>0&&v.l>0&&v.b>0&&v.h>0&&v.rp>0)) fail("Enter positive values.");
+      const [beta,al]=v.sup.split("|").map(Number), l=v.l/1000, Fm=2e-7*SQ3/2*v.ip**2*l/(v.am/1000);
+      const Z=(v.or==="flat"?v.b*v.h**2:v.h*v.b**2)/6, sig=beta*Fm*v.l/(8*Z), lim=1.5*v.rp, Fd=2.7*al*Fm, lmax=v.l*Math.sqrt(lim/sig);
+      const out=[{l:"Force on centre conductor F<sub>m3</sub>",v:Fm,u:"N",e:0,b:1},{l:"Force per metre",v:Fm/l,u:"N/m",e:0},{l:"Section modulus Z",v:Z,u:"mm³",e:0},
+        {l:"Bending stress σ<sub>m</sub>",v:sig,u:"N/mm²",e:0,b:1},{l:"Permissible q · R<sub>p0.2</sub>",v:lim,u:"N/mm²",e:0},
+        {l:"Check",v:sig<=lim?`✓ ${fmt(sig/lim*100,"",0)} % of the permissible stress`:"✗ Over-stressed — shorten the span, increase the spacing or turn the bars edgewise",b:1},
+        {l:"Maximum span for this bar",v:lmax,u:"mm",e:0},{l:"Dynamic force on a support F<sub>d</sub>",v:Fd,u:"N",e:0}];
+      out.plot={sig,lim,l:v.l,lmax};
+      return out;
+    }
+  },
+  ex:`<p>i<sub>p</sub> = 40 kA, phases 150 mm apart, supports every 800 mm: F<sub>m3</sub> = 2·10⁻⁷ · 0.866 · 40 000² · 0.8 / 0.15 ≈ <b>1478 N</b>. A 60 × 10 mm copper bar with its flat sides facing has Z = 60 · 10²/6 = 1000 mm³, so σ<sub>m</sub> = 1478 · 800 / (8 · 1000) ≈ <b>148 N/mm²</b> — within 1.5 · 200 = 300 N/mm². Turned edgewise (Z = 6000 mm³) the stress drops to about 25 N/mm². Each support must withstand about 2.0 kN.</p>`,
+  text:`<p>Parallel conductors carrying current attract or repel each other. During a short circuit the force grows with the <b>square of the peak current</b>, so a fault of 40 kA produces 16 times the force of 10 kA. The centre conductor of a three-phase arrangement sees the largest force.</p>
+  <p>IEC 60865-1 calculates the electromagnetic force, then the bending stress in the conductor (treated as a beam between supports) and the forces on the supports. Because the conductors and supports can oscillate, dynamic factors V<sub>σ</sub>, V<sub>F</sub> and V<sub>r</sub> account for the response; without a natural-frequency calculation their conservative upper values are used, as here.</p>
+  <p>Stress grows with the square of the span, so shortening the distance between supports, increasing the phase spacing or turning the bars so they bend about their stiff axis are all effective.</p>`,
+  tips:["Use the peak current i<sub>p</sub>, not the rms value — the force follows the instantaneous current.","For several sub-conductors per phase, IEC 60865-1 adds the forces between sub-conductors and uses an effective distance a<sub>m</sub> from tables.","Also check the thermal effect of the short circuit (the busbar's short-time withstand current)."]
+},
+{
+  id:"dc-short-circuit", g:"Short-Circuit Calculations", t:"DC Short-Circuit (Battery)",
+  kw:"dc short circuit battery internal resistance time constant rate of rise iec 61660-1 ups station battery dc system",
+  intro:"Short-circuit current from a battery through its cables: final current, time constant and rate of rise — a simplified version of the IEC 61660-1 battery model.",
+  f:[
+    ["I<sub>k</sub> = E<sub>B</sub> / (R<sub>B</sub> + R<sub>c</sub>)","Quasi-steady short-circuit current"],
+    ["R<sub>c</sub> = ρ · 2ℓ / A","Resistance of the cable loop (out and back)"],
+    ["i(t) = I<sub>k</sub> · (1 − e<sup>−t/τ</sup>) &nbsp;&nbsp;&nbsp; τ = L / R","Rise of the current through the loop inductance"],
+    ["di/dt (t = 0) = E<sub>B</sub> / L","Initial rate of rise"]
+  ],
+  vars:[["E<sub>B</sub>","Battery open-circuit voltage (≈ 1.05 × nominal for lead-acid at full charge)","V"],["R<sub>B</sub>","Internal resistance of the whole battery (cells × cell resistance)","Ω"],["R<sub>c</sub>","Cable loop resistance","Ω"],["R","Total resistance R<sub>B</sub> + R<sub>c</sub>","Ω"],["L","Loop inductance (battery + cables, typically 0.5–1 µH per metre of loop)","H"],["ℓ","One-way cable length","m"],["A","Cable cross-section","mm²"],["τ","Time constant","s"],["I<sub>k</sub>","Short-circuit current","A"]],
+  calc:{
+    inputs:[
+      {k:"E",label:"Battery voltage E<sub>B</sub>",unit:"V",def:220},
+      {k:"RB",label:"Battery internal resistance R<sub>B</sub>",unit:"Ω",def:"20m",hint:"From the battery datasheet (resistance per cell × number of cells)"},
+      {k:"len",label:"Cable length (one way)",unit:"m",p:false,def:20},
+      {k:"A",label:"Cable cross-section",unit:"mm²",p:false,def:95},
+      {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
+      {k:"L",label:"Loop inductance L",unit:"H",def:"20µ"}
+    ],
+    compute(v){
+      if(!(v.E>0&&v.RB>=0&&v.A>0&&v.L>0)) fail("Enter positive values.");
+      const Rc=rho(v.m)*2*v.len/v.A, R=v.RB+Rc, Ik=v.E/R, tau=v.L/R;
+      const out=[{l:"Cable loop resistance R<sub>c</sub>",v:Rc,u:"Ω"},{l:"Total resistance",v:R,u:"Ω"},{l:"Short-circuit current I<sub>k</sub>",v:Ik,u:"A",b:1},
+        {l:"Time constant τ",v:tau,u:"s",b:1},{l:"Current after 1 ms",v:Ik*(1-Math.exp(-0.001/tau)),u:"A"},{l:"Initial rate of rise",v:v.E/v.L,u:"A/s"},{l:"Share of resistance in the cable",v:Rc/R*100,u:"%",e:0}];
+      out.plot={Ik,tau};
+      return out;
+    }
+  },
+  ex:`<p>220 V station battery, R<sub>B</sub> = 20 mΩ, 20 m of 95 mm² Cu each way: R<sub>c</sub> = 0.0172 · 40 / 95 ≈ 7.2 mΩ, so <b>I<sub>k</sub> = 220 / 0.0272 ≈ 8.1 kA</b>. With 20 µH loop inductance, τ = 20 µH / 27.2 mΩ ≈ <b>0.73 ms</b> — the current is practically at its final value within about 3 ms, much faster than in AC systems.</p>`,
+  text:`<p>A battery is a very stiff source: its internal resistance is small, so a short circuit close to the terminals can produce tens of kiloamperes. Because there is no current zero as in AC, DC faults are also harder to interrupt — protective devices must be rated for DC at the full voltage and fault current.</p>
+  <p>IEC 61660-1 gives detailed models for DC auxiliary systems in power plants and substations, for batteries, rectifiers, smoothing capacitors and DC motors, including the peak current and the time to reach it. This calculator uses the simplified model of a voltage source with internal resistance and loop inductance, which gives the quasi-steady current and the rise time for a battery fault.</p>
+  <p>The internal resistance falls with higher temperature and rises at the end of discharge; for maximum current use the fully charged, warm battery, and for protection settings the discharged, cold one.</p>`,
+  tips:["Rectifiers/chargers and capacitors also contribute; IEC 61660-1 adds their partial currents.","Check that fuses and breakers have a DC voltage and breaking capacity rating for the battery voltage.","Use the result as the bolted fault current for a DC arc flash estimate."]
 },
 
 /* ---------------- ARC FLASH ---------------- */
@@ -1107,6 +1442,39 @@ const SECTIONS = [
   <p>The box result is much higher at the same distance because the enclosure reflects and focuses the energy out of its opening towards the worker. The box energy also falls off more slowly with distance (exponent −1.47 instead of −1.96).</p>
   <p>The method was one of the first practical tools for low-voltage arc flash and is still included in NFPA 70E Annex D. For new studies IEEE 1584-2018 is normally preferred, as it covers more configurations, voltages and enclosure sizes.</p>`,
   tips:["Validated range: three-phase, ≤ 600 V, 16 – 50 kA bolted fault current, working distance ≥ 18 in (457 mm).","Results are maximum values from the tests and therefore include some conservatism.","Distances are in inches in the original equations; the calculator converts from mm."]
+},
+
+{
+  id:"arc-flash-dc", g:"Arc Flash", t:"DC Arc Flash (Maximum Power Method)",
+  kw:"dc arc flash maximum power method doan battery pv incident energy nfpa 70e annex d.5",
+  intro:"Estimate DC arc flash incident energy with the maximum power method (Doan): the arc is assumed to draw the largest possible power from the source.",
+  f:[
+    ["I<sub>arc</sub> = 0.5 · I<sub>bf</sub> &nbsp;&nbsp;&nbsp; P<sub>arc,max</sub> = 0.5 · V<sub>sys</sub> · I<sub>arc</sub>","Maximum arc power occurs when the arc voltage is half the system voltage"],
+    ["IE = 0.01 · V<sub>sys</sub> · I<sub>arc</sub> · T<sub>arc</sub> / D<sup>2</sup> &nbsp;&nbsp; (× enclosure factor)","Incident energy in cal/cm² (V in volts, I in amperes, T in seconds, D in cm)"],
+    ["D<sub>B</sub> = √(0.01 · V<sub>sys</sub> · I<sub>arc</sub> · T<sub>arc</sub> · k / 1.2)","Arc flash boundary in cm (1.2 cal/cm²)"]
+  ],
+  vars:[["V<sub>sys</sub>","System DC voltage","V"],["I<sub>bf</sub>","Bolted fault current","A"],["I<sub>arc</sub>","Arcing current (maximum-power assumption)","A"],["T<sub>arc</sub>","Arc duration (protective device clearing time)","s"],["D","Working distance","cm"],["k","Enclosure factor (1 in open air; a factor of about 3 has been proposed for arcs in a box)","—"],["IE","Incident energy","cal/cm²"],["D<sub>B</sub>","Arc flash boundary","cm"]],
+  calc:{
+    hint:"Use the bolted fault current from the DC short-circuit calculator. The method is conservative and simple — there is no validated consensus standard for DC arc flash.",
+    inputs:[
+      {k:"V",label:"System voltage V<sub>sys</sub>",unit:"V",def:220},
+      {k:"Ibf",label:"Bolted fault current I<sub>bf</sub>",unit:"A",def:"8k"},
+      {k:"T",label:"Arc duration T<sub>arc</sub>",unit:"s",def:"200m"},
+      {k:"D",label:"Working distance",unit:"mm",p:false,def:457.2},
+      {k:"k",label:"Configuration",type:"select",options:[["1","Open air (k = 1)"],["3","Arc in a box (k = 3)"]],def:"1"}
+    ],
+    compute(v){
+      if(!(v.V>0&&v.Ibf>0&&v.T>0&&v.D>0)) fail("Enter positive values.");
+      const Ia=0.5*v.Ibf, k=+v.k, Dcm=v.D/10, E=0.01*v.V*Ia*v.T/Dcm**2*k, Db=Math.sqrt(0.01*v.V*Ia*v.T*k/1.2)*10;
+      const out=[{l:"Arcing current",v:Ia,u:"A"},{l:"Maximum arc power",v:0.5*v.V*Ia,u:"W"},{l:"Incident energy",v:E,u:"cal/cm²",e:0,b:1},{l:"Incident energy",v:E*4.184,u:"J/cm²",e:0},{l:"Arc flash boundary",v:Db,u:"mm",e:0,b:1},{l:"PPE",v:afPPE(E)}];
+      out.plot={Efn:d=>0.01*v.V*Ia*v.T/(d/10)**2*k,D:v.D,Db};
+      return out;
+    }
+  },
+  ex:`<p>220 V battery, I<sub>bf</sub> = 8 kA (so I<sub>arc</sub> = 4 kA), cleared in 0.2 s, working distance 45.7 cm: IE = 0.01 · 220 · 4000 · 0.2 / 45.72² ≈ <b>0.84 cal/cm²</b> in open air — below 1.2 cal/cm² — and about <b>2.5 cal/cm²</b> with the box factor of 3. The boundary is about 38 cm in open air and 66 cm in a box.</p>`,
+  text:`<p>DC arcs behave differently from AC arcs: there is no current zero to extinguish them, and the arc resistance limits the current. Doan's <b>maximum power method</b> takes the worst case from circuit theory — the power delivered to the arc is largest when the arc resistance equals the source resistance, i.e. at half the system voltage and half the bolted fault current — and assumes the energy radiates spherically from the arc.</p>
+  <p>The method was included in the informative Annex D of NFPA 70E from the 2012 edition. It is simple and conservative, but there is currently no consensus standard that provides a validated method for DC arc flash calculations. More detailed models (e.g. Stokes and Oppenlander arc resistance, or the Ammerman model) are used in some software.</p>`,
+  tips:["Results are usually conservative for small PV systems and high-impedance sources.","Arc duration: DC breakers and fuses can take longer to clear DC faults than AC faults — use DC time–current data.","For battery rooms, also consider NFPA 70E PPE category tables for DC equipment where an incident energy analysis is not done."]
 },
 
 /* ---------------- HARMONICS (IEEE 3002.8 / IEEE 519) ---------------- */
@@ -1241,9 +1609,9 @@ const SECTIONS = [
   tips:["Rate the capacitor for the voltage rise U<sub>C</sub> plus the harmonic voltage, and check rms current and peak voltage limits.","A filter absorbs harmonics from the whole network, not only from your load — check that it won't be overloaded by background distortion.","When several filters are used (5th, 7th, 11th), switch them on from the lowest order upwards and off in the reverse order.","A detuned capacitor bank (reactor without the aim of absorbing harmonics, tuned around h = 3.8–4.3) is the simpler option when only power factor correction without resonance is needed."]
 },
 
-/* ---------------- NEUTRAL GROUNDING ---------------- */
+/* ---------------- GROUNDING & EARTHING ---------------- */
 {
-  id:"grounding-methods", g:"Neutral Grounding", t:"Grounding Methods & Charging Current",
+  id:"grounding-methods", g:"Grounding & Earthing", t:"Grounding Methods & Charging Current",
   kw:"system grounding earthing neutral isolated ungrounded it solidly grounded resistance reactance resonant charging current capacitance earth fault ieee 142",
   intro:"Compare the ways a system neutral can be connected to earth, and calculate the capacitive charging current that decides how an earth fault behaves.",
   f:[
@@ -1286,7 +1654,7 @@ const SECTIONS = [
   tips:["Measure the charging current on existing systems if possible — calculations easily miss motor windings, surge capacitors and filter capacitors.","Insulation in non-solidly grounded systems must withstand line voltage to earth for the duration of the fault.","An ungrounded system with an undetected first fault becomes a phase-to-phase fault at the second fault — locate and clear the first fault quickly."]
 },
 {
-  id:"ngr-sizing", g:"Neutral Grounding", t:"Neutral Grounding Resistor (NGR)",
+  id:"ngr-sizing", g:"Grounding & Earthing", t:"Neutral Grounding Resistor (NGR)",
   kw:"neutral grounding resistor ngr high resistance low resistance hrg lrg sizing ohm watt time rating earth fault current ieee 142",
   intro:"Size a neutral grounding resistor for high- or low-resistance grounding: resistance, fault current, power and energy rating.",
   f:[
@@ -1325,7 +1693,7 @@ const SECTIONS = [
   tips:["Where there is no accessible neutral (delta windings), create one with a zig-zag or star–delta grounding transformer.","Monitor the NGR: an open resistor turns a resistance-grounded system into an ungrounded one without anyone noticing.","For generators, low-resistance grounding is often combined with a high-resistance stage to limit stator damage."]
 },
 {
-  id:"petersen-coil", g:"Neutral Grounding", t:"Resonant Grounding (Petersen Coil)",
+  id:"petersen-coil", g:"Grounding & Earthing", t:"Resonant Grounding (Petersen Coil)",
   kw:"petersen coil arc suppression coil resonant grounding compensated network detuning residual current earth fault neutralizer",
   intro:"Size an arc suppression (Petersen) coil that cancels the capacitive earth-fault current, and find the remaining residual fault current.",
   f:[
@@ -1360,6 +1728,52 @@ const SECTIONS = [
   <p>With such a small current, arcing earth faults extinguish by themselves, and the voltage across the fault recovers slowly, so the arc does not re-strike. Many transient faults (on overhead lines, for example) clear without any interruption, and the network can often run with a permanent earth fault while it is located.</p>
   <p>Compensated networks are common in medium-voltage distribution in large parts of Europe. The coil is usually adjusted automatically as the network changes, and set slightly <b>over-compensated</b>, so that disconnecting cable sections (which reduces I<sub>C</sub>) moves the tuning away from, not towards, an unwanted series resonance with the network asymmetry.</p>`,
   tips:["Earth-fault detection in compensated networks needs special methods (wattmetric, transient, admittance-based), because the fault current is small and almost resistive.","A parallel resistor is often switched in briefly during a fault to increase the active current and help directional relays.","Network asymmetry together with near-resonant tuning can give a significant neutral voltage even without a fault — watch the displacement voltage."]
+},
+
+{
+  id:"earthing-system", g:"Grounding & Earthing", t:"Earth Electrode, Touch & Step Voltage",
+  kw:"earthing grounding electrode rod grid resistance soil resistivity ground potential rise gpr touch voltage step voltage ieee 80 iec 61936 en 50522",
+  intro:"Resistance of an earth rod or grid, the ground potential rise during a fault, and the tolerable touch and step voltages from IEEE 80.",
+  f:[
+    ["R<sub>rod</sub> = ρ / (2π · L) · (ln(8L / d) − 1)","Single vertical rod"],
+    ["R<sub>g</sub> = ρ · [1/L<sub>T</sub> + 1/√(20A) · (1 + 1/(1 + h√(20/A)))]","Grid (Sverak's formula, IEEE 80)"],
+    ["GPR = I<sub>g</sub> · R","Ground potential rise"],
+    ["E<sub>touch</sub> = (1000 + 1.5 · C<sub>s</sub> · ρ<sub>s</sub>) · k<sub>b</sub> / √t<sub>s</sub> &nbsp;&nbsp; E<sub>step</sub> = (1000 + 6 · C<sub>s</sub> · ρ<sub>s</sub>) · k<sub>b</sub> / √t<sub>s</sub>","Tolerable voltages (k<sub>b</sub> = 0.116 for 50 kg, 0.157 for 70 kg body weight)"],
+    ["C<sub>s</sub> = 1 − 0.09 · (1 − ρ/ρ<sub>s</sub>) / (2h<sub>s</sub> + 0.09)","Surface layer derating factor"]
+  ],
+  vars:[["ρ","Soil resistivity","Ω·m"],["L, d","Rod length and diameter","m"],["A","Area covered by the grid","m²"],["L<sub>T</sub>","Total length of buried conductor","m"],["h","Burial depth of the grid","m"],["R, R<sub>g</sub>","Earth electrode resistance","Ω"],["I<sub>g</sub>","Fault current flowing into the earth electrode","A"],["GPR","Ground potential rise (electrode voltage to remote earth)","V"],["t<sub>s</sub>","Fault duration","s"],["ρ<sub>s</sub>, h<sub>s</sub>","Resistivity and thickness of a surface layer (e.g. crushed rock)","Ω·m, m"],["C<sub>s</sub>","Surface layer derating factor","—"],["E<sub>touch</sub>, E<sub>step</sub>","Tolerable touch and step voltage","V"]],
+  calc:{
+    inputs:[
+      {k:"rho",label:"Soil resistivity ρ",unit:"Ω·m",p:false,def:100},
+      {k:"type",label:"Electrode",type:"select",options:[["grid","Grid (mesh)"],["rod","Single rod"]],def:"grid"},
+      {k:"Lr",label:"Rod length",unit:"m",p:false,def:3},
+      {k:"dr",label:"Rod diameter",unit:"mm",p:false,def:16},
+      {k:"A",label:"Grid area A",unit:"m²",p:false,def:400},
+      {k:"LT",label:"Total buried conductor L<sub>T</sub>",unit:"m",p:false,def:400},
+      {k:"h",label:"Grid depth h",unit:"m",p:false,def:0.5},
+      {k:"Ig",label:"Fault current into the earth I<sub>g</sub>",unit:"A",def:1000},
+      {k:"ts",label:"Fault duration t<sub>s</sub>",unit:"s",def:"500m"},
+      {k:"rs",label:"Surface layer ρ<sub>s</sub>",unit:"Ω·m",p:false,opt:1,def:3000,hint:"Leave empty for no surface layer"},
+      {k:"hs",label:"Surface layer thickness h<sub>s</sub>",unit:"m",p:false,def:0.1},
+      {k:"bw",label:"Body weight",type:"select",options:[["0.116","50 kg"],["0.157","70 kg"]],def:"0.116"}
+    ],
+    compute(v){
+      if(!(v.rho>0&&v.Ig>0&&v.ts>0)) fail("Enter positive values.");
+      let R; if(v.type==="rod"){ if(!(v.Lr>0&&v.dr>0)) fail("Enter rod length and diameter."); R=v.rho/(PI2*v.Lr)*(Math.log(8*v.Lr/(v.dr/1000))-1); }
+      else { if(!(v.A>0&&v.LT>0&&v.h>=0)) fail("Enter grid area, conductor length and depth."); R=v.rho*(1/v.LT+1/Math.sqrt(20*v.A)*(1+1/(1+v.h*Math.sqrt(20/v.A)))); }
+      const rs=v.rs>0?v.rs:v.rho, Cs=v.rs>0?1-0.09*(1-v.rho/rs)/(2*v.hs+0.09):1, kb=+v.bw, Et=(1000+1.5*Cs*rs)*kb/Math.sqrt(v.ts), Es=(1000+6*Cs*rs)*kb/Math.sqrt(v.ts), GPR=v.Ig*R;
+      const out=[{l:"Electrode resistance R",v:R,u:"Ω",b:1},{l:"Ground potential rise GPR",v:GPR,u:"V",b:1},{l:"Surface layer factor C<sub>s</sub>",v:Cs,u:"",e:0},
+        {l:"Tolerable touch voltage",v:Et,u:"V",e:0,b:1},{l:"Tolerable step voltage",v:Es,u:"V",e:0},
+        {l:"Assessment",v:GPR<=Et?"✓ GPR below the tolerable touch voltage — no dangerous touch voltages can occur":"⚠ GPR exceeds the tolerable touch voltage — calculate the actual mesh (touch) and step voltages of the design"}];
+      out.plot={GPR,Et,Es};
+      return out;
+    }
+  },
+  ex:`<p>A 20 × 20 m grid (400 m² with 400 m of conductor at 0.5 m depth) in 100 Ω·m soil: R<sub>g</sub> = 100 · [1/400 + 1/√8000 · (1 + 1/1.112)] ≈ <b>2.37 Ω</b>. With 1 kA into the earth the GPR is about 2.4 kV. With a 10 cm, 3000 Ω·m crushed-rock layer (C<sub>s</sub> = 0.70) and 0.5 s clearing, a 50 kg person tolerates about <b>681 V touch</b> and 2.2 kV step voltage — so the actual touch voltages within the grid must be calculated in detail. A single 3 m, 16 mm rod in the same soil has about 33.5 Ω.</p>`,
+  text:`<p>An earthing system must carry fault current into the ground without creating dangerous voltages for people. During a fault, the current I<sub>g</sub> raises the whole electrode to the <b>ground potential rise</b> relative to remote earth. Someone touching earthed metal while standing on the ground nearby experiences part of that voltage (<b>touch voltage</b>), and someone walking across the area experiences a voltage between their feet (<b>step voltage</b>).</p>
+  <p>IEEE 80 derives the tolerable voltages from the current the body can withstand for the fault duration (Dalziel's criterion), the body resistance (1000 Ω) and the resistance of the ground under the feet. A thin layer of high-resistivity material such as crushed rock greatly increases the tolerable voltage. IEC 61936-1 and EN 50522 use permissible touch voltage curves against fault duration in a similar way.</p>
+  <p>If the GPR is lower than the tolerable touch voltage, the design is safe without further analysis. Otherwise the actual mesh and step voltages of the grid layout must be calculated and compared.</p>`,
+  tips:["Measure the soil resistivity (Wenner method) — it can vary by a factor of 100 between sites and seasons.","Only the part of the fault current that returns through the earth (I<sub>g</sub>) causes the GPR; cable sheaths and overhead earth wires carry the rest.","Several rods in parallel give less than proportional improvement unless spaced at least about their own length apart."]
 },
 
 /* ---------------- MOTOR STARTING (IEEE 3002.7) ---------------- */
@@ -1745,6 +2159,15 @@ const STDS={
 "transformer":[["IEC 60076-1","Power transformers – General","Ratings, ratio, impedance voltage and tolerances"],["IEC 60076-8","Power transformers – Application guide","Parallel operation, load losses and voltage drop"],["IEC 60076-11","Power transformers – Dry-type transformers","Requirements for dry-type units"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power and Regulating Transformers","North American ratings and tolerances"],["IEEE C57.12.01","IEEE Standard for General Requirements for Dry-Type Distribution and Power Transformers","Dry-type requirements"]],
 "voltage-drop":[["IEC 60364-5-52","Low-voltage electrical installations – Selection and erection of electrical equipment – Wiring systems","Annex G gives voltage drop guidance and typical limits"],["IEC 60038","IEC standard voltages","Supply voltage tolerances that the voltage drop must stay within"],["IEC 60228","Conductors of insulated cables","Conductor resistance values"],["IEEE 3002.2","IEEE Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems","Network voltage drop and load-flow studies"]],
 "cable-size":[["IEC 60364-5-52","Low-voltage electrical installations – Wiring systems","Current-carrying capacity, derating factors and voltage drop"],["IEC 60364-4-43","Low-voltage electrical installations – Protection against overcurrent","Coordination between cable and protective device"],["IEC 60287 series","Electric cables – Calculation of the current rating","Detailed ampacity calculations"],["IEC 60949","Calculation of thermally permissible short-circuit currents, taking into account non-adiabatic heating effects","Short-circuit withstand of the cable"],["IEEE 835","IEEE Standard Power Cable Ampacity Tables","Ampacity tables for many installation conditions"]],
+"cable-ampacity":[["IEC 60364-5-52","Low-voltage electrical installations – Selection and erection of electrical equipment – Wiring systems","Current-carrying capacity tables and correction factors"],["IEC 60364-4-43","Low-voltage electrical installations – Protection for safety – Protection against overcurrent","I_B ≤ I_n ≤ I_z and I₂ ≤ 1.45 · I_z"],["IEC 60287 series","Electric cables – Calculation of the current rating","Ampacity by calculation for any installation"],["IEC 60898-1 / IEC 60269-1","Circuit-breakers for household and similar installations / Low-voltage fuses – General requirements","Conventional tripping and fusing currents (I₂)"],["IEEE 835","IEEE Standard Power Cable Ampacity Tables","Ampacity tables for many installation conditions"]],
+"cable-adiabatic":[["IEC 60364-4-43","Low-voltage electrical installations – Protection against overcurrent","Requirement that faults are interrupted before conductors reach their limit temperature"],["IEC 60364-5-54","Low-voltage electrical installations – Earthing arrangements and protective conductors","k factors and sizing of protective conductors"],["IEC 60949","Calculation of thermally permissible short-circuit currents, taking into account non-adiabatic heating effects","Derivation of k and non-adiabatic corrections"],["IEC 60724","Short-circuit temperature limits of electric cables with rated voltages up to 30 kV","Permitted final temperatures θ_f"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Thermal effects of short-circuit currents"]],
+"loop-impedance":[["IEC 60364-4-41","Low-voltage electrical installations – Protection for safety – Protection against electric shock","Automatic disconnection, Zs · Ia ≤ U0 and maximum disconnection times"],["IEC 60364-6","Low-voltage electrical installations – Verification","Measuring earth fault loop impedance at commissioning"],["IEC 60898-1","Circuit-breakers for overcurrent protection for household and similar installations","Instantaneous tripping ranges of type B, C and D"],["IEC 60269-1","Low-voltage fuses – General requirements","Time–current characteristics of fuses"],["IEC 61008 / IEC 61009","Residual current operated circuit-breakers (RCCB / RCBO)","RCD protection when loop impedance is too high"],["IEC 61557-3","Electrical safety in low voltage distribution systems – Loop impedance","Loop impedance test instruments"]],
+"protection-coordination":[["IEC 60255-151","Measuring relays and protection equipment – Functional requirements for over/under current protection","Standard inverse-time curve equations and constants"],["IEEE C37.112","IEEE Standard for Inverse-Time Characteristics Equations for Overcurrent Relays","IEEE curve equations and constants"],["IEEE 242","IEEE Recommended Practice for Protection and Coordination of Industrial and Commercial Power Systems (Buff Book)","Coordination principles and margins"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Selectivity between circuit-breakers (Annex A)"],["IEC 60269-1","Low-voltage fuses – General requirements","Fuse time–current characteristics and selectivity"]],
+"per-unit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Impedances of network feeders, transformers and lines"],["IEEE 399","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Per-unit system and system modelling"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems (Violet Book)","Per-unit and hand methods for short-circuit studies"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","Modern replacement of the Violet Book material"]],
+"busbar-forces":[["IEC 60865-1","Short-circuit currents – Calculation of effects – Part 1: Definitions and calculation methods","Electromagnetic forces, conductor stresses and support forces"],["IEC TR 60865-2","Short-circuit currents – Calculation of effects – Part 2: Examples of calculation","Worked examples for busbar arrangements"],["IEC 61439-1","Low-voltage switchgear and controlgear assemblies – General rules","Short-circuit withstand verification of assemblies"],["IEEE 605","IEEE Guide for Bus Design in Air Insulated Substations","Short-circuit forces on rigid substation buses"]],
+"dc-short-circuit":[["IEC 61660-1","Short-circuit currents in d.c. auxiliary installations in power plants and substations – Calculation of short-circuit currents","Models for batteries, rectifiers, capacitors and DC motors"],["IEC 61660-2","Short-circuit currents in d.c. auxiliary installations – Calculation of effects","Thermal and mechanical effects of DC short circuits"],["IEEE 946","IEEE Recommended Practice for the Design of DC Power Systems for Stationary Applications","Battery short-circuit current and protection"],["IEEE 485","IEEE Recommended Practice for Sizing Lead-Acid Batteries for Stationary Applications","Battery data used in DC system design"]],
+"arc-flash-dc":[["NFPA 70E","Standard for Electrical Safety in the Workplace","Informative Annex D: DC incident energy (maximum power method) and PPE tables for DC equipment"],["IEEE 1584","IEEE Guide for Performing Arc-Flash Hazard Calculations","AC method only — DC is outside its scope"],["CSA Z462","Workplace electrical safety (Canada)","Annex with DC arc flash guidance, similar to NFPA 70E"],["IEC 61482-1-1 / -1-2","Live working – Protective clothing against the thermal hazards of an electric arc","Test methods and arc ratings for PPE"]],
+"earthing-system":[["IEEE 80","IEEE Guide for Safety in AC Substation Grounding","Grid resistance, GPR, tolerable touch and step voltages (Dalziel criterion)"],["IEC 61936-1","Power installations exceeding 1 kV a.c. – Common rules","Earthing systems and permissible touch voltages"],["EN 50522","Earthing of power installations exceeding 1 kV a.c.","Permissible touch voltage curve and design of earthing systems"],["IEEE 81","IEEE Guide for Measuring Earth Resistivity, Ground Impedance, and Earth Surface Potentials of a Grounding System","Wenner method and fall-of-potential tests"],["IEC 60364-5-54","Low-voltage electrical installations – Earthing arrangements and protective conductors","Earth electrodes in low-voltage installations"],["IEC/TS 60479-1","Effects of current on human beings and livestock","Body current thresholds behind tolerable voltages"]],
 "short-circuit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
 "iec-60909":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The method used in this section"],["IEC TR 60909-1","… Factors for the calculation of short-circuit currents according to IEC 60909-0","Background to c, κ and K<sub>T</sub>"],["IEC TR 60909-2","… Data of electrical equipment for short-circuit current calculations","Typical impedance data for equipment"],["IEC 60909-3","… Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","Earth-fault currents and current through earth"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples to check calculations"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Forces on busbars and thermal effects"],["IEEE 551 / IEEE C37.010","IEEE Violet Book / Application guide for AC high-voltage circuit breakers rated on a symmetrical current basis","North American equivalent methods and breaker application"]],
 "iec-61363":[["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase a.c.","The method used in this section"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","General requirements for ship installations"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Use of short-circuit calculations for protection and selectivity"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore system design requirements"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X″<sub>d</sub>, X′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> are measured"],["IEEE 45.1","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","Shipboard design practice, including fault calculations"]],
@@ -1949,7 +2372,7 @@ const FIGS={
   "Current through the cable's resistance makes the voltage fall along its length. A longer cable or a smaller cross-section gives a larger drop.")},
 
 "cable-size":{dfig(v){
-  const k=v.sys==="3"?SQ3:2, Amin=k*v.L*v.I*rho(v.m)*v.pf/(v.U*v.pct/100);
+  const Amin=vdMinA(v);
   if(!isFinite(Amin)||Amin<=0) return "";
   let i=STD_SIZES.findIndex(s=>s>=Amin-1e-9); const chosen=i; if(i<0) i=STD_SIZES.length-1;
   const lo=Math.max(0,Math.min(i-3,STD_SIZES.length-7)), sizes=STD_SIZES.slice(lo,lo+7);
@@ -2432,6 +2855,114 @@ FIGS["petersen-coil"]={
     return FIG(520,230,b,"Residual fault current against detuning. The minimum at exact tuning is set by the network losses (damping).");}
 };
 
+/* ---- Generic log–log plot: o = {x:[x0,x1], y:[y0,y1], xl, yl, xu, yu, curves:[[fn,cls,label]], pts:[[x,y,label]], vx:[[x,label,cls]]} ---- */
+function LOGPLOT(o,cap){
+  const lx=Math.log10, [x0,x1]=o.x.map(lx), [y0,y1]=o.y.map(lx), X=x=>70+(lx(x)-x0)/(x1-x0)*390, Y=y=>Math.max(22,Math.min(190,190-(lx(y)-y0)/(y1-y0)*168));
+  let b=P("M70 22V190H460","m")+T(66,16,o.yl,"ts m","start")+T(460,224,o.xl,"ts m","end");
+  for(let d=Math.ceil(x0);d<=Math.floor(x1);d++) b+=P(`M${X(10**d).toFixed(1)} 22V190`,"m thin dash")+T(X(10**d),206,fmt(10**d,o.xu||""),"ts m");
+  for(let d=Math.ceil(y0);d<=Math.floor(y1);d++) b+=T(64,Y(10**d)+4,fmt(10**d,o.yu||""),"ts m","end");
+  (o.vx||[]).forEach(([x,l,c])=>{b+=P(`M${X(x).toFixed(1)} 22V190`,c||"dash a")+T(X(x)+4,34,l,"ts ta","start");});
+  o.curves.forEach(([fn,c])=>{let d="",pen=false; for(let i=0;i<=300;i++){const xv=10**(x0+(x1-x0)*i/300), yv=fn(xv); if(isFinite(yv)&&yv>0){d+=(pen?"L":"M")+X(xv).toFixed(1)+" "+Y(yv).toFixed(1);pen=true;} else pen=false;} b+=P(d,c);});
+  (o.pts||[]).forEach(([x,y,l])=>{if(isFinite(y)) b+=`<circle class="accf" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="5"/>`+T(X(x)+8,Y(y)-6,l,"ts ta","start");});
+  const leg=o.curves.filter(c=>c[2]); if(leg.length) b+=LEG(80,244,leg.map(c=>[c[1],c[2]]),190);
+  return FIG(520,leg.length?256:230,b,cap);
+}
+
+FIGS["cable-ampacity"]={
+  fig:FIG(520,190,`<rect class="w fs" x="40" y="60" width="200" height="80" rx="6"/>`+[90,140,190].map(x=>`<circle class="w bg" cx="${x}" cy="100" r="22"/><circle class="dot" cx="${x}" cy="100" r="9" opacity=".75"/>`).join("")+
+    [70,110,150,190].map(x=>P(`M${x} 52q4 -8 0 -16t0 -16`,"a")).join("")+T(140,170,"grouped cables heat each other","ts m")+T(250,40,"ambient θ_amb","ts ta","start")+
+    T(300,82,"I_B ≤ I_n ≤ I_z","tm","start")+T(300,112,"I_2 ≤ 1.45 · I_z","tm","start")+T(300,142,"I_z = I_0 · k_θ · k_g","tm","start"),
+    "The tabulated capacity I₀ is reduced for higher ambient temperature and for neighbouring cables; the protective device must fit between load and cable."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["I_B (load)",p.IB,"A"],["I_n (device)",p.In,"A"],["I_z (cable)",p.Iz,"A",1],["I_2 (device trips)",p.I2,"A"],["1.45 · I_z",p.lim,"A",1]],
+    p.IB<=p.In&&p.In<=p.Iz&&p.I2<=p.lim+1e-9?"All conditions met: the device sits between the load current and the cable's capacity.":"A condition is not met — compare the bars.");}
+};
+
+FIGS["cable-adiabatic"]={
+  fig:(()=>{const X=t=>70+t*390, Y=th=>190-th/260*165;
+    return FIG(520,215,P("M70 22V190H470","m")+T(66,16,"conductor temperature","ts m","start")+T(470,206,"time","ts m","end")+
+      P(`M70 ${Y(160)}H470`,"dash")+T(466,Y(160)-5,"θ_f (insulation limit)","ts","end")+P(`M70 ${Y(70)}H180`,"dash m")+T(76,Y(70)-5,"θ_i (operating)","ts m","start")+
+      P(`M70 ${Y(70)}H180L${X(0.62)} ${Y(150)}H470`,"a thick2")+P(`M180 190V${Y(70)}M${X(0.62)} 190V${Y(150)}`,"dash m thin")+AR(180,182,X(0.62),182,1,1)+T((180+X(0.62))/2,176,"fault: I² · t","ts ta"),
+      "During a short circuit the conductor heats almost without losing heat (adiabatic). The fault must be cleared before it reaches θ_f.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const lim=I=>(p.k*p.S/I)**2, Ifault=p.I||Math.sqrt(p.I2t/0.01);
+    return LOGPLOT({x:[100,1e6],y:[0.001,10],xl:"fault current",yl:"time (s)",xu:"A",yu:"s",curves:[[lim,"a thick2",`withstand of ${p.S} mm²`]],
+      pts:p.I?[[p.I,p.t,`fault: ${fmt(p.I,"A")}, ${fmt(p.t,"s")}`]]:[], vx:[]},
+      p.I?"The cable survives faults below the line. A point above the line means the protection is too slow for this cross-section.":"Withstand line of the chosen cross-section (time limited to the adiabatic range).");}
+};
+
+FIGS["loop-impedance"]={
+  fig:FIG(520,215,`<circle class="w" cx="70" cy="80" r="26"/>`+STAR(70,80,16)+T(70,40,"transformer","ts m")+P("M70 106V150")+GND(70,150)+T(84,130,"N–PE","ts m","start")+
+    P("M96 70H420V95")+`<rect class="w bg" x="380" y="95" width="80" height="60" rx="4"/>`+T(420,172,"equipment","ts m")+BOLT(420,125)+P("M420 155V185H70V170")+
+    AR(180,62,250,62,1)+T(215,54,"R_1 (phase)","ts ta")+AR(250,193,180,193,1)+T(215,208,"R_2 (PE)","ts ta")+T(140,98,"Z_e","ts ta")+T(290,125,"fault to the metal case","ts","start"),
+    "The earth fault current flows out through the phase conductor, through the fault to the case, and back through the protective conductor."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const Lm=Math.max(p.L*1.6,(p.Lmax>0?p.Lmax:0)*1.25,10), X=l=>70+l/Lm*390, zmax=Math.max(p.Ze+p.perm*Lm,p.Zmax)*1.1, Y=z=>190-z/zmax*165;
+    let b=P("M70 22V190H460","m")+T(66,16,"Zs (Ω)","ts m","start")+T(460,224,"cable length (m)","ts m","end");
+    const sx=NICE(Lm/5); for(let l=0;l<=Lm;l+=sx) b+=P(`M${X(l)} 190v5`,"m")+T(X(l),206,fmt(l,"",0),"ts m");
+    const sy=NICE(zmax/4); for(let z=0;z<=zmax;z+=sy) b+=T(64,Y(z)+4,fmt(z,"",0),"ts m","end");
+    b+=P(`M70 ${Y(p.Zmax).toFixed(1)}H460`,"dash")+T(456,Y(p.Zmax)-5,`Zs max = ${fmt(p.Zmax,"Ω")}`,"ts","end")+P(`M70 ${Y(p.Ze).toFixed(1)}L460 ${Y(p.Ze+p.perm*Lm).toFixed(1)}`,"a thick2");
+    if(p.Lmax>0&&p.Lmax<=Lm) b+=`<circle class="dot" cx="${X(p.Lmax).toFixed(1)}" cy="${Y(p.Zmax).toFixed(1)}" r="4.5"/>`+T(X(p.Lmax)+6,Y(p.Zmax)+18,`L max ≈ ${fmt(p.Lmax,"m",0)}`,"ts","start");
+    b+=`<circle class="accf" cx="${X(p.L).toFixed(1)}" cy="${Y(p.Ze+p.perm*p.L).toFixed(1)}" r="5"/>`+T(X(p.L)+8,Y(p.Ze+p.perm*p.L)-8,"your circuit","ts ta","start");
+    return FIG(520,232,b,"Loop impedance grows with cable length. Below the dashed line the device disconnects in time.");}
+};
+
+FIGS["protection-coordination"]={
+  fig:FIG(520,170,ACS(40,70)+P("M58 70H480")+`<rect class="w bg" x="120" y="56" width="44" height="28" rx="4"/>`+T(142,75,"R2","ts")+P("M240 40V100","bus")+
+    `<rect class="w bg" x="300" y="56" width="44" height="28" rx="4"/>`+T(322,75,"R1","ts")+BOLT(440,74)+T(440,112,"fault","ts m")+
+    T(142,112,"upstream (backup)","ts m")+T(322,112,"downstream","ts m")+T(260,148,"R1 trips first; R2 trips only if R1 fails, Δt later","ts ta"),
+    "Two overcurrent relays in series. Both see the fault current; time grading makes the downstream one operate first."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const lo=Math.min(p.isd,p.isu), x=[lo,Math.max(p.I*3,lo*40)];
+    return LOGPLOT({x,y:[0.01,100],xl:"current",yl:"time (s)",xu:"A",yu:"s",curves:[[I=>relayT(p.cd,p.td,I/p.isd),"thick2","downstream R1"],[I=>relayT(p.cu,p.tu,I/p.isu),"a thick2","upstream R2"]],
+      pts:[[p.I,p.t1,`R1: ${fmt(p.t1,"s")}`],[p.I,p.t2,`R2: ${fmt(p.t2,"s")}`]],vx:[[p.I,`fault ${fmt(p.I,"A")}`,"dash m"]]},
+      "Time–current curves of both relays (log–log). At the fault current the vertical gap between them is the grading margin.");}
+};
+
+FIGS["per-unit"]={
+  fig:FIG(520,190,ACS(50,80)+T(50,124,"network","ts m")+T(50,140,"S″_kQ","ts ta")+P("M68 80H110")+`<circle class="w" cx="125" cy="80" r="16"/><circle class="w" cx="147" cy="80" r="16"/>`+T(136,124,"transformer","ts m")+T(136,140,"S_rT, u_k","ts ta")+
+    P("M163 80H230")+P("M230 55V105","bus")+P("M230 80H300")+RH(320,80)+P("M340 80H400")+T(320,124,"cable","ts m")+T(320,140,"Z_L","ts ta")+BOLT(412,80)+T(412,124,"fault","ts m")+
+    T(260,174,"every element → p.u. on one base, then add in series","ts ta"),
+    "Each element is expressed on the same base power; the transformer ratio disappears from the calculation."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.filter(r=>isFinite(r[1])).map((r,k,a)=>[r[0],r[1],"VA",k===a.length-1]),
+    "MVA method: each element's own short-circuit power. The series combination is always smaller than the weakest element.");}
+};
+
+FIGS["busbar-forces"]={
+  fig:FIG(520,200,[0,1,2].map(k=>`<rect class="w bg" x="60" y="${40+k*50}" width="300" height="14" rx="2"/>`+T(44,52+k*50,["L1","L2","L3"][k],"ts m","end")).join("")+
+    [70,350].map(x=>P(`M${x} 30V160`,"thick")).join("")+T(70,178,"support","ts m")+T(350,178,"support","ts m")+AR(70,22,350,22,0,1)+T(210,16,"span l","ts")+
+    AR(380,47,380,97,1,1)+T(388,76,"a_m","ts ta","start")+AR(210,88,210,72,1)+AR(210,112,210,128,1)+T(420,120,"F ∝ i_p² · l / a_m","tm","start"),
+    "The peak short-circuit current pushes the bars apart; each bar bends like a beam between its supports."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["Bending stress σ_m",p.sig,"N/mm²",1],["Permissible q·R_p0.2",p.lim,"N/mm²"],["Span used (mm)",p.l,""],["Max. span (mm)",p.lmax,"",1]],
+    p.sig<=p.lim?"Stress within the permissible value.":"Over-stressed — the bending stress exceeds the permissible value.");}
+};
+
+FIGS["dc-short-circuit"]={
+  fig:FIG(520,190,BAT(60,95)+T(60,140,"battery E_B","ts m")+P("M60 89V50H140")+RH(160,50)+T(160,36,"R_B","ts ta")+P("M180 50H230")+`<path class="w" d="M230 50c6-12 14-12 14 0c0-12 14-12 14 0c0-12 14-12 14 0"/>`+T(251,36,"L","ts ta")+
+    P("M272 50H320")+RH(340,50)+T(340,36,"R_c (cable)","ts ta")+P("M360 50H420V75")+BOLT(420,95)+P("M420 115V140H60V101")+T(420,160,"fault","ts m")+AR(300,140,200,140,1)+T(250,158,"I_k","ts ta"),
+    "A battery is a voltage source with internal resistance; the cables add resistance and the loop adds inductance."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const tm=5*p.tau, X=t=>70+t/tm*380, Y=i=>190-i/(p.Ik*1.1)*165;
+    let b=P("M70 22V190H460","m")+T(66,16,"current","ts m","start")+T(460,224,"time","ts m","end")+P(`M70 ${Y(p.Ik).toFixed(1)}H460`,"dash m")+T(456,Y(p.Ik)-5,`I_k = ${fmt(p.Ik,"A")}`,"ts","end");
+    let d=""; for(let k=0;k<=200;k++){const t=tm*k/200; d+=(k?"L":"M")+X(t).toFixed(1)+" "+Y(p.Ik*(1-Math.exp(-t/p.tau))).toFixed(1);} b+=P(d,"a thick2");
+    for(let k=1;k<=5;k++) b+=P(`M${X(k*p.tau).toFixed(1)} 190v5`,"m")+T(X(k*p.tau),206,k+"τ","ts m");
+    b+=`<circle class="dot" cx="${X(p.tau).toFixed(1)}" cy="${Y(p.Ik*0.632).toFixed(1)}" r="4"/>`+T(X(p.tau)+8,Y(p.Ik*0.632)+16,`63 % after τ = ${fmt(p.tau,"s")}`,"ts","start");
+    return FIG(520,232,b,"The current rises exponentially and reaches its final value after about 5 τ.");}
+};
+
+FIGS["arc-flash-dc"]={
+  fig:(()=>{const X=i=>70+i*380, Y=u=>190-u*165; let d="",dp=""; for(let k=0;k<=100;k++){const i=k/100; d+=(k?"L":"M")+X(i)+" "+Y(1-i).toFixed(1); dp+=(k?"L":"M")+X(i)+" "+Y(4*i*(1-i)).toFixed(1);}
+    return FIG(520,232,P("M70 22V190H460","m")+T(66,16,"arc voltage / power","ts m","start")+T(460,224,"arc current (fraction of I_bf)","ts m","end")+P(d,"thick2")+P(dp,"a thick2")+
+      P(`M${X(0.5)} 190V${Y(1)}`,"dash")+`<circle class="accf" cx="${X(0.5)}" cy="${Y(1)}" r="5"/>`+T(X(0.5)+8,Y(1)-6,"max power: ½V · ½I_bf","ts ta","start")+T(X(0.5),206,"0.5","ts m")+T(X(1),206,"1","ts m")+
+      LEG(80,244,[["thick2","arc voltage"],["a thick2","arc power"]],190),"Arc power is largest when the arc takes half the system voltage — the worst case the method assumes.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return EPLOT([[p.Efn,"a thick2"]],p.D,[[p.Db,"boundary "+fmt(p.Db/1000,"m",0)]],"Incident energy against distance; it falls with the square of the distance.",100);}
+};
+
+FIGS["earthing-system"]={
+  fig:(()=>{let b=P("M30 80H490","m")+T(34,72,"ground surface","ts m","start");
+    b+=P("M180 80V150","thick2")+P("M150 95H330","thick2")+P("M300 80V150","thick2")+T(240,112,"earth electrode","ts m");
+    let d=""; for(let k=0;k<=60;k++){const x=30+k*460/60, dist=Math.abs(x-240), u=dist<70?1:Math.min(1,70/dist); d+=(k?"L":"M")+x.toFixed(1)+" "+(70-u*45).toFixed(1);} b+=P(d,"a thick2")+T(470,30,"surface potential","ts ta","end");
+    b+=AR(240,22,240,68,0,1)+T(246,40,"GPR","ts","start")+P("M340 25V45","dash")+P("M340 45H420","dash")+T(380,60,"touch","ts","middle")+P("M400 52V60M440 57V62","dash m")+T(440,180,"step = between the feet","ts m","end")+T(60,180,"touch = hand to feet","ts m","start");
+    return FIG(520,200,b,"During an earth fault the electrode rises to the GPR; the ground potential falls with distance, causing touch and step voltages.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["GPR",p.GPR,"V",1],["Tolerable touch",p.Et,"V"],["Tolerable step",p.Es,"V"]],
+    p.GPR<=p.Et?"GPR is below the tolerable touch voltage.":"GPR exceeds the tolerable touch voltage — check actual mesh and step voltages.");}
+};
+
 /* ---- Motor starting engine & figures ---- */
 function motorStart(v){
   const U=v.U, In=v.P/(SQ3*U*v.eta*v.pf), ILR=v.klr*In, SLR=SQ3*U*ILR;
@@ -2569,11 +3100,12 @@ const CAT_INFO={
   "Capacitors & Inductors":"Combining capacitors and inductors, stored energy, and the time constants of RC and RL circuits.",
   "AC Circuits":"Reactance, impedance, active/reactive/apparent power and power factor correction in single-phase AC.",
   "Three-Phase":"Power in balanced three-phase systems, star and delta connections, and transformer ratios.",
-  "Installation & Cables":"Voltage drop along cables and choosing a cross-section that keeps it within limits.",
+  "Installation & Cables":"Voltage drop, cable sizing, current-carrying capacity with derating, short-circuit withstand and automatic disconnection.",
+  "Protection":"Overcurrent protection coordination: grading inverse-time relays so the device nearest the fault trips first.",
   "Short-Circuit Calculations":"Fault currents to IEC 60909 for utility-fed systems and IEC 61363 for ships and offshore units.",
   "Arc Flash":"Incident energy and arc flash boundaries with IEEE 1584-2018, the Lee method and the Doughty–Neal–Floyd method.",
   "Harmonics":"Harmonic studies to IEEE 3002.8: distortion and IEEE 519 limits, resonance and tuned filters.",
-  "Neutral Grounding":"How the system neutral is connected to earth: charging current, grounding resistors and Petersen coils.",
+  "Grounding & Earthing":"How the system neutral is connected to earth — charging current, grounding resistors, Petersen coils — and earth electrodes with touch and step voltages.",
   "Motor Starting":"Motor-starting studies to IEEE 3002.7: voltage dip, starting methods and acceleration time.",
   "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability, radial feeders and transformer taps.",
   "Energy":"Energy use and running cost, and how long a battery can supply a load.",
@@ -2581,7 +3113,7 @@ const CAT_INFO={
 };
 // Parent sections that group several categories (Overview → parent → category → calculation)
 const PARENTS={
-  "Base":{desc:"The basics: circuit fundamentals, capacitors and inductors, AC circuits, three-phase systems and cable installation.",
+  "Base":{desc:"The basics: circuit fundamentals, capacitors and inductors, AC circuits, three-phase systems and cable installation and sizing.",
           cats:["Fundamentals","Capacitors & Inductors","AC Circuits","Three-Phase","Installation & Cables"]}
 };
 const parentOf=g=>Object.keys(PARENTS).find(p=>PARENTS[p].cats.includes(g));
