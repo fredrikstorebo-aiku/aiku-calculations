@@ -955,6 +955,129 @@ const SECTIONS = [
   tips:["The standard is IEC 61363-1:1998 (edition 1.0). Class societies (DNV, ABS, Lloyd's) may set further requirements — check the applicable rules.","Get X″<sub>d</sub>, X′<sub>d</sub>, R<sub>a</sub>, T″<sub>d</sub>, T′<sub>d</sub> and T<sub>dc</sub> from the generator manufacturer's data sheet; typical values vary a lot between machines.","Converter-fed drives (VFDs) normally contribute little or no short-circuit current unless they are regenerative."]
 },
 
+/* ---------------- ARC FLASH ---------------- */
+{
+  id:"arc-flash-ieee1584", g:"Arc Flash", t:"IEEE 1584-2018 Method",
+  kw:"arc flash incident energy cal/cm2 arcing current boundary afb ppe electrode configuration vcb vcbb hcb voa hoa nfpa 70e",
+  intro:"Arcing current, incident energy and arc flash boundary using the empirical model of IEEE 1584-2018 (208 V – 15 kV).",
+  f:[
+    ["lg I<sub>arc,Voc</sub> = k<sub>1</sub> + k<sub>2</sub> lg I<sub>bf</sub> + k<sub>3</sub> lg G + lg(k<sub>4</sub>I<sub>bf</sub><sup>6</sup> + … + k<sub>9</sub>I<sub>bf</sub> + k<sub>10</sub>)","Intermediate arcing current at 600 V, 2.7 kV and 14.3 kV (Table 1 coefficients)"],
+    ["I<sub>arc</sub> = 1 / √[(0.6/V<sub>oc</sub>)<sup>2</sup> · (1/I<sub>arc,600</sub><sup>2</sup> − (0.6<sup>2</sup> − V<sub>oc</sub><sup>2</sup>)/(0.6<sup>2</sup> · I<sub>bf</sub><sup>2</sup>))]","Final arcing current for V<sub>oc</sub> ≤ 600 V (above 600 V: interpolate between the three intermediate values)"],
+    ["I<sub>arc,min</sub> = I<sub>arc</sub> · (1 − 0.5 · VarC<sub>f</sub>)","Reduced arcing current — check whether the slower trip at this current gives more energy"],
+    ["E = (12.552/50) · T · 10<sup>k<sub>1</sub> + k<sub>2</sub> lg G + k<sub>3</sub>I<sub>arc</sub>/(k<sub>4</sub>I<sub>bf</sub><sup>7</sup> + … + k<sub>10</sub>I<sub>bf</sub>) + k<sub>11</sub> lg I<sub>bf</sub> + k<sub>12</sub> lg D + k<sub>13</sub> lg I<sub>arc</sub> + lg(1/CF)</sup>","Incident energy in J/cm² (Tables 3–5 coefficients)"],
+    ["AFB = D · (5.0208 / E)<sup>1/k<sub>12</sub></sup>","Arc flash boundary: distance where E falls to 1.2 cal/cm² (5.0208 J/cm²)"]
+  ],
+  vars:[["V<sub>oc</sub>","Open-circuit (nominal) line-to-line voltage, 0.208 – 15 kV","kV"],["I<sub>bf</sub>","Bolted three-phase fault current (symmetrical rms)","kA"],["I<sub>arc</sub>","Arcing current (lower than I<sub>bf</sub> because of the arc voltage)","kA"],["I<sub>arc,min</sub>","Reduced arcing current","kA"],["VarC<sub>f</sub>","Arcing current variation correction factor","—"],["G","Gap between conductors (electrodes)","mm"],["D","Working distance from the arc to the person's face and chest","mm"],["T","Arc duration (protective device clearing time at I<sub>arc</sub>)","ms"],["E","Incident energy at distance D","J/cm² (÷ 4.184 → cal/cm²)"],["CF","Enclosure size correction factor (1 for open air)","—"],["AFB","Arc flash boundary","mm"],["k<sub>1</sub> … k<sub>13</sub>","Model coefficients for the electrode configuration and voltage level","—"],["VCB, VCBB, HCB, VOA, HOA","Electrode configuration: vertical/horizontal conductors, in box/open air, BB = ending in an insulating barrier","—"]],
+  calc:{
+    hint:"Defaults reproduce the 480 V example in IEEE 1584-2018 Annex D.2. Enter T from your protective device at I<sub>arc</sub> and at I<sub>arc,min</sub>.",
+    inputs:[
+      {k:"V",label:"System voltage V<sub>oc</sub>",unit:"V",def:480},
+      {k:"ec",label:"Electrode configuration",type:"select",def:"VCB",options:[["VCB","VCB – vertical, in box"],["VCBB","VCBB – vertical, in box, barrier"],["HCB","HCB – horizontal, in box"],["VOA","VOA – vertical, open air"],["HOA","HOA – horizontal, open air"]]},
+      {k:"Ibf",label:"Bolted fault current I<sub>bf</sub>",unit:"A",def:"45k"},
+      {k:"G",label:"Conductor gap G",unit:"mm",p:false,def:32,hint:"Typical: 25–32 mm LV switchgear, 104–152 mm MV"},
+      {k:"D",label:"Working distance D",unit:"mm",p:false,def:609.6,hint:"Typical: 457 mm (LV MCC/panels), 610 mm (LV switchgear), 914 mm (MV)"},
+      {k:"T",label:"Arc duration at I<sub>arc</sub>",unit:"s",def:"61.3m"},
+      {k:"Tmin",label:"Arc duration at I<sub>arc,min</sub>",unit:"s",opt:1,def:"319m",hint:"Leave empty to use the same time"},
+      {k:"H",label:"Enclosure height",unit:"mm",p:false,def:610,hint:"Ignored for open air"},
+      {k:"W",label:"Enclosure width",unit:"mm",p:false,def:610},
+      {k:"Dp",label:"Enclosure depth",unit:"mm",p:false,def:254}
+    ],
+    compute(v){
+      const r=afIEEE(v), cal=e=>e/4.184, wc=r.red.E>r.full.E?r.red:r.full;
+      const out=[
+        {l:"Arcing current I<sub>arc</sub>",v:r.full.Iarc*1000,u:"A"},
+        {l:"Incident energy at I<sub>arc</sub>",v:`${fmt(r.full.E,"J/cm²",0)} = ${fmt(cal(r.full.E),"cal/cm²",0)}`},
+        {l:"Arc flash boundary at I<sub>arc</sub>",v:r.full.AFB,u:"mm",e:0},
+        {l:"Reduced arcing current I<sub>arc,min</sub>",v:r.red.Iarc*1000,u:"A"},
+        {l:"Incident energy at I<sub>arc,min</sub>",v:`${fmt(r.red.E,"J/cm²",0)} = ${fmt(cal(r.red.E),"cal/cm²",0)}`},
+        {l:"Arc flash boundary at I<sub>arc,min</sub>",v:r.red.AFB,u:"mm",e:0},
+        {l:"Worst case incident energy",v:cal(wc.E),u:"cal/cm²",e:0,b:1},
+        {l:"Worst case arc flash boundary",v:wc.AFB,u:"mm",e:0,b:1},
+        {l:"PPE",v:afPPE(cal(wc.E))},
+        {l:"Enclosure CF / VarC<sub>f</sub>",v:`${fmt(r.cf,"",0)} (${r.encl}) / ${fmt(r.varcf,"",0)}`}
+      ];
+      out.plot={Efn:d=>afIEEE(Object.assign({},v,{D:d})), D:v.D, wcRed:wc===r.red};
+      return out;
+    }
+  },
+  ex:`<p><b>IEEE 1584-2018 Annex D.2:</b> 480 V switchgear, VCB, G = 32 mm, D = 609.6 mm, enclosure 610 × 610 × 254 mm, I<sub>bf</sub> = 45 kA. The breaker clears the full arcing current (28.79 kA) in 61.3 ms, giving <b>11.59 J/cm² (2.77 cal/cm²)</b> and AFB 1029 mm.</p><p>At the reduced arcing current (25.24 kA) the breaker is slower, 319 ms, giving <b>53.16 J/cm² (12.7 cal/cm²)</b> and AFB 2669 mm. The <b>reduced current case is the worst case</b> — a lower current can be more dangerous because the protection takes longer.</p>`,
+  text:`<p>An arc flash is the release of heat and light from an electric arc through air. The <b>incident energy</b> — the thermal energy per area received at the working distance — determines the burn risk and the arc rating needed for protective clothing. 1.2 cal/cm² is the commonly used threshold for the onset of a second-degree burn on bare skin, which defines the <b>arc flash boundary</b>.</p>
+  <p>IEEE 1584-2018 is an empirical model fitted to more than 1800 laboratory tests. It covers three-phase AC systems from 208 V to 15 kV. The calculation runs in steps:</p>
+  <ol><li>Calculate intermediate arcing currents at 600 V, 2.7 kV and 14.3 kV; for V<sub>oc</sub> ≤ 600 V a final correction gives I<sub>arc</sub>, above 600 V the values are interpolated.</li>
+  <li>Find the arc duration T from the time-current curve of the upstream protective device at I<sub>arc</sub>.</li>
+  <li>Correct for the enclosure size (CF), since a larger enclosure lets more energy dissipate.</li>
+  <li>Calculate incident energy E and the arc flash boundary.</li>
+  <li>Repeat with the reduced arcing current I<sub>arc,min</sub>, which may take the protection longer to clear. Use the higher result.</li></ol>
+  <p>The <b>electrode configuration</b> matters a lot: horizontal conductors in a box (HCB) push the arc plasma straight towards the worker and give the highest energies, while open-air configurations give the lowest.</p>`,
+  tips:["Model range: 208 V – 15 kV, I<sub>bf</sub> 500 A – 106 kA (≤ 600 V) or 200 A – 65 kA (> 600 V), gap 6.35–76.2 mm (≤ 600 V) or 19.05–254 mm (> 600 V), working distance ≥ 305 mm. The calculator refuses inputs outside this range.","Arc duration is usually capped at 2 s in studies (the assumption that a person moves away), but use engineering judgement.","Three-phase systems below 240 V fed by a transformer smaller than 125 kVA rarely sustain an arc — see the standard for the exact exemption.","This is an engineering aid. Arc flash studies and labels must be produced and checked by qualified people using the full standard and actual protection settings."]
+},
+{
+  id:"arc-flash-lee", g:"Arc Flash", t:"Lee Method",
+  kw:"ralph lee arc flash incident energy theoretical maximum power open air high voltage boundary",
+  intro:"Ralph Lee's theoretical method (1982): incident energy from an arc in open air, treating the arc as a point source at maximum power.",
+  f:[
+    ["E = 2.142 · 10<sup>6</sup> · V · I<sub>bf</sub> · t / D<sup>2</sup>","Incident energy in J/cm²"],
+    ["D<sub>B</sub> = √(2.142 · 10<sup>6</sup> · V · I<sub>bf</sub> · t / E<sub>B</sub>)","Arc flash boundary for a chosen threshold E<sub>B</sub> (5.0 J/cm² = 1.2 cal/cm²)"]
+  ],
+  vars:[["E","Incident energy at distance D","J/cm²"],["V","System voltage, line-to-line","kV"],["I<sub>bf</sub>","Bolted three-phase fault current","kA"],["t","Arc duration","s"],["D","Distance from the arc to the person","mm"],["D<sub>B</sub>","Arc flash boundary","mm"],["E<sub>B</sub>","Incident energy at the boundary (usually 5.0 J/cm² = 1.2 cal/cm²)","J/cm²"]],
+  calc:{
+    inputs:[
+      {k:"V",label:"System voltage",unit:"V",def:"13.8k"},
+      {k:"Ibf",label:"Bolted fault current I<sub>bf</sub>",unit:"A",def:"20k"},
+      {k:"t",label:"Arc duration t",unit:"s",def:"200m"},
+      {k:"D",label:"Working distance D",unit:"mm",p:false,def:914},
+      {k:"Eb",label:"Boundary threshold E<sub>B</sub>",unit:"cal/cm²",p:false,def:1.2}
+    ],
+    compute(v){
+      if(!(v.D>0&&v.Eb>0)) fail("Distance and threshold must be greater than zero.");
+      const K=2.142e6*(v.V/1000)*(v.Ibf/1000)*v.t, E=K/(v.D*v.D), Db=Math.sqrt(K/(v.Eb*4.184));
+      const out=[{l:"Incident energy",v:E,u:"J/cm²",e:0},{l:"Incident energy",v:E/4.184,u:"cal/cm²",e:0,b:1},{l:"Arc flash boundary",v:Db,u:"mm",e:0,b:1},{l:"PPE",v:afPPE(E/4.184)}];
+      out.plot={Efn:d=>K/(d*d)/4.184, D:v.D, Db};
+      return out;
+    }
+  },
+  ex:`<p>13.8 kV, 20 kA bolted fault, 0.2 s clearing, 914 mm working distance: E = 2.142·10⁶ · 13.8 · 20 · 0.2 / 914² ≈ <b>141.5 J/cm² (33.8 cal/cm²)</b>. The 1.2 cal/cm² boundary is at about <b>4.85 m</b>.</p>`,
+  text:`<p>Lee assumed the worst case: the arc draws the maximum possible power (half the short-circuit power, when arc resistance equals system reactance), all of it is radiated as heat from a point, and the energy spreads out over a sphere — so it falls with the square of the distance.</p>
+  <p>The method is theoretical and needs only voltage, fault current, time and distance, so it can be used where the empirical models don't apply — above 15 kV, for very large fault currents or unusual gaps. It is generally <b>conservative</b>, increasingly so at higher voltages, and very conservative at low voltage, where real arcs draw much less than the bolted fault current.</p>
+  <p>It does not account for the focusing effect of an enclosure, which can increase energy in the direction of the opening.</p>`,
+  tips:["Often used for systems above 15 kV, outside the IEEE 1584 range.","Using the bolted fault current (not the arcing current) is part of what makes the method conservative.","Very conservative for low-voltage equipment — prefer IEEE 1584 there."]
+},
+{
+  id:"arc-flash-doughty", g:"Arc Flash", t:"Doughty–Neal–Floyd Method",
+  kw:"doughty neal floyd arc flash 600 v open air arc in a box cubic box nfpa 70e annex d.3 incident energy",
+  intro:"Empirical equations for three-phase arcs at 600 V and below, in open air or in a 20-inch cubic box (Doughty, Neal & Floyd, 2000).",
+  f:[
+    ["E<sub>MA</sub> = 5271 · D<sub>A</sub><sup>−1.9593</sup> · t<sub>A</sub> · (0.0016 F<sup>2</sup> − 0.0076 F + 0.8938)","Arc in open air, maximum incident energy (cal/cm²)"],
+    ["E<sub>MB</sub> = 1038.7 · D<sub>B</sub><sup>−1.4738</sup> · t<sub>A</sub> · (0.0093 F<sup>2</sup> − 0.3453 F + 5.9675)","Arc in a 20-inch cubic box (cal/cm²)"],
+    ["E(D<sub>B</sub>) = 1.2 cal/cm² → solve for the boundary distance","Arc flash boundary"]
+  ],
+  vars:[["E<sub>MA</sub>, E<sub>MB</sub>","Maximum incident energy, open air / in a box","cal/cm²"],["D<sub>A</sub>, D<sub>B</sub>","Distance from the arc electrodes (≥ 18 in)","in (1 in = 25.4 mm)"],["t<sub>A</sub>","Arc duration","s"],["F","Bolted three-phase fault current, 16 – 50 kA","kA"]],
+  calc:{
+    hint:"Valid for three-phase systems ≤ 600 V, 16–50 kA, distances ≥ 18 in (457 mm).",
+    inputs:[
+      {k:"cfg",label:"Configuration",type:"select",options:[["box","Arc in a box (enclosure)"],["open","Arc in open air"]],def:"box"},
+      {k:"Ibf",label:"Bolted fault current F",unit:"A",def:"30k"},
+      {k:"t",label:"Arc duration t<sub>A</sub>",unit:"s",def:"100m"},
+      {k:"D",label:"Working distance",unit:"mm",p:false,def:457.2}
+    ],
+    compute(v){
+      const F=v.Ibf/1000, Din=v.D/25.4; if(!(Din>0)) fail("Distance must be greater than zero.");
+      const E=afDoughty(v.cfg,F,v.t,Din), Eo=afDoughty(v.cfg==="box"?"open":"box",F,v.t,Din), Db=afDoughtyB(v.cfg,F,v.t);
+      const warn=[]; if(F<16||F>50) warn.push("fault current outside 16–50 kA"); if(Din<18) warn.push("distance below 18 in");
+      const out=[{l:"Incident energy",v:E,u:"cal/cm²",e:0,b:1},{l:"Incident energy",v:E*4.184,u:"J/cm²",e:0},{l:"Arc flash boundary",v:Db*25.4,u:"mm",e:0,b:1},
+        {l:v.cfg==="box"?"Same fault in open air":"Same fault in a box",v:Eo,u:"cal/cm²",e:0},{l:"PPE",v:afPPE(E)}];
+      if(warn.length) out.push({l:"⚠ Outside validated range",v:warn.join(", ")});
+      out.plot={Efn:d=>afDoughty(v.cfg,F,v.t,d/25.4), Ofn:d=>afDoughty(v.cfg==="box"?"open":"box",F,v.t,d/25.4), D:v.D, Db:Db*25.4, cfg:v.cfg};
+      return out;
+    }
+  },
+  ex:`<p>480 V motor control centre, 30 kA bolted fault, 0.1 s (6 cycles) clearing, 18 in (457.2 mm) working distance, arc in a box: polynomial = 0.0093·30² − 0.3453·30 + 5.9675 = 3.98; E = 1038.7 · 18<sup>−1.4738</sup> · 0.1 · 3.98 ≈ <b>5.8 cal/cm²</b>. The same arc in open air gives about 3.9 cal/cm².</p>`,
+  text:`<p>Doughty, Neal and Floyd measured incident energy from three-phase arcs at 600 V with calorimeters at various distances, and fitted equations for an arc in open air and an arc in a 20-inch (508 mm) cubic box open on one side.</p>
+  <p>The box result is much higher at the same distance because the enclosure reflects and focuses the energy out of its opening towards the worker. The box energy also falls off more slowly with distance (exponent −1.47 instead of −1.96).</p>
+  <p>The method was one of the first practical tools for low-voltage arc flash and is still included in NFPA 70E Annex D. For new studies IEEE 1584-2018 is normally preferred, as it covers more configurations, voltages and enclosure sizes.</p>`,
+  tips:["Validated range: three-phase, ≤ 600 V, 16 – 50 kA bolted fault current, working distance ≥ 18 in (457 mm).","Results are maximum values from the tests and therefore include some conservatism.","Distances are in inches in the original equations; the calculator converts from mm."]
+},
+
 /* ---------------- ENERGY ---------------- */
 {
   id:"energy-cost", g:"Energy", t:"Energy Use & Cost",
@@ -1112,7 +1235,8 @@ const MACH=(x,y,l)=>`<circle class="w bg" cx="${x}" cy="${y}" r="20"/>`+T(x,y+2,
 const BOLT=(x,y)=>`<path class="accf" d="M${x+5} ${y-17}L${x-7} ${y+2}H${x+1}L${x-5} ${y+17}L${x+9} ${y-4}H${x+1}L${x+7} ${y-17}Z"/>`;
 function curve(fn,x0,x1,X,Y,n=200){let d="";for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n,y=fn(x);d+=(i?"L":"M")+X(x).toFixed(1)+" "+Y(y).toFixed(1);}return d;}
 const DEG=r=>r*180/Math.PI;
-const LEG=(x,y,items)=>items.map(([c,l],k)=>P(`M${x+k*150} ${y}h26`,c)+T(x+k*150+32,y+4,l,"ts","start")).join("");
+const LEG=(x,y,items,sp=150)=>items.map(([c,l],k)=>P(`M${x+k*sp} ${y}h26`,c)+T(x+k*sp+32,y+4,l,"ts","start")).join("");
+const NICE=x=>{const p=10**Math.floor(Math.log10(x)),f=x/p;return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;};
 
 const FIGS={
 "ohms-law":{fig:FIG(520,200,
@@ -1452,6 +1576,149 @@ FIGS["battery"].dfig=(v,res)=>{const Wh=v.Ah*v.V, use=Wh*v.dod/100, del=use*v.ef
   b+=`<rect class="w" x="${x0}" y="40" width="${W}" height="40"/>`+T(x0,30,`Battery: ${fmt(Wh,"Wh")}`,"ts","start")+
     T(360,132,`Runtime at ${fmt(v.P,"W")}:`,"ts m")+T(360,156,res[3].v,"tl");
   return FIG(520,175,b,"Where the stored energy goes.");};
+
+/* =====================================================================
+   ARC FLASH ENGINE
+   IEEE 1584-2018 coefficients (Tables 1, 2, 3, 4, 5, 7) as published in the standard,
+   cross-checked against the open-source "arcflash" implementation and the
+   Annex D.1 / D.2 worked examples.
+   ===================================================================== */
+const AF_T1={ // [k1..k10] per voltage level
+  VCB:{600:[-0.04287,1.035,-0.083,0,0,-4.783e-9,1.962e-6,-0.000229,0.003141,1.092],2700:[0.0065,1.001,-0.024,-1.557e-12,4.556e-10,-4.186e-8,8.346e-7,5.482e-5,-0.003191,0.9729],14300:[0.005795,1.015,-0.011,-1.557e-12,4.556e-10,-4.186e-8,8.346e-7,5.482e-5,-0.003191,0.9729]},
+  VCBB:{600:[-0.017432,0.98,-0.05,0,0,-5.767e-9,2.524e-6,-0.00034,0.01187,1.013],2700:[0.002823,0.995,-0.0125,0,-9.204e-11,2.901e-8,-3.262e-6,0.0001569,-0.004003,0.9825],14300:[0.014827,1.01,-0.01,0,-9.204e-11,2.901e-8,-3.262e-6,0.0001569,-0.004003,0.9825]},
+  HCB:{600:[0.054922,0.988,-0.11,0,0,-5.382e-9,2.316e-6,-0.000302,0.0091,0.9725],2700:[0.001011,1.003,-0.0249,0,0,4.859e-10,-1.814e-7,-9.128e-6,-0.0007,0.9881],14300:[0.008693,0.999,-0.02,0,-5.043e-11,2.233e-8,-3.046e-6,0.000116,-0.001145,0.9839]},
+  VOA:{600:[0.043785,1.04,-0.18,0,0,-4.783e-9,1.962e-6,-0.000229,0.003141,1.092],2700:[-0.02395,1.006,-0.0188,-1.557e-12,4.556e-10,-4.186e-8,8.346e-7,5.482e-5,-0.003191,0.9729],14300:[0.005371,1.0102,-0.029,-1.557e-12,4.556e-10,-4.186e-8,8.346e-7,5.482e-5,-0.003191,0.9729]},
+  HOA:{600:[0.111147,1.008,-0.24,0,0,-3.895e-9,1.641e-6,-0.000197,0.002615,1.1],2700:[0.000435,1.006,-0.038,0,0,7.859e-10,-1.914e-7,-9.128e-6,-0.0007,0.9981],14300:[0.000904,0.999,-0.02,0,0,7.859e-10,-1.914e-7,-9.128e-6,-0.0007,0.9981]}
+};
+const AF_T2={ // VarCf: k1·V⁶ + … + k6·V + k7 (V in kV)
+  VCB:[0,-1.4269e-6,8.3137e-5,-0.0019382,0.022366,-0.12645,0.30226],
+  VCBB:[1.138e-6,-6.0287e-5,0.0012758,-0.013778,0.080217,-0.24066,0.33524],
+  HCB:[0,-3.097e-6,0.00016405,-0.0033609,0.033308,-0.16182,0.34627],
+  VOA:[9.5606e-7,-5.1543e-5,0.0011161,-0.01242,0.075125,-0.23584,0.33696],
+  HOA:[0,-3.1555e-6,0.0001682,-0.0034607,0.034124,-0.1599,0.34629]
+};
+const AF_T345={ // [k1..k13] Table 3 (600 V), Table 4 (2.7 kV), Table 5 (14.3 kV)
+  600:{VCB:[0.753364,0.566,1.752636,0,0,-4.783e-9,1.962e-6,-0.000229,0.003141,1.092,0,-1.598,0.957],
+       VCBB:[3.068459,0.26,-0.098107,0,0,-5.767e-9,2.524e-6,-0.00034,0.01187,1.013,-0.06,-1.809,1.19],
+       HCB:[4.073745,0.344,-0.370259,0,0,-5.382e-9,2.316e-6,-0.000302,0.0091,0.9725,0,-2.03,1.036],
+       VOA:[0.679294,0.746,1.222636,0,0,-4.783e-9,1.962e-6,-0.000229,0.003141,1.092,0,-1.598,0.997],
+       HOA:[3.470417,0.465,-0.261863,0,0,-3.895e-9,1.641e-6,-0.000197,0.002615,1.1,0,-1.99,1.04]},
+  2700:{VCB:[2.40021,0.165,0.354202,-1.557e-12,4.556e-10,-4.186e-8,8.346e-7,5.482e-5,-0.003191,0.9729,0,-1.569,0.9778],
+        VCBB:[3.870592,0.185,-0.736618,0,-9.204e-11,2.901e-8,-3.262e-6,0.0001569,-0.004003,0.9825,0,-1.742,1.09],
+        HCB:[3.486391,0.177,-0.193101,0,0,4.859e-10,-1.814e-7,-9.128e-6,-0.0007,0.9881,0.027,-1.723,1.055],
+        VOA:[3.880724,0.105,-1.906033,-1.557e-12,4.556e-10,-4.186e-8,8.346e-7,5.482e-5,-0.003191,0.9729,0,-1.515,1.115],
+        HOA:[3.616266,0.149,-0.761561,0,0,7.859e-10,-1.914e-7,-9.128e-6,-0.0007,0.9981,0,-1.639,1.078]},
+  14300:{VCB:[3.825917,0.11,-0.999749,-1.557e-12,4.556e-10,-4.186e-8,8.346e-7,5.482e-5,-0.003191,0.9729,0,-1.568,0.99],
+         VCBB:[3.644309,0.215,-0.585522,0,-9.204e-11,2.901e-8,-3.262e-6,0.0001569,-0.004003,0.9825,0,-1.677,1.06],
+         HCB:[3.044516,0.125,0.245106,0,-5.043e-11,2.233e-8,-3.046e-6,0.000116,-0.001145,0.9839,0,-1.655,1.084],
+         VOA:[3.405454,0.12,-0.93245,-1.557e-12,4.556e-10,-4.186e-8,8.346e-7,5.482e-5,-0.003191,0.9729,0,-1.534,0.979],
+         HOA:[2.04049,0.177,1.005092,0,0,7.859e-10,-1.914e-7,-9.128e-6,-0.0007,0.9981,-0.05,-1.633,1.151]}
+};
+const AF_T7={typical:{VCB:[-0.000302,0.03441,0.4325],VCBB:[-0.0002976,0.032,0.479],HCB:[-0.0001923,0.01935,0.6899]},
+             shallow:{VCB:[0.002222,-0.02556,0.6222],VCBB:[-0.002778,0.1194,-0.2778],HCB:[-0.0005556,0.03722,0.4778]}};
+const lg=Math.log10, poly=(k,x)=>k.reduce((s,c)=>s*x+c,0);   // Horner: k[0]·xⁿ + … + k[n]
+function afIarcInt(ec,lvl,I,G){const k=AF_T1[ec][lvl];return 10**(k[0]+k[1]*lg(I)+k[2]*lg(G))*poly(k.slice(3),I);}
+function afEint(ec,lvl,Iarc,I,Tms,G,CF,D,I600){const k=AF_T345[lvl][ec];
+  const den=poly([...k.slice(3,10),0],I);   // k4·I⁷ + … + k10·I
+  return 12.552/50*Tms*10**(k[0]+k[1]*lg(G)+k[2]*(I600??Iarc)/den+k[10]*lg(I)+k[12]*lg(Iarc)+lg(1/CF)+k[11]*lg(D));}
+function afAFB(ec,lvl,E,D){const k12=AF_T345[lvl][ec][11];return (5.0208/(E/D**k12))**(1/k12);}
+function afInterp(V,a,b,c){const x1=(b-a)/2.1*(V-2.7)+b, x2=(c-b)/11.6*(V-14.3)+c, x3=x1*(2.7-V)/2.1+x2*(V-0.6)/2.1;return V<=2.7?x3:x2;}
+function afCF(ec,V,H,W,Dp){
+  if(ec==="VOA"||ec==="HOA") return {cf:1,encl:"open air"};
+  const shallow=V<0.6&&H<508&&W<508&&Dp<=203.2, [A,B]={VCB:[4,20],VCBB:[10,24],HCB:[10,22]}[ec], mi=0.03937;
+  const eq=d=>(660.4+(d-660.4)*((V+A)/B))/25.4;
+  const w=W<508?(shallow?mi*W:20):W<=660.4?mi*W:W<=1244.6?eq(W):eq(1244.6);
+  const h=H<508?(shallow?mi*H:20):H<=660.4?mi*H:H<=1244.6?(ec==="VCB"?mi*H:eq(H)):(ec==="VCB"?49:eq(1244.6));
+  const ees=(h+w)/2, b=AF_T7[shallow?"shallow":"typical"][ec], x=b[0]*ees*ees+b[1]*ees+b[2];
+  return {cf:shallow?1/x:x, ees, encl:shallow?"shallow box":"typical box"};
+}
+function afIEEE(v){
+  const V=v.V/1000, I=v.Ibf/1000, G=v.G, D=v.D, ec=v.ec, Tf=v.T*1000, Tr=(v.Tmin!=null?v.Tmin:v.T)*1000, lv=V<=0.6;
+  if(!(V>=0.208&&V<=15)) fail("IEEE 1584-2018 covers 208 V to 15 kV.");
+  if(lv&&!(I>=0.5&&I<=106)) fail("For ≤ 600 V the bolted fault current must be 500 A – 106 kA.");
+  if(!lv&&!(I>=0.2&&I<=65)) fail("Above 600 V the bolted fault current must be 200 A – 65 kA.");
+  if(lv&&!(G>=6.35&&G<=76.2)) fail("For ≤ 600 V the gap must be 6.35 – 76.2 mm.");
+  if(!lv&&!(G>=19.05&&G<=254)) fail("Above 600 V the gap must be 19.05 – 254 mm.");
+  if(!(D>=305)) fail("Working distance must be at least 305 mm.");
+  if(!(v.T>0)) fail("Arc duration must be greater than zero.");
+  const isBox=!(ec==="VOA"||ec==="HOA");
+  if(isBox&&v.W<4*G) fail("Enclosure width must be at least 4 × the gap G.");
+  const {cf,encl}=afCF(ec,V,v.H,v.W,v.Dp); if(!(cf>0&&cf<=3)) fail("Enclosure size correction factor is out of range — check the dimensions.");
+  const varcf=poly(AF_T2[ec],V), red=1-0.5*varcf, out={cf,encl,varcf};
+  if(lv){
+    const i600=afIarcInt(ec,600,I,G), ia=1/Math.sqrt((0.6/V)**2*(1/i600**2-(0.36-V*V)/(0.36*I*I)));
+    for(const [key,Ia,T] of [["full",ia,Tf],["red",ia*red,Tr]]){const E=afEint(ec,600,Ia,I,T,G,cf,D,i600);out[key]={Iarc:Ia,E,AFB:afAFB(ec,600,E,D)};}
+  } else {
+    const base=[600,2700,14300].map(l=>afIarcInt(ec,l,I,G));
+    for(const [key,f,T] of [["full",1,Tf],["red",red,Tr]]){
+      const ia=base.map(x=>x*f), Es=[600,2700,14300].map((l,i)=>afEint(ec,l,ia[i],I,T,G,cf,D,null)), Bs=[600,2700,14300].map((l,i)=>afAFB(ec,l,Es[i],D));
+      out[key]={Iarc:afInterp(V,...ia),E:afInterp(V,...Es),AFB:afInterp(V,...Bs)};
+    }
+  }
+  return out;
+}
+function afDoughty(cfg,F,t,Din){return cfg==="open"?5271*Din**-1.9593*t*(0.0016*F*F-0.0076*F+0.8938):1038.7*Din**-1.4738*t*(0.0093*F*F-0.3453*F+5.9675);}
+function afDoughtyB(cfg,F,t){return cfg==="open"?(5271*t*(0.0016*F*F-0.0076*F+0.8938)/1.2)**(1/1.9593):(1038.7*t*(0.0093*F*F-0.3453*F+5.9675)/1.2)**(1/1.4738);}
+function afPPE(cal){
+  if(!(cal>=0)) return "—";
+  if(cal<1.2) return "Below 1.2 cal/cm² (onset of second-degree burn)";
+  if(cal>40) return `Arc rating ≥ ${fmt(cal,"",0)} cal/cm² — above 40 cal/cm²: de-energize before work`;
+  return `Arc-rated PPE ≥ ${fmt(cal,"",0)} cal/cm²`;
+}
+
+/* ---- Arc flash figures ---- */
+// Incident energy vs distance plot. curves: [[fn(mm)→cal/cm², class, label]]
+function EPLOT(curves,D,marks,cap,dmin=305){
+  const dmax=Math.max(D*2,...marks.map(m=>m[0]*1.15)), X=d=>70+(d-dmin)/(dmax-dmin)*370;
+  let ymax=Math.max(...curves.map(c=>c[0](Math.max(dmin,D*0.6))))*1.1; if(!(ymax>0)) return "";
+  ymax=Math.max(ymax,1.5); const Y=e=>Math.max(24,195-e/ymax*170);
+  let b=P("M70 24V195H448","m")+P(`M70 ${Y(1.2).toFixed(1)}H448`,"dash m")+T(452,Y(1.2)+4,"1.2 cal/cm²","ts m","start");
+  const sx=NICE((dmax-dmin)/4); for(let d=Math.ceil(dmin/sx)*sx;d<=dmax;d+=sx) b+=P(`M${X(d).toFixed(1)} 195v5`,"m")+T(X(d).toFixed(1),212,fmt(d/1000,"",0)+" m","ts m");
+  const sy=NICE(ymax/3); for(let e=0;e<=ymax;e+=sy) b+=T(64,Y(e)+4,fmt(e,"",0),"ts m","end");
+  b+=T(66,18,"cal/cm²","ts m","start");
+  curves.forEach(([fn,c])=>{b+=P(curve(d=>Math.min(fn(d),ymax*2),Math.max(dmin,D*0.6),dmax,X,Y,160),c);});
+  const ed=curves[0][0](D); b+=P(`M${X(D).toFixed(1)} 195V${Y(ed).toFixed(1)}`,"dash a")+`<circle class="accf" cx="${X(D).toFixed(1)}" cy="${Y(ed).toFixed(1)}" r="5"/>`+T(X(D)+8,Y(ed)-6,`${fmt(ed,"cal/cm²",0)} at ${fmt(D,"mm",0)}`,"ts ta","start");
+  marks.forEach(([d,l])=>{if(d<=dmax)b+=`<circle class="dot" cx="${X(d).toFixed(1)}" cy="${Y(1.2).toFixed(1)}" r="4.5"/>`+T(X(d)-4,Y(1.2)-24,l,"ts","end")+P(`M${X(d).toFixed(1)} ${(Y(1.2)-6).toFixed(1)}V${(Y(1.2)-20).toFixed(1)}`,"thin");});
+  const leg=curves.filter(c=>c[2]); if(leg.length) b+=LEG(70,240,leg.map(c=>[c[1],c[2]]),270);
+  return FIG(520,leg.length?252:222,b,cap);
+}
+
+FIGS["arc-flash-ieee1584"]={
+  fig:FIG(520,228,[["VCB","vertical|in box",0,1,0],["VCBB","vertical|box + barrier",0,1,1],["HCB","horizontal|in box",1,1,0],["VOA","vertical|open air",0,0,0],["HOA","horizontal|open air",1,0,0]].map(([n,d,hor,box,bar],k)=>{
+    const x=12+k*102, cx=x+45; let s="";
+    if(box) s+=`<path class="w" d="M${x} 30H${x+90}V130H${x}"/>`+`<rect class="fs" x="${x}" y="30" width="90" height="100" opacity=".5"/>`;
+    if(hor) s+=[0,1,2].map(i=>P(`M${x+(box?0:8)} ${60+i*16}H${cx+12}`,"thick")).join("")+BOLT(cx+26,76);
+    else s+=[0,1,2].map(i=>P(`M${cx-18+i*18} 36V${bar?96:92}`,"thick")).join("")+(bar?`<rect class="dot" x="${cx-28}" y="96" width="56" height="7"/>`:"")+BOLT(cx,112);
+    if(!box) s+=P(`M${x} 140H${x+90}`,"dash m thin");
+    return s+T(cx,160,n,"tb")+T(cx,178,d.split("|")[0],"ts m")+T(cx,194,d.split("|")[1],"ts m");}).join("")+T(260,218,"→ the worker faces the open side of the box","ts m"),
+    "The five electrode configurations of IEEE 1584-2018. Horizontal conductors in a box (HCB) push the plasma towards the worker and give the highest energy."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const r0=p.Efn(p.D);
+    const cf=d=>{const r=p.Efn(d);return (p.wcRed?r.red.E:r.full.E)/4.184;}, cr=d=>{const r=p.Efn(d);return (p.wcRed?r.full.E:r.red.E)/4.184;};
+    const wc=p.wcRed?r0.red:r0.full;
+    return EPLOT([[cf,"a thick2",p.wcRed?"reduced arcing current (worst case)":"full arcing current (worst case)"],[cr,"dash",p.wcRed?"full arcing current":"reduced arcing current"]],p.D,[[wc.AFB,"boundary "+fmt(wc.AFB/1000,"m",0)]],
+      "Incident energy against distance. The arc flash boundary is where the curve crosses 1.2 cal/cm².");}
+};
+
+FIGS["arc-flash-lee"]={
+  fig:FIG(520,210,`<circle class="w dash m" cx="150" cy="105" r="45"/><circle class="w dash m" cx="150" cy="105" r="85"/>`+BOLT(150,105)+
+    [0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return AR(150+22*Math.cos(r),105+22*Math.sin(r),150+38*Math.cos(r),105+38*Math.sin(r),1);}).join("")+
+    AR(150,190,235,190,0,1)+T(192,205,"D","tb")+T(150,14,"energy spreads over a sphere","ts m")+
+    T(330,70,"E ∝ 1 / D²","tl","start")+T(330,100,"double the distance →","ts","start")+T(330,118,"one quarter of the energy","ts ta","start")+
+    T(330,150,"arc = point source at","ts m","start")+T(330,168,"maximum possible power","ts m","start"),
+    "Lee treats the arc as a point radiating its maximum power equally in all directions."),
+  dfig(v,res){const p=res.plot; if(!p) return "";
+    return EPLOT([[p.Efn,"a thick2"]],p.D,[[p.Db,"boundary "+fmt(p.Db/1000,"m",0)]],"Incident energy falls with the square of the distance.",100);}
+};
+
+FIGS["arc-flash-doughty"]={
+  fig:FIG(520,200,T(130,20,"Arc in open air","th")+BOLT(130,95)+[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return AR(130+22*Math.cos(r),95+22*Math.sin(r),130+48*Math.cos(r),95+48*Math.sin(r),0);}).join("")+
+    T(130,180,"radiates in all directions","ts m")+
+    T(390,20,"Arc in a 20 in cubic box","th")+P("M440 40H340V150H440","thick")+`<rect class="fs" x="340" y="40" width="100" height="110" opacity=".6"/>`+BOLT(375,95)+
+    [-20,-8,4,16].map(dy=>AR(392,95+dy,480,95+dy*1.6,1)).join("")+T(390,180,"focused out of the open side","ts ta"),
+    "The box reflects energy out through its opening, so a worker in front of it receives more energy than from the same arc in open air."),
+  dfig(v,res){const p=res.plot; if(!p) return "";
+    return EPLOT([[p.Efn,"a thick2",p.cfg==="box"?"in a box":"open air"],[p.Ofn,"dash",p.cfg==="box"?"open air":"in a box"]],p.D,[[p.Db,"boundary "+fmt(p.Db/1000,"m",0)]],"Incident energy against distance for the selected configuration (solid) and the other one (dashed).",300);}
+};
 
 /* =====================================================================
    RENDERING
