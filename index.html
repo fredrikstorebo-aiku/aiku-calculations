@@ -1218,6 +1218,127 @@ const SECTIONS = [
   tips:["Rate the capacitor for the voltage rise U<sub>C</sub> plus the harmonic voltage, and check rms current and peak voltage limits.","A filter absorbs harmonics from the whole network, not only from your load — check that it won't be overloaded by background distortion.","When several filters are used (5th, 7th, 11th), switch them on from the lowest order upwards and off in the reverse order.","A detuned capacitor bank (reactor without the aim of absorbing harmonics, tuned around h = 3.8–4.3) is the simpler option when only power factor correction without resonance is needed."]
 },
 
+/* ---------------- NEUTRAL GROUNDING ---------------- */
+{
+  id:"grounding-methods", g:"Neutral Grounding", t:"Grounding Methods & Charging Current",
+  kw:"system grounding earthing neutral isolated ungrounded it solidly grounded resistance reactance resonant charging current capacitance earth fault ieee 142",
+  intro:"Compare the ways a system neutral can be connected to earth, and calculate the capacitive charging current that decides how an earth fault behaves.",
+  f:[
+    ["I<sub>C</sub> = 3 · ω · C<sub>0</sub> · U<sub>ph</sub> = √3 · ω · C<sub>0</sub> · U","Capacitive earth-fault (charging) current of an isolated system"],
+    ["C<sub>0</sub> = c′ · ℓ + C<sub>equipment</sub>","Total phase-to-earth capacitance per phase"],
+    ["X<sub>C0</sub> = 1 / (ω · C<sub>0</sub>) &nbsp;&nbsp;&nbsp; U<sub>ph</sub> = U / √3","Capacitive reactance per phase and phase-to-earth voltage"],
+    ["U<sub>healthy</sub> = √3 · U<sub>ph</sub> = U","Healthy phases rise to line voltage during an earth fault (non-solidly grounded systems)"]
+  ],
+  vars:[["I<sub>C</sub>","Total capacitive charging current = earth-fault current of an isolated system (3I<sub>C0</sub>)","A"],["C<sub>0</sub>","Phase-to-earth capacitance per phase, whole galvanically connected system","F"],["c′","Cable capacitance phase-to-earth per km (from cable data)","µF/km"],["ℓ","Total cable length","km"],["ω","Angular frequency, 2πf","rad/s"],["U","Line-to-line voltage","V"],["U<sub>ph</sub>","Phase-to-earth voltage","V"],["X<sub>C0</sub>","Capacitive reactance per phase to earth","Ω"]],
+  calc:{
+    hint:"Add up all cables and equipment that are galvanically connected (same transformer secondary).",
+    inputs:[
+      {k:"U",label:"System voltage U",unit:"V",def:690},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"cp",label:"Cable capacitance c′",unit:"µF/km",p:false,def:0.5,hint:"Per phase to earth; typically 0.2–0.8 µF/km for screened cables"},
+      {k:"len",label:"Total cable length ℓ",unit:"km",p:false,def:2},
+      {k:"Ce",label:"Equipment capacitance",unit:"µF",p:false,opt:1,def:1,hint:"Motors, filters, surge capacitors — per phase"}
+    ],
+    compute(v){
+      const w=PI2*v.f, C0=(v.cp*v.len+(v.Ce||0))*1e-6; if(!(C0>0)) fail("Total capacitance must be greater than zero.");
+      const Uph=v.U/SQ3, Ic=3*w*C0*Uph;
+      const out=[{l:"Total C<sub>0</sub> per phase",v:C0,u:"F"},{l:"Phase-to-earth voltage U<sub>ph</sub>",v:Uph,u:"V"},{l:"X<sub>C0</sub> per phase",v:1/(w*C0),u:"Ω"},
+        {l:"Charging current I<sub>C</sub> (isolated system earth fault)",v:Ic,u:"A",b:1},
+        {l:"High-resistance grounding: resistor current ≥",v:Ic,u:"A"},{l:"High-resistance grounding: resistor R ≤",v:Uph/Ic,u:"Ω"},
+        {l:"Petersen coil for full compensation",v:1/(3*w*w*C0),u:"H"},{l:"Healthy-phase voltage during earth fault",v:v.U,u:"V"}];
+      out.plot={U:v.U,Uph,Ic};
+      return out;
+    }
+  },
+  ex:`<p>690 V system with 2 km of cable at 0.5 µF/km plus 1 µF of motor and filter capacitance: C<sub>0</sub> = 2 µF per phase. I<sub>C</sub> = 3 · 2π·50 · 2·10⁻⁶ · 398 V ≈ <b>0.75 A</b>. A high-resistance grounding resistor must therefore pass at least 0.75 A, i.e. R ≤ 398 / 0.75 ≈ 530 Ω.</p>`,
+  text:`<p>The way the transformer or generator neutral is connected to earth decides what happens at the first earth fault — the most common fault in any system.</p>
+  <table><tr><th>Method</th><th>Earth-fault current</th><th>Transient overvoltage</th><th>Keep running after 1st fault?</th></tr>
+  <tr><td><b>Isolated / ungrounded</b> (IT)</td><td>Small: I<sub>C</sub></td><td>High risk with intermittent (arcing) faults</td><td>Yes — alarm, locate fault</td></tr>
+  <tr><td><b>High-resistance</b> (HRG)</td><td>√(I<sub>R</sub>² + I<sub>C</sub>²), typically &lt; 10 A at LV</td><td>Limited when I<sub>R</sub> ≥ I<sub>C</sub></td><td>Yes — alarm, locate fault</td></tr>
+  <tr><td><b>Low-resistance</b> (LRG)</td><td>Limited, typically 100 – 1000 A</td><td>Low</td><td>No — trips selectively</td></tr>
+  <tr><td><b>Resonant</b> (Petersen coil)</td><td>Very small residual current</td><td>Low; arcs self-extinguish</td><td>Yes, for a limited time</td></tr>
+  <tr><td><b>Solid</b> (TN, effectively grounded)</td><td>High, close to the three-phase fault current</td><td>Lowest</td><td>No — trips immediately</td></tr></table>
+  <p>In every method except solid grounding, the earth-fault current is set by the <b>phase-to-earth capacitance</b> of the cables and equipment. During a fault on one phase, that phase is at earth potential, the neutral shifts to the full phase voltage, and the two healthy phases rise to line voltage. Their capacitances then drive the charging current I<sub>C</sub> back through the fault.</p>
+  <p>IEEE Std 142 (Green Book) gives the design guidance for industrial and commercial grounding; IEC 60364 describes the low-voltage earthing systems TN, TT and IT.</p>`,
+  tips:["Measure the charging current on existing systems if possible — calculations easily miss motor windings, surge capacitors and filter capacitors.","Insulation in non-solidly grounded systems must withstand line voltage to earth for the duration of the fault.","An ungrounded system with an undetected first fault becomes a phase-to-phase fault at the second fault — locate and clear the first fault quickly."]
+},
+{
+  id:"ngr-sizing", g:"Neutral Grounding", t:"Neutral Grounding Resistor (NGR)",
+  kw:"neutral grounding resistor ngr high resistance low resistance hrg lrg sizing ohm watt time rating earth fault current ieee 142",
+  intro:"Size a neutral grounding resistor for high- or low-resistance grounding: resistance, fault current, power and energy rating.",
+  f:[
+    ["R = U<sub>ph</sub> / I<sub>R</sub> &nbsp;&nbsp;&nbsp; U<sub>ph</sub> = U / √3","Resistance for a chosen resistor current"],
+    ["I<sub>f</sub> = √(I<sub>R</sub><sup>2</sup> + I<sub>C</sub><sup>2</sup>)","Total earth-fault current: resistive and capacitive parts are 90° apart"],
+    ["I<sub>R</sub> ≥ I<sub>C</sub> &nbsp;&nbsp;&nbsp; (R<sub>0</sub> ≤ X<sub>C0</sub>)","High-resistance grounding rule to limit transient overvoltages"],
+    ["P = U<sub>ph</sub> · I<sub>R</sub> = I<sub>R</sub><sup>2</sup> · R &nbsp;&nbsp;&nbsp; W = P · t","Resistor power during a fault and energy for the time rating"]
+  ],
+  vars:[["R","Neutral grounding resistance","Ω"],["U","System line-to-line voltage","V"],["U<sub>ph</sub>","Phase-to-earth voltage = voltage across the NGR during a bolted earth fault","V"],["I<sub>R</sub>","Resistor (let-through) current","A"],["I<sub>C</sub>","System capacitive charging current","A"],["I<sub>f</sub>","Total earth-fault current","A"],["R<sub>0</sub>, X<sub>C0</sub>","Zero-sequence resistance (3R) and capacitive reactance","Ω"],["P","Resistor power during the fault","W"],["W","Energy absorbed during the rated time","J"],["t","Time rating of the resistor (e.g. 10 s, continuous)","s"]],
+  calc:{
+    hint:"For high-resistance grounding choose I<sub>R</sub> ≥ I<sub>C</sub>. For low-resistance grounding choose I<sub>R</sub> for selective protection, often 100–1000 A.",
+    inputs:[
+      {k:"type",label:"Type",type:"select",options:[["hrg","High-resistance (alarm, continuous)"],["lrg","Low-resistance (trip)"]],def:"hrg"},
+      {k:"U",label:"System voltage U",unit:"V",def:690},
+      {k:"Ic",label:"Charging current I<sub>C</sub>",unit:"A",def:0.75,hint:"From the Grounding Methods calculator"},
+      {k:"Ir",label:"Resistor current I<sub>R</sub>",unit:"A",def:2},
+      {k:"t",label:"Time rating",type:"select",options:[["10","10 seconds"],["60","1 minute"],["600","10 minutes"],["0","Continuous"]],def:"0"}
+    ],
+    compute(v){
+      if(!(v.U>0&&v.Ir>0&&v.Ic>=0)) fail("Enter positive values.");
+      const Uph=v.U/SQ3, R=Uph/v.Ir, If=Math.hypot(v.Ir,v.Ic), Pw=Uph*v.Ir, t=+v.t, ok=v.Ir>=v.Ic;
+      const out=[{l:"Resistance R",v:R,u:"Ω",b:1},{l:"Resistor voltage rating (U<sub>ph</sub>)",v:Uph,u:"V"},{l:"Total earth-fault current I<sub>f</sub>",v:If,u:"A",b:1},
+        {l:"I<sub>R</sub> / I<sub>C</sub>",v:v.Ic>0?`${fmt(v.Ir/v.Ic,"",0)} — ${ok?"✓ I_R ≥ I_C":"✗ below I_C: risk of transient overvoltage"}`.replace(/I_R/g,"IR").replace(/I_C/g,"IC"):"—"},
+        {l:"Power during fault",v:Pw,u:"W"},{l:t>0?`Energy for ${t} s`:"Rating",v:t>0?fmt(Pw*t,"J"):"continuous at "+fmt(Pw,"W")}];
+      if(v.type==="hrg"&&v.U<=1000&&v.Ir>10) out.push({l:"⚠ Note",v:"LV high-resistance grounding is normally limited to about 10 A so the fault can be left in service"});
+      if(v.type==="lrg"&&v.Ir<50) out.push({l:"⚠ Note",v:"Low-resistance grounding normally uses 100 A or more for reliable selective tripping"});
+      out.plot={Ir:v.Ir,Ic:v.Ic,If};
+      return out;
+    }
+  },
+  ex:`<p><b>HRG, 690 V:</b> I<sub>C</sub> = 0.75 A, choose I<sub>R</sub> = 2 A. R = 398 / 2 ≈ <b>199 Ω</b>, I<sub>f</sub> = √(2² + 0.75²) ≈ 2.14 A, continuous power ≈ 800 W.</p><p><b>LRG, 11 kV:</b> I<sub>R</sub> = 400 A gives R = 6351 / 400 ≈ <b>15.9 Ω</b>, 2.54 MW during the fault and 25.4 MJ for a 10 s rating.</p>`,
+  text:`<p>A neutral grounding resistor (NGR) connects the transformer or generator star point to earth through a resistance chosen to limit the earth-fault current.</p>
+  <p><b>High-resistance grounding</b> limits the current to a few amperes — just above the charging current — so the system can keep running with one earth fault while the fault is located. The resistive current must be at least as large as the capacitive current so that the system capacitance can discharge through the resistor between arc re-strikes; otherwise intermittent faults can build up overvoltages of several times normal.</p>
+  <p><b>Low-resistance grounding</b> limits the current to hundreds of amperes — enough for earth-fault relays to trip selectively, but low enough to reduce damage, especially in motor and generator windings. It is common in medium-voltage industrial systems.</p>
+  <p>The resistor sees the full phase-to-earth voltage during a bolted fault. Its rating is defined by current, voltage and time (10 s, 1 min, 10 min or continuous); high-resistance resistors are rated continuous because the fault may stay in service.</p>`,
+  tips:["Where there is no accessible neutral (delta windings), create one with a zig-zag or star–delta grounding transformer.","Monitor the NGR: an open resistor turns a resistance-grounded system into an ungrounded one without anyone noticing.","For generators, low-resistance grounding is often combined with a high-resistance stage to limit stator damage."]
+},
+{
+  id:"petersen-coil", g:"Neutral Grounding", t:"Resonant Grounding (Petersen Coil)",
+  kw:"petersen coil arc suppression coil resonant grounding compensated network detuning residual current earth fault neutralizer",
+  intro:"Size an arc suppression (Petersen) coil that cancels the capacitive earth-fault current, and find the remaining residual fault current.",
+  f:[
+    ["I<sub>C</sub> = 3 · ω · C<sub>0</sub> · U<sub>0</sub> &nbsp;&nbsp;&nbsp; I<sub>L</sub> = U<sub>0</sub> / (ω · L)","Capacitive current of the network and inductive current of the coil"],
+    ["L = 1 / (3 · ω<sup>2</sup> · C<sub>0</sub>)","Coil inductance for exact resonance (I<sub>L</sub> = I<sub>C</sub>)"],
+    ["v = (I<sub>C</sub> − I<sub>L</sub>) / I<sub>C</sub>","Detuning — negative v means over-compensated (I<sub>L</sub> > I<sub>C</sub>)"],
+    ["I<sub>res</sub> = √(I<sub>W</sub><sup>2</sup> + (I<sub>C</sub> − I<sub>L</sub>)<sup>2</sup>) = I<sub>C</sub> · √(d<sup>2</sup> + v<sup>2</sup>)","Residual current in the fault: resistive (loss) part plus the uncompensated reactive part"]
+  ],
+  vars:[["I<sub>C</sub>","Capacitive earth-fault current of the network","A"],["I<sub>L</sub>","Inductive current of the coil at full neutral displacement","A"],["U<sub>0</sub>","Phase-to-earth voltage, U / √3","V"],["C<sub>0</sub>","Phase-to-earth capacitance per phase of the whole network","F"],["L","Coil inductance","H"],["ω","Angular frequency, 2πf","rad/s"],["v","Detuning (off-resonance degree)","%"],["d","Damping: network loss current as a fraction of I<sub>C</sub>","%"],["I<sub>W</sub>","Resistive (watt-metric) current, d · I<sub>C</sub>","A"],["I<sub>res</sub>","Residual current in the fault","A"]],
+  calc:{
+    inputs:[
+      {k:"U",label:"Network voltage U",unit:"V",def:"22k"},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"C0",label:"C<sub>0</sub> per phase (whole network)",unit:"F",def:"8µ"},
+      {k:"v",label:"Detuning v",unit:"%",p:false,def:-5,hint:"Negative = over-compensated (usual)"},
+      {k:"d",label:"Damping d",unit:"%",p:false,def:3,hint:"Network losses; typically 2–6 % for cable networks"}
+    ],
+    compute(v){
+      if(!(v.C0>0&&v.U>0)) fail("Enter positive values.");
+      const w=PI2*v.f, U0=v.U/SQ3, Ic=3*w*v.C0*U0, IL=Ic*(1-v.v/100), Ires=Ic*Math.hypot(v.d/100,v.v/100);
+      if(!(IL>0)) fail("Detuning must be below +100 %.");
+      const out=[{l:"Phase-to-earth voltage U<sub>0</sub>",v:U0,u:"V"},{l:"Capacitive earth-fault current I<sub>C</sub>",v:Ic,u:"A",b:1},
+        {l:"Coil for exact resonance",v:1/(3*w*w*v.C0),u:"H"},{l:"Coil setting L",v:U0/(w*IL),u:"H",b:1},{l:"Coil current I<sub>L</sub>",v:IL,u:"A"},
+        {l:"Coil rating (U<sub>0</sub> · I<sub>L</sub>)",v:U0*IL,u:"var"},{l:"Residual fault current I<sub>res</sub>",v:Ires,u:"A",b:1},
+        {l:"Reduction vs. isolated network",v:Ic/Ires,u:"×",e:0},{l:"Compensation",v:v.v<0?"over-compensated":v.v>0?"under-compensated":"exactly tuned"}];
+      out.plot={Ic,d:v.d/100,v:v.v/100,Ires};
+      return out;
+    }
+  },
+  ex:`<p>22 kV cable network with C<sub>0</sub> = 8 µF per phase: U<sub>0</sub> = 12.7 kV and I<sub>C</sub> = 3 · 314 · 8·10⁻⁶ · 12 702 ≈ <b>95.8 A</b>. Exact compensation needs L = 0.422 H. Set 5 % over-compensated (I<sub>L</sub> ≈ 100.6 A, L ≈ 0.402 H, coil about 1.28 Mvar). With 3 % damping the residual fault current is 95.8 · √(0.03² + 0.05²) ≈ <b>5.6 A</b> — about 17 times smaller than in the isolated network.</p>`,
+  text:`<p>A Petersen coil is an adjustable reactor between the neutral (or a grounding transformer) and earth. During an earth fault the neutral rises to the phase voltage, the coil drives an inductive current through the fault, and it is opposite in phase to the capacitive current from the healthy phases. Tuned close to resonance, the two cancel and only a small residual current — mainly the resistive losses — remains.</p>
+  <p>With such a small current, arcing earth faults extinguish by themselves, and the voltage across the fault recovers slowly, so the arc does not re-strike. Many transient faults (on overhead lines, for example) clear without any interruption, and the network can often run with a permanent earth fault while it is located.</p>
+  <p>Compensated networks are common in medium-voltage distribution in large parts of Europe. The coil is usually adjusted automatically as the network changes, and set slightly <b>over-compensated</b>, so that disconnecting cable sections (which reduces I<sub>C</sub>) moves the tuning away from, not towards, an unwanted series resonance with the network asymmetry.</p>`,
+  tips:["Earth-fault detection in compensated networks needs special methods (wattmetric, transient, admittance-based), because the fault current is small and almost resistive.","A parallel resistor is often switched in briefly during a fault to increase the active current and help directional relays.","Network asymmetry together with near-resonant tuning can give a significant neutral voltage even without a fault — watch the displacement voltage."]
+},
+
 /* ---------------- ENERGY ---------------- */
 {
   id:"energy-cost", g:"Energy", t:"Energy Use & Cost",
@@ -1921,6 +2042,62 @@ FIGS["harmonic-filter"]={
     const curves=[[Zf,"a thick2","filter alone"]]; const marks=[[p.hn,`h_n = ${p.hn}`,Zf]];
     if(p.Xs){curves.push([Zsys,"thick2","system + filter"],[Zs,"dash m","supply only"]); const hp=Math.sqrt(p.Xc/(p.Xs+p.Xl)); marks.push([hp,`new resonance ${fmt(hp,"",0)}`,Zsys]);}
     return ZPLOT(curves,15,marks,"Impedance against harmonic order (log scale): a deep notch at the tuning order, and a new parallel resonance just below it.");}
+};
+
+/* ---- Neutral grounding figures ---- */
+const GND=(x,y)=>P(`M${x} ${y}v8M${x-12} ${y+8}h24M${x-7} ${y+13}h14M${x-3} ${y+18}h6`);
+const STAR=(cx,cy,r=26)=>P(`M${cx} ${cy}V${cy-r}M${cx} ${cy}L${cx-r*0.87} ${cy+r*0.5}M${cx} ${cy}L${cx+r*0.87} ${cy+r*0.5}`,"thick2")+DOT(cx,cy);
+// Network sketch: star source, three phases, capacitances to earth, earth fault on L3, neutral element
+function NETFIG(elem,labs,cap){
+  let b=`<rect class="w bg" x="28" y="26" width="84" height="88" rx="6"/>`+STAR(70,74,20)+T(70,128,"","ts")+
+    P("M112 40H470M112 70H470M112 100H470")+T(48,40,"","ts")+P("M70 114V186")+T(36,108,"N","ts m","start");
+  [40,70,100].forEach((y,k)=>b+=T(482,y+4,"L"+(k+1),"ts m","start"));
+  [330,370,410].forEach((x,k)=>{const y=[40,70,100][k]; b+=P(`M${x} ${y}V150`,"thin")+DOT(x,y)+CV(x,150)+P(`M${x} 156V178`,"thin");});
+  b+=P("M310 178H430","thin")+GND(370,178)+T(400,212,"phase-to-earth capacitance C₀","ts m");
+  b+=P("M250 100V140")+BOLT(250,155)+P("M250 172V178")+GND(250,178)+T(232,160,"earth fault","ts ta","end");
+  b+=elem+GND(70,186);
+  return FIG(520,222,b+labs,cap);
+}
+
+FIGS["grounding-methods"]={
+  fig:FIG(520,215,[["Isolated","small (I_C)",""],["Solid","high (kA)","solid"],["Resistance","limited","R"],["Resonant","very small","L"]].map(([n,c,el],k)=>{
+    const cx=70+k*125, cy=60; let b=STAR(cx,cy,24);
+    if(el==="solid") b+=P(`M${cx} ${cy}V128`)+GND(cx,128);
+    else if(el==="R") b+=P(`M${cx} ${cy}V128`)+RV(cx,98)+GND(cx,128);
+    else if(el==="L") b+=P(`M${cx} ${cy}V128`)+LV(cx,98)+GND(cx,128);
+    else b+=P(`M${cx} ${cy}V78`)+T(cx,100,"no","ts m")+T(cx,114,"connection","ts m")+GND(cx,128);
+    return b+T(cx,168,n,"tb")+T(cx,188,"earth-fault current:","ts m")+T(cx,204,c,"ts ta");}).join(""),
+    "Four ways of connecting the neutral to earth. Reactance grounding and HRG/LRG are variations of the last two."),
+  dfig(v,res){const p=res.plot; if(!p) return "";
+    const cx=140, cy=115, r=78, pt=a=>[cx+r*Math.cos(a*Math.PI/180), cy-r*Math.sin(a*Math.PI/180)], A=pt(90), B=pt(-30), C=pt(210);
+    let b=`<path class="w fs" d="M${A[0]} ${A[1]}L${B[0].toFixed(1)} ${B[1].toFixed(1)}L${C[0].toFixed(1)} ${C[1].toFixed(1)}Z"/>`+
+      [A,B,C].map((q,k)=>DOT(q[0],q[1])+T(q[0]+(k===0?0:k===1?12:-12),q[1]+(k===0?-10:18),["L1 = earth","L2","L3"][k],k===0?"ts ta":"ts",k===0?"middle":k===1?"start":"end")).join("")+
+      `<path class="w a thick2" d="M${A[0]} ${A[1]}L${B[0].toFixed(1)} ${B[1].toFixed(1)}" marker-end="url(#ara)"/><path class="w a thick2" d="M${A[0]} ${A[1]}L${C[0].toFixed(1)} ${C[1].toFixed(1)}" marker-end="url(#ara)"/>`+
+      P(`M${A[0]} ${A[1]}L${cx} ${cy}`,"dash")+DOT(cx,cy)+T(cx+8,cy+4,"N","ts","start")+T(cx+8,(A[1]+cy)/2+4,"U_N","ts","start");
+    const lines=[["Fault on L1:",""],["L2, L3 to earth",fmt(p.U,"V")],["Neutral to earth",fmt(p.Uph,"V")],["Normal phase–earth",fmt(p.Uph,"V")],["Fault current I_C",fmt(p.Ic,"A")]];
+    b+=lines.map(([a,c],k)=>T(300,48+k*26,a,k===0?"ts m":"ts","start")+T(480,48+k*26,c,k===4?"ts ta":"ts","end")).join("");
+    return FIG(520,215,b,"Voltage phasors during an earth fault on L1 in an isolated system: earth moves to L1, so L2 and L3 rise to line voltage.");}
+};
+
+FIGS["ngr-sizing"]={
+  fig:NETFIG(RV(70,150),AR(120,190,210,190,1)+T(165,182,"I_f","ts ta")+T(90,154,"NGR","ts","start")+T(90,170,"R","tb","start"),
+    "The fault current returns to the neutral through the NGR (resistive part I_R) and through the healthy phases' capacitances (capacitive part I_C)."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const mx=Math.max(p.Ir,p.Ic)||1, s=Math.min(260/p.Ir,120/Math.max(p.Ic,1e-9)), ox=120, oy=170, x=ox+p.Ir*s, y=oy-p.Ic*s;
+    return FIG(520,215,`<path class="w fs" d="M${ox} ${oy}L${x.toFixed(1)} ${oy}L${x.toFixed(1)} ${y.toFixed(1)}Z"/>`+P(`M${ox} ${oy}H${x.toFixed(1)}`,"a thick2")+P(`M${x.toFixed(1)} ${oy}V${y.toFixed(1)}`,"thick2")+P(`M${ox} ${oy}L${x.toFixed(1)} ${y.toFixed(1)}`,"thick2")+
+      T((ox+x)/2,oy+22,`I_R = ${fmt(p.Ir,"A")} (resistor)`,"ts ta")+T(x+10,(oy+y)/2+4,`I_C = ${fmt(p.Ic,"A")}`,"ts","start")+T((ox+x)/2-12,(oy+y)/2-6,`I_f = ${fmt(p.If,"A")}`,"ts","end"),
+      p.Ir>=p.Ic?"The resistive part is at least as large as the capacitive part — transient overvoltages are limited.":"The resistive part is smaller than the capacitive part — increase I_R (lower R) to control overvoltages.");}
+};
+
+FIGS["petersen-coil"]={
+  fig:NETFIG(LV(70,150),AR(108,186,200,186,1)+T(154,180,"I_L","ts ta")+AR(322,186,272,186,0)+T(298,180,"I_C","ts")+T(90,150,"Petersen","ts","start")+T(90,166,"coil","ts","start"),
+    "During an earth fault the coil drives an inductive current I_L through the fault, opposite to the capacitive current I_C from the healthy phases."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const X=x=>70+(x+0.4)/0.8*400, ym=p.Ic*0.45, Y=i=>Math.max(24,190-i/ym*165), f=x=>p.Ic*Math.hypot(p.d,x);
+    let b=P("M70 24V190H476","m")+P(`M${X(0)} 24V190`,"dash m thin")+[-0.4,-0.2,0,0.2,0.4].map(x=>T(X(x),206,(x*100>0?"+":"")+Math.round(x*100)+" %","ts m")).join("")+
+      T(X(-0.38),36,"← over-compensated","ts m","start")+T(X(0.38),36,"under-compensated →","ts m","end")+T(64,190,"0","ts m","end")+
+      P(curve(f,-0.4,0.4,X,Y),"a thick2")+`<circle class="accf" cx="${X(Math.max(-0.4,Math.min(0.4,p.v))).toFixed(1)}" cy="${Y(p.Ires).toFixed(1)}" r="5"/>`+
+      T(X(Math.max(-0.4,Math.min(0.4,p.v)))+(p.v>0.1?-8:8),Y(p.Ires)-10,`I_res = ${fmt(p.Ires,"A")}`,"ts ta",p.v>0.1?"end":"start")+
+      T(64,Y(p.Ic*0.4)+4,fmt(p.Ic*0.4,"A"),"ts m","end")+T(476,222,`isolated network would give I_C = ${fmt(p.Ic,"A")}`,"ts m","end");
+    return FIG(520,230,b,"Residual fault current against detuning. The minimum at exact tuning is set by the network losses (damping).");}
 };
 
 
