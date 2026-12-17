@@ -124,6 +124,35 @@ th{font-weight:600;color:var(--muted);font-size:.8rem;text-transform:uppercase;l
 .err{color:var(--err);font-size:.93rem}
 
 .ex{background:var(--soft-accent);border-radius:10px;padding:14px 18px;margin:18px 0}
+/* Figures */
+.fig{margin:20px 0;padding:14px 12px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:center}
+.calc .fig{margin:16px 0 0;border-style:dashed}
+.fig svg{width:100%;max-width:580px;height:auto;color:var(--text);overflow:visible}
+.fig figcaption{font-size:.83rem;color:var(--muted);margin-top:6px;line-height:1.45}
+.fig .w{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.fig .bg{fill:var(--panel)}
+.fig .fs{fill:var(--soft-accent)}
+.fig .nb{fill:var(--panel);stroke:none}
+.fig .a{stroke:var(--accent)}
+.fig .w.m{stroke:var(--muted)}
+.fig .thin{stroke-width:1.2}
+.fig .thick{stroke-width:4}
+.fig .thick2{stroke-width:2.6}
+.fig .bus{stroke-width:6}
+.fig .dash{stroke-dasharray:6 5}
+.fig .dot{fill:currentColor}
+.fig .accf{fill:var(--accent)}
+.fig .mk{fill:currentColor}
+.fig .mka{fill:var(--accent)}
+.fig text{fill:currentColor;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
+.fig text.ts{font-size:12.5px}
+.fig text.tb{font:italic 17px "Cambria Math","Times New Roman",serif}
+.fig text.tm{font:16px "Cambria Math","Times New Roman",serif}
+.fig text.tl{font:600 22px "Cambria Math","Times New Roman",serif}
+.fig text.th{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;fill:var(--muted)}
+.fig text.m{fill:var(--muted)}
+.fig text.ta{fill:var(--accent);font-weight:600}
+.fig .sb{font-size:.72em}
 .ex strong{display:block;margin-bottom:4px}
 textarea.notes{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:10px 12px;resize:vertical;outline:none}
 textarea.notes:focus{border-color:var(--accent)}
@@ -873,7 +902,7 @@ const SECTIONS = [
       const Iac=t=>v.n*iac(t)+iacM(t), Idc=t=>v.n*idc(t)+idcM(t), h=1/(2*v.f);
       const ip=Math.SQRT2*Iac(h)+Idc(h);
       const tl=[0.01,0.05,0.1].map(t=>`${fmt(t*1000,"",0)} ms: ${fmt(Iac(t),"A")}`).join(" · ");
-      return [
+      const out=[
         {l:"Generator rated current I<sub>r</sub> (each)",v:In,u:"A"},
         {l:"E″<sub>q0</sub> / E′<sub>q0</sub>",v:fmt(es,"",0)+" / "+fmt(et,"",0)+" p.u."},
         {l:"I″<sub>kd</sub> per generator",v:Is,u:"A"},
@@ -888,6 +917,8 @@ const SECTIONS = [
         {l:"Asymmetric rms at t, √(I<sub>ac</sub>² + i<sub>dc</sub>²)",v:Math.hypot(Iac(v.t),Idc(v.t)),u:"A"},
         {l:"I<sub>ac</sub> over time",v:tl}
       ];
+      out.plot={Iac,Idc,f:v.f,t:v.t,ip};   // used by the live waveform figure
+      return out;
     }
   },
   text:`<p>Ship and offshore power systems are fed by local generators, so faults are always <b>near to generator</b>. The AC component decays over the first few hundred milliseconds as the machine passes from its subtransient to its transient state, while the AVR tries to hold up the steady-state current. IEC 60909's constant-AC assumption doesn't fit this, and IEC 61363-1 instead calculates the current as a function of time.</p>
@@ -1029,6 +1060,223 @@ const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const strip = s => String(s||"").replace(/<[^>]+>/g," ");
 
 /* =====================================================================
+   FIGURES — one diagram per section, keyed by section id.
+   fig:  static SVG shown under the formulas.
+   dfig: function(inputs, results) → SVG, redrawn live in the calculator.
+   Small drawing helpers below build circuit symbols (IEC style).
+   ===================================================================== */
+const DEFS=`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" class="mk"/></marker><marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" class="mka"/></marker></defs>`;
+const FIG=(w,h,body,cap)=>`<figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img">${DEFS}${body}</svg>${cap?`<figcaption>${cap.replace(SUBS,"$1<sub>$2</sub>")}</figcaption>`:""}</figure>`;
+const P=(d,c="")=>`<path class="w ${c}" d="${d}"/>`;
+const SB=(s,sub)=>`${s}<tspan class="sb" dy="4">${sub}</tspan><tspan dy="-4">\u200b</tspan>`;
+const SUBS=/([A-Za-z]+)_([A-Za-z0-9]+)/g;   // "U_ph" in labels → U with subscript ph
+const T=(x,y,s,c="",a="middle")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${String(s).replace(SUBS,(m,a1,b1)=>SB(a1,b1))}</text>`;
+const AR=(x1,y1,x2,y2,acc,both)=>{const m=`url(#${acc?"ara":"ar"})`;return `<path class="w${acc?" a":""}" d="M${x1} ${y1}L${x2} ${y2}" marker-end="${m}"${both?` marker-start="${m}"`:""}/>`;};
+const DOT=(x,y)=>`<circle class="dot" cx="${x}" cy="${y}" r="3.5"/>`;
+const OC=(x,y)=>`<circle class="w bg" cx="${x}" cy="${y}" r="4"/>`;
+const RH=(x,y)=>`<rect class="w bg" x="${x-20}" y="${y-8}" width="40" height="16"/>`;
+const RV=(x,y)=>`<rect class="w bg" x="${x-8}" y="${y-20}" width="16" height="40"/>`;
+const RR=(x,y,a)=>`<rect class="w bg" x="${x-18}" y="${y-7}" width="36" height="14" transform="rotate(${a} ${x} ${y})"/>`;
+const ZB=(x,y,s)=>`<rect class="w bg" x="${x-28}" y="${y-10}" width="56" height="20"/>`+T(x,y+5,s,"ts");
+const CH=(x,y)=>`<rect class="nb" x="${x-5}" y="${y-16}" width="10" height="32"/>`+P(`M${x-5} ${y-14}V${y+14}M${x+5} ${y-14}V${y+14}`);
+const LH=(x,y)=>`<rect class="nb" x="${x-25}" y="${y-9}" width="50" height="12"/>`+P(`M${x-24} ${y}a6 6 0 0 1 12 0a6 6 0 0 1 12 0a6 6 0 0 1 12 0a6 6 0 0 1 12 0`);
+const BAT=(x,y)=>`<rect class="nb" x="${x-16}" y="${y-6}" width="32" height="12"/>`+P(`M${x-15} ${y-5}H${x+15}`)+P(`M${x-7} ${y+5}H${x+7}`,"thick")+T(x+20,y-8,"+","ts","start");
+const ACS=(x,y,lab)=>`<circle class="w bg" cx="${x}" cy="${y}" r="18"/>`+(lab?T(x,y+5,lab,"tb"):P(`M${x-10} ${y}q5 -10 10 0t10 0`));
+const MACH=(x,y,l)=>`<circle class="w bg" cx="${x}" cy="${y}" r="20"/>`+T(x,y+2,l,"tb")+P(`M${x-6} ${y+10}q3 -4 6 0t6 0`,"thin");
+const BOLT=(x,y)=>`<path class="accf" d="M${x+5} ${y-17}L${x-7} ${y+2}H${x+1}L${x-5} ${y+17}L${x+9} ${y-4}H${x+1}L${x+7} ${y-17}Z"/>`;
+function curve(fn,x0,x1,X,Y,n=200){let d="";for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n,y=fn(x);d+=(i?"L":"M")+X(x).toFixed(1)+" "+Y(y).toFixed(1);}return d;}
+const DEG=r=>r*180/Math.PI;
+const LEG=(x,y,items)=>items.map(([c,l],k)=>P(`M${x+k*150} ${y}h26`,c)+T(x+k*150+32,y+4,l,"ts","start")).join("");
+
+const FIGS={
+"ohms-law":{fig:FIG(520,200,
+  P("M70 40H300V172H70Z")+BAT(70,106)+RV(300,106)+AR(160,40,212,40,1)+T(186,28,"I","ta")+
+  T(40,111,"V","tb")+T(322,111,"R","tb","start")+
+  P("M430 28L360 172H500Z")+P("M386 118H474M430 118V172")+T(430,98,"V","tl")+T(402,156,"I","tl")+T(458,156,"R","tl"),
+  "Left: a voltage V drives current I through resistance R. Right: cover the quantity you want — V = I·R, I = V/R, R = V/I.")},
+
+"resistors":{fig:FIG(520,280,
+  T(20,22,"Series","th","start")+P("M40 58H480")+RH(140,58)+RH(260,58)+RH(380,58)+T(140,40,"R₁")+T(260,40,"R₂")+T(380,40,"R₃")+DOT(40,58)+DOT(480,58)+
+  T(260,96,"R = R₁ + R₂ + R₃","tm")+
+  T(20,130,"Parallel","th","start")+P("M40 195H170M350 195H480M170 155V235M350 155V235")+
+  [155,195,235].map((y,i)=>P(`M170 ${y}H350`)+RH(260,y)+T(214,y-6,"R"+"₁₂₃"[i],"ts")).join("")+DOT(40,195)+DOT(480,195)+DOT(170,195)+DOT(350,195)+
+  T(260,270,"1/R = 1/R₁ + 1/R₂ + 1/R₃","tm"),
+  "Series: the same current flows through all resistors. Parallel: all resistors see the same voltage.")},
+
+"voltage-divider":{fig:FIG(520,225,
+  P("M70 30H260V200H70Z")+BAT(70,115)+RV(260,72)+RV(260,158)+DOT(260,115)+P("M260 115H400M260 200H400")+OC(400,115)+OC(400,200)+
+  AR(440,195,440,120,1)+T(452,163,SB("V","out"),"ta","start")+T(28,120,SB("V","in"),"tb")+
+  T(280,77,"R₁","tb","start")+T(280,163,"R₂","tb","start")+AR(140,30,192,30,1)+T(166,20,"I","ta"),
+  "The output is taken across R₂. The same current flows through R₁ and R₂ (when nothing is connected to the output).")},
+
+"conductor-resistance":{fig:FIG(520,185,
+  P("M110 50H400M110 120H400")+`<ellipse class="w fs" cx="110" cy="85" rx="14" ry="35"/>`+P("M400 50A14 35 0 0 1 400 120")+
+  T(110,38,"A (area)","ts")+T(255,90,"ρ (material)","tm")+AR(120,152,400,152,0,1)+T(260,174,"L (length)","ts")+
+  AR(425,85,480,85,1)+T(452,74,"I","ta"),
+  "Longer conductors have more resistance; a larger cross-section A has less. ρ depends on the material.")},
+
+"capacitors":{fig:FIG(520,185,
+  T(20,22,"Series","th","start")+P("M30 85H240")+CH(100,85)+CH(175,85)+T(100,60,"C₁")+T(175,60,"C₂")+DOT(30,85)+DOT(240,85)+T(135,170,"1/C = 1/C₁ + 1/C₂","tm")+
+  T(290,22,"Parallel","th","start")+P("M300 85H340M460 85H500M340 55V115M460 55V115M340 55H460M340 115H460")+CH(400,55)+CH(400,115)+
+  T(414,40,"C₁","","start")+T(414,140,"C₂","","start")+DOT(300,85)+DOT(500,85)+DOT(340,85)+DOT(460,85)+T(400,170,"C = C₁ + C₂","tm"),
+  "Capacitors combine the opposite way to resistors: they add in parallel.")},
+
+"inductors":{fig:FIG(520,185,
+  T(20,22,"Series","th","start")+P("M30 85H240")+LH(95,85)+LH(180,85)+T(95,62,"L₁")+T(180,62,"L₂")+DOT(30,85)+DOT(240,85)+T(135,170,"L = L₁ + L₂","tm")+
+  T(290,22,"Parallel","th","start")+P("M300 85H340M460 85H500M340 55V115M460 55V115M340 55H460M340 115H460")+LH(400,55)+LH(400,115)+
+  T(400,38,"L₁")+T(400,138,"L₂")+DOT(300,85)+DOT(500,85)+DOT(340,85)+DOT(460,85)+T(400,170,"1/L = 1/L₁ + 1/L₂","tm"),
+  "Without magnetic coupling, inductors combine like resistors.")},
+
+"time-constants":{dfig(v){
+  if(v.R==null||v.R<=0) return "";
+  const tau=v.type==="rc"?(v.C?v.R*v.C:0):(v.L?v.L/v.R:0); if(!(tau>0)) return "";
+  const X=x=>60+x*84, Y=y=>180-y*140, rc=v.type==="rc";
+  let b=P("M60 32V180H490","m")+P(`M60 ${Y(.632)}H${X(1)}V180`,"dash m")+P(`M60 ${Y(1)}H480`,"dash m")+
+    T(54,Y(.632)+4,"63 %","ts m","end")+T(54,Y(1)+4,"100 %","ts m","end")+T(54,184,"0","ts m","end")+
+    [1,2,3,4,5].map(k=>T(X(k),198,k+"τ","ts m")).join("")+
+    P(curve(x=>1-Math.exp(-x),0,5,X,Y),"a thick2")+P(curve(x=>Math.exp(-x),0,5,X,Y),"dash")+
+    T(470,Y(1)-8,rc?"charging":"current rising","ts ta","end")+T(X(2.4),148,rc?"discharging":"current decaying","ts","start")+
+    T(64,26,rc?"v_C / V_s":"i / I_final","ts m","start");
+  if(v.t!=null&&v.t>=0){const x=Math.min(v.t/tau,5),y=1-Math.exp(-x);
+    b+=P(`M${X(x)} 32V180`,"dash a")+`<circle class="accf" cx="${X(x)}" cy="${Y(y)}" r="5"/>`+T(X(x)+(x>4?-8:8),Y(y)+18,`t: ${fmt(y*100,"",0)} %`,"ts ta",x>4?"end":"start");}
+  return FIG(520,210,b,`τ = ${fmt(tau,"s")} — after 1τ the value has reached 63 %, after 5τ it is practically settled.`);
+}},
+
+"reactance":{fig:(()=>{
+  const k=15750, yc=x=>190-k/(x-60);
+  return FIG(520,215,P("M70 30V190H490","m")+T(490,207,"f","tb","end")+T(62,34,"X","tb","end")+
+    P("M70 190L470 40","a thick2")+P(curve(yc,165,480,x=>x,y=>y),"thick2")+
+    P("M270 115V190","dash m")+DOT(270,115)+T(270,206,"f₀","tb")+
+    T(400,56,"X_L = 2πfL","ts ta","end")+T(480,172,"X_C = 1/(2πfC)","ts","end")+T(262,174,"X_L = X_C","ts m","end"),
+    "Inductive reactance rises with frequency, capacitive reactance falls. They are equal at the resonant frequency f₀.");})()},
+
+"impedance":{dfig(v){
+  const w=PI2*v.f, XL=v.L?w*v.L:0, XC=v.C?1/(w*v.C):0, X=XL-XC, R=v.R;
+  if(!(R>0)) return "";
+  const s=Math.min(300/R, Math.abs(X)>0?125/Math.abs(X):1e9), ox=100, by=X>=0?175:45, bx=ox+R*s, cy=by-X*s, phi=Math.atan2(X,R);
+  const ax=ox+45*Math.cos(phi), ay=by-45*Math.sin(phi);
+  return FIG(520,220,`<path class="w fs" d="M${ox} ${by}L${bx} ${by}L${bx} ${cy}Z"/>`+P(`M${ox} ${by}H${bx}`,"thick2")+P(`M${bx} ${by}V${cy}`,"a thick2")+P(`M${ox} ${by}L${bx} ${cy}`,"thick2")+
+    (Math.abs(X)>1e-12?P(`M${ox+45} ${by}A45 45 0 0 ${X>0?0:1} ${ax.toFixed(1)} ${ay.toFixed(1)}`):"")+
+    T((ox+bx)/2,by+(X>=0?22:-10),`R = ${fmt(R,"Ω")}`,"ts")+T(bx+10,(by+cy)/2+4,`X = ${fmt(X,"Ω")}`,"ts ta","start")+
+    T((ox+bx)/2-14,(by+cy)/2+(X>=0?-8:16),`|Z| = ${fmt(Math.hypot(R,X),"Ω")}`,"ts","end")+T(ox-8,by+(X>=0?-4:12),`φ = ${fmt(DEG(phi),"",0)}°`,"ts","end"),
+    X>0?"Impedance triangle: inductive (current lags the voltage by φ).":X<0?"Impedance triangle: capacitive (current leads the voltage by φ).":"Purely resistive: Z = R, φ = 0°.");
+}},
+
+"ac-power":{dfig(v){
+  if(!(v.pf>0&&v.pf<=1)||!(v.V*v.I>0)) return "";
+  const Sva=v.V*v.I, phi=Math.acos(v.pf), Pw=Sva*v.pf, Q=Sva*Math.sin(phi);
+  const s=Math.min(320/Pw, Q>0?125/Q:1e9), ox=100, by=175, bx=ox+Pw*s, cy=by-Q*s, ax=ox+50*Math.cos(phi), ay=by-50*Math.sin(phi);
+  return FIG(520,215,`<path class="w fs" d="M${ox} ${by}L${bx} ${by}L${bx} ${cy}Z"/>`+P(`M${ox} ${by}H${bx}`,"a thick2")+P(`M${bx} ${by}V${cy}`,"thick2")+P(`M${ox} ${by}L${bx} ${cy}`,"thick2")+
+    (Q>0?P(`M${ox+50} ${by}A50 50 0 0 0 ${ax.toFixed(1)} ${ay.toFixed(1)}`):"")+
+    T((ox+bx)/2,by+22,`P = ${fmt(Pw,"W")} (active)`,"ts ta")+T(bx+10,(by+cy)/2+4,`Q = ${fmt(Q,"var")}`,"ts","start")+
+    T((ox+bx)/2-14,(by+cy)/2-6,`S = ${fmt(Sva,"VA")}`,"ts","end")+T(ox-8,by-4,`φ = ${fmt(DEG(phi),"",0)}°`,"ts","end"),
+    "The power triangle: cos φ = P / S. The smaller the angle, the more of the current does useful work.");
+}},
+
+"power-factor":{dfig(v){
+  if(!(v.pf1>0&&v.pf1<1&&v.pf2>v.pf1&&v.pf2<=1&&v.P>0)) return "";
+  const t1=Math.tan(Math.acos(v.pf1)), t2=Math.tan(Math.acos(v.pf2)), Q1=v.P*t1, Q2=v.P*t2;
+  const s=Math.min(300/v.P,150/Q1), ox=90, by=185, bx=ox+v.P*s, y1=by-Q1*s, y2=by-Q2*s;
+  return FIG(520,225,`<path class="w fs" d="M${ox} ${by}L${bx} ${by}L${bx} ${y2}Z"/>`+P(`M${ox} ${by}H${bx}`,"thick2")+P(`M${ox} ${by}L${bx} ${y1}`,"dash m thick2")+P(`M${ox} ${by}L${bx} ${y2}`,"a thick2")+
+    P(`M${bx} ${by}V${y1}`,"m")+AR(bx+16,y1,bx+16,y2,1,1)+
+    T((ox+bx)/2,by+22,`P = ${fmt(v.P,"W")} (unchanged)`,"ts")+T(bx+26,(y1+y2)/2+4,`Q_C = ${fmt(v.P*(t1-t2),"var")}`,"ts ta","start")+
+    T((ox+bx)/2-8,(by+y1)/2-6,`S₁ (cos φ = ${v.pf1})`,"ts m","end")+T(bx+8,y2+16,`S₂ (cos φ = ${v.pf2})`,"ts ta","start"),
+    "The capacitor supplies Q_C locally, so the network only delivers the smaller apparent power S₂ for the same active power P.");
+}},
+
+"three-phase":{fig:FIG(520,245,
+  P("M130 125V40M130 125L56 167M130 125L204 167")+RR(130,80,90)+RR(93,146,150)+RR(167,146,30)+DOT(130,125)+DOT(130,40)+DOT(56,167)+DOT(204,167)+
+  T(130,28,"L1","ts")+T(44,186,"L2","ts")+T(216,186,"L3","ts")+T(130,152,"N","ts m")+T(118,84,"U_ph","ts","end")+
+  P("M136 42L198 160","dash a")+T(186,92,"U_L","ts ta","start")+T(130,214,"U_L = √3 · U_ph","tm")+T(130,236,"Star (Y)","th")+
+  P("M390 40L316 167H464Z")+RR(353,104,120)+RR(390,167,0)+RR(427,104,60)+DOT(390,40)+DOT(316,167)+DOT(464,167)+
+  T(390,28,"L1","ts")+T(302,186,"L2","ts")+T(478,186,"L3","ts")+T(390,214,"U_L = U_ph,  I_L = √3 · I_ph","tm")+T(390,236,"Delta (Δ)","th"),
+  "In star each winding sees the phase voltage (e.g. 230 V of 400 V). In delta each winding sees the full line voltage.")},
+
+"transformer":{fig:FIG(520,180,
+  P("M50 90H193M327 90H470")+`<circle class="w" cx="236" cy="90" r="42"/><circle class="w" cx="284" cy="90" r="42"/>`+
+  T(220,95,"N_p","ts")+T(300,95,"N_s","ts")+AR(95,90,147,90,1)+T(121,78,"I_p","ts ta")+AR(373,90,425,90,1)+T(399,78,"I_s","ts ta")+
+  T(50,118,"U_p","tb","start")+T(470,118,"U_s","tb","end")+T(260,166,"U_p / U_s = N_p / N_s = I_s / I_p","tm"),
+  "Voltage steps with the turns ratio; current steps the opposite way, so power in ≈ power out.")},
+
+"voltage-drop":{fig:FIG(520,225,
+  ACS(60,60)+P("M78 60H400")+`<rect class="w bg" x="400" y="40" width="72" height="40" rx="4"/>`+T(436,65,"Load","ts")+
+  AR(150,60,202,60,1)+T(176,48,"I","ta")+AR(80,94,400,94,0,1)+T(240,112,"L (one way)","ts m")+
+  T(60,140,"Voltage along the cable","th","start")+P("M60 160H470","dash m")+P("M60 160L400 196","a thick2")+P("M400 196H470","a thick2")+
+  AR(440,162,440,194,1,1)+T(452,183,"ΔU","ta","start")+T(56,164,"U","tb","end")+T(392,214,"U − ΔU at the load","ts","end"),
+  "Current through the cable's resistance makes the voltage fall along its length. A longer cable or a smaller cross-section gives a larger drop.")},
+
+"cable-size":{dfig(v){
+  const k=v.sys==="3"?SQ3:2, Amin=k*v.L*v.I*rho(v.m)*v.pf/(v.U*v.pct/100);
+  if(!isFinite(Amin)||Amin<=0) return "";
+  let i=STD_SIZES.findIndex(s=>s>=Amin-1e-9); const chosen=i; if(i<0) i=STD_SIZES.length-1;
+  const lo=Math.max(0,Math.min(i-3,STD_SIZES.length-7)), sizes=STD_SIZES.slice(lo,lo+7);
+  const ks=Math.min(48/Math.sqrt(sizes[sizes.length-1]), 420/sizes.reduce((s,a)=>s+2*Math.sqrt(a),0));
+  const r=a=>ks*Math.sqrt(a), slot=a=>Math.max(2*r(a),60);
+  let x=(520-(sizes.reduce((s,a)=>s+slot(a),0)+10*(sizes.length-1)))/2, b="";
+  for(const a of sizes){ const rr=r(a), cx=x+slot(a)/2, ok=a>=Amin-1e-9, pick=STD_SIZES[chosen]===a;
+    b+=`<circle class="w ${pick?"a fs thick2":ok?"":"dash m"}" cx="${cx.toFixed(1)}" cy="70" r="${rr.toFixed(1)}"/>`+T(cx.toFixed(1),142,String(a).replace(".",(0.5).toLocaleString(S.locale)[1])+" mm²",pick?"ts ta":ok?"ts":"ts m");
+    if(pick) b+=T(cx.toFixed(1),160,"selected","ts ta"); x+=slot(a)+10; }
+  return FIG(520,180,b,`Cross-sections drawn to scale. Dashed sizes are too small — minimum required ${fmt(Amin,"mm²",0)}.`);
+}},
+
+"short-circuit":{fig:(()=>{
+  const Tdc=1/(PI2*50*0.15), w=PI2*50, X=t=>60+t*4300, Y=y=>118-y*52, tot=t=>Math.exp(-t/Tdc)-Math.cos(w*t);
+  let tp=0,ym=0; for(let t=0;t<0.03;t+=0.0001){if(tot(t)>ym){ym=tot(t);tp=t;}}
+  return FIG(520,225,P(`M60 ${Y(0)}H495`,"m")+P("M60 20V185","m")+T(495,Y(0)+18,"t","tb","end")+
+    P(`M60 ${Y(1)}H490M60 ${Y(-1)}H490`,"dash m")+T(490,Y(1)-6,"+√2·I″k","ts m","end")+T(490,Y(-1)+16,"−√2·I″k","ts m","end")+
+    P(curve(t=>Math.exp(-t/Tdc),0,0.1,X,Y),"dash a")+
+    P(curve(tot,0,0.1,X,Y,500),"thick2")+`<circle class="accf" cx="${X(tp).toFixed(1)}" cy="${Y(ym).toFixed(1)}" r="5"/>`+T(X(tp)+10,Y(ym)-4,"i_p (peak)","ts ta","start")+
+    LEG(70,212,[["thick2","total current"],["dash a","DC component"],["dash m","AC amplitude"]]),
+    "Worst-case fault current: an AC part with a decaying DC offset. The first peak i_p is up to 2·√2 times I″k.");})()},
+
+"iec-60909":{fig:FIG(520,235,
+  T(20,18,"Single-line diagram","th","start")+`<rect class="w bg" x="30" y="40" width="80" height="40" rx="4"/>`+T(70,65,"Network Q","ts")+
+  P("M110 60H180")+`<circle class="w" cx="198" cy="60" r="18"/><circle class="w" cx="222" cy="60" r="18"/>`+P("M240 60H400")+DOT(400,60)+BOLT(420,62)+
+  T(210,32,"T","ts")+T(320,50,"cable","ts m")+T(400,40,"F","tb")+T(70,98,"Z_Q","ts ta")+T(210,98,"Z_T","ts ta")+T(320,80,"Z_L","ts ta")+
+  T(20,132,"Equivalent circuit","th","start")+P("M60 152H440V214H60Z")+ACS(60,183)+T(84,188,"c·Uₙ/√3","ts","start")+
+  ZB(190,152,"Z_Q")+ZB(275,152,"Z_T")+ZB(360,152,"Z_L")+BOLT(440,183)+T(456,188,"F","tb","start")+AR(400,152,428,152,1)+T(412,142,"I″k","ts ta"),
+  "All sources are replaced by one equivalent voltage c·Uₙ/√3 at the fault F, driving current through the series impedances Z_Q + Z_T + Z_L.")},
+
+"iec-61363":{
+  fig:FIG(520,170,T(60,30,"Main switchboard","th","start")+P("M60 50H460","bus")+
+    P("M130 50V100M210 50V100M300 50V100")+MACH(130,120,"G")+MACH(210,120,"G")+MACH(300,120,"M")+
+    AR(150,96,150,62,1)+AR(230,96,230,62,1)+AR(320,96,320,62,1)+P("M410 50V88")+BOLT(410,104)+
+    T(170,160,"generators","ts m")+T(300,160,"motors","ts m")+T(410,160,"fault","ts m"),
+    "Generators and running motors all feed the fault. The motor contribution dies away within a few cycles."),
+  dfig(v,res){
+    const p=res&&res.plot; if(!p) return "";
+    const tm=0.2, w=PI2*p.f, ymax=p.ip*1.1, ymin=-Math.SQRT2*p.Iac(0)*1.08, X=t=>60+t*2150, Y=y=>30+(ymax-y)/(ymax-ymin)*180;
+    const i=t=>p.Idc(t)-Math.SQRT2*p.Iac(t)*Math.cos(w*t), hp=1/(2*p.f);
+    let b=P(`M60 ${Y(0).toFixed(1)}H495`,"m")+P("M60 22V212","m")+
+      P("M60 212H495","m")+[0,50,100,150,200].map(ms=>P(`M${X(ms/1000)} 212v5`,"m")+T(X(ms/1000),230,ms+" ms","ts m")).join("")+
+      P(curve(t=>Math.SQRT2*p.Iac(t),0,tm,X,Y),"dash m")+P(curve(t=>-Math.SQRT2*p.Iac(t),0,tm,X,Y),"dash m")+
+      P(curve(p.Idc,0,tm,X,Y),"dash a")+P(curve(i,0,tm,X,Y,800),"thick2")+
+      `<circle class="accf" cx="${X(hp).toFixed(1)}" cy="${Y(p.ip).toFixed(1)}" r="5"/>`+T(X(hp)+10,Y(p.ip)+4,`i_p = ${fmt(p.ip,"A")}`,"ts ta","start")+
+      LEG(70,252,[["thick2","total current"],["dash a","DC component"],["dash m","AC envelope"]]);
+    if(p.t>0&&p.t<=tm) b+=P(`M${X(p.t).toFixed(1)} 22V212`,"dash a")+T(X(p.t)+4,30,"t","ts ta","start");
+    return FIG(520,262,b,"Instantaneous short-circuit current at the switchboard for your values (maximum asymmetry).");
+  }},
+
+"energy-cost":{fig:FIG(520,190,
+  P("M70 30V160H480","m")+`<rect class="w a fs" x="70" y="70" width="320" height="90"/>`+T(230,122,"E = P · t","tl")+
+  T(62,74,"P","tb","end")+T(390,178,"t","tb")+T(480,178,"time (h)","ts m","end")+T(66,30,"power (W)","ts m","start"),
+  "Energy is the area under the power curve: 1 kW for 1 hour = 1 kWh.")},
+
+"battery":{fig:FIG(520,160,
+  `<rect class="w" x="40" y="45" width="130" height="70" rx="6"/><rect class="w bg" x="170" y="66" width="9" height="28" rx="2"/><rect class="accf" x="47" y="52" width="93" height="56" rx="3" opacity=".25"/>`+
+  T(105,80,"C · V","tb")+T(105,100,"(Wh)","ts m")+T(105,136,"usable part = DoD","ts m")+AR(188,80,236,80,1)+
+  `<rect class="w bg" x="242" y="55" width="80" height="50" rx="6"/>`+T(282,86,"η","tl")+T(282,126,"inverter / converter","ts m")+
+  AR(328,80,376,80,1)+`<rect class="w bg" x="382" y="55" width="100" height="50" rx="6"/>`+T(432,86,"P","tl")+T(432,126,"load","ts m"),
+  "Runtime = usable stored energy ÷ load power, after conversion losses.")},
+
+"reference":{fig:FIG(520,150,
+  P("M60 70H160M360 70H460")+`<rect x="160" y="48" width="200" height="44" rx="18" fill="#e3cfa1" stroke="currentColor" stroke-width="2"/>`+
+  `<rect x="190" y="48" width="13" height="44" fill="#fd0"/><rect x="215" y="48" width="13" height="44" fill="#80c"/><rect x="240" y="48" width="13" height="44" fill="#d00"/><rect x="318" y="48" width="13" height="44" fill="#c9a227"/>`+
+  T(196,114,"4","ts")+T(221,114,"7","ts")+T(246,114,"×100","ts")+T(324,114,"±5 %","ts")+T(260,140,"47 × 100 Ω = 4.7 kΩ ±5 %","tm"),
+  "Read the bands from the end they are closest to.")}
+};
+
+/* =====================================================================
    RENDERING
    ===================================================================== */
 const $=s=>document.querySelector(s);
@@ -1124,10 +1372,12 @@ function readInputs(sec, form){
 
 function runCalc(sec){
   const form=$("#calc"), out=$("#out");
+  const df=$("#dfig"), F=FIGS[sec.id]||{};
   try{
-    const res=sec.calc.compute(readInputs(sec,form));
+    const v=readInputs(sec,form), res=sec.calc.compute(v);
     out.innerHTML=res.map(r=>`<div class="res${r.b?" b":""}"><span class="l">${r.l}</span><span class="v">${fmt(r.v,r.u,r.e===0?false:undefined)}</span></div>`).join("");
-  }catch(e){ out.innerHTML=`<div class="err">${e.message}</div>`; }
+    if(df&&F.dfig){ try{ df.innerHTML=F.dfig(v,res); }catch(e){ df.innerHTML=""; } }
+  }catch(e){ out.innerHTML=`<div class="err">${e.message}</div>`; if(df) df.innerHTML=""; }
 }
 
 function renderSection(sec){
@@ -1135,7 +1385,9 @@ function renderSection(sec){
   let h=`<p class="crumb"><a href="#home">All sections</a> / ${esc(sec.g)}</p><h1>${sec.t}</h1><p class="lead">${sec.intro}</p>`;
   if(sec.f) h+=`<h2>Formulas</h2><div class="formulas">${sec.f.map(([f,d])=>`<div class="f">${f}${d?`<span class="d">${d}</span>`:""}</div>`).join("")}</div>`;
   if(sec.vars) h+=`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${s}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`;
-  if(sec.calc) h+=`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><strong>Calculator</strong><button type="button" class="btn" id="resetCalc">Reset</button></div>${sec.calc.hint?`<p class="hint">${sec.calc.hint}</p>`:""}${sec.calc.inputs.map(inputHTML).join("")}<div class="out" id="out" aria-live="polite"></div></form>`;
+  const F=FIGS[sec.id]||{};
+  if(F.fig) h+=F.fig;
+  if(sec.calc) h+=`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><strong>Calculator</strong><button type="button" class="btn" id="resetCalc">Reset</button></div>${sec.calc.hint?`<p class="hint">${sec.calc.hint}</p>`:""}${sec.calc.inputs.map(inputHTML).join("")}<div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div id="dfig"></div>`:""}</form>`;
   if(sec.text) h+=`<h2>Explanation</h2>${sec.text}`;
   if(sec.ex) h+=`<div class="ex"><strong>Worked example</strong>${sec.ex}</div>`;
   if(sec.html) h+=sec.html;
