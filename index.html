@@ -681,6 +681,207 @@ const SECTIONS = [
   ex:`<p>16 A, 30 m, single-phase 230 V, max 3 % (6.9 V): A = 2 · 30 · 16 · 0.0172 / 6.9 ≈ 2.39 mm² → <b>2.5 mm²</b>.</p>`
 },
 
+/* ---------------- SHORT-CIRCUIT CALCULATIONS ---------------- */
+{
+  id:"short-circuit", g:"Short-Circuit Calculations", t:"Short-Circuit Basics",
+  kw:"fault current kA ik peak breaking capacity transformer terminal bolted fault",
+  intro:"The key short-circuit quantities, and a quick estimate of the fault current at a transformer's secondary terminals.",
+  f:[
+    ["I″<sub>k3</sub> = c · U<sub>n</sub> / (√3 · Z<sub>k</sub>)","Initial symmetrical three-phase short-circuit current"],
+    ["i<sub>p</sub> = κ · √2 · I″<sub>k</sub> &nbsp;&nbsp;&nbsp; κ = 1.02 + 0.98 · e<sup>−3R/X</sup>","Peak short-circuit current"],
+    ["I″<sub>k2</sub> = (√3 / 2) · I″<sub>k3</sub> ≈ 0.87 · I″<sub>k3</sub>","Line-to-line fault (far from generators)"],
+    ["I″<sub>k</sub> ≈ I<sub>rT</sub> · 100 / u<sub>kr</sub>","Transformer terminal fault with an infinitely strong upstream network"],
+    ["S″<sub>k</sub> = √3 · U<sub>n</sub> · I″<sub>k</sub>","Short-circuit power"]
+  ],
+  vars:[["I″<sub>k</sub>","Initial symmetrical short-circuit current (rms)","A"],["i<sub>p</sub>","Peak short-circuit current (instantaneous)","A"],["I<sub>b</sub>","Symmetrical breaking current","A"],["I<sub>k</sub>","Steady-state short-circuit current","A"],["κ","Peak factor (1.02 … 2.0)","—"],["u<sub>kr</sub>","Transformer short-circuit voltage","%"]],
+  calc:{
+    hint:"Quick estimate: transformer secondary terminals, infinite upstream network, no cables.",
+    inputs:[
+      {k:"S",label:"Transformer rating S<sub>rT</sub>",unit:"VA",def:"1M"},
+      {k:"U",label:"Secondary voltage U<sub>n</sub>",unit:"V",def:()=>S.voltage3},
+      {k:"uk",label:"Short-circuit voltage u<sub>kr</sub>",unit:"%",p:false,def:6},
+      {k:"rx",label:"R/X ratio",p:false,def:0.15,hint:"Typically 0.1–0.3 for distribution transformers"}
+    ],
+    compute(v){
+      if(v.uk<=0) fail("u<sub>kr</sub> must be greater than zero.");
+      const Ir=v.S/(SQ3*v.U), Ik=Ir*100/v.uk, kap=1.02+0.98*Math.exp(-3*v.rx);
+      return [{l:"Rated current I<sub>rT</sub>",v:Ir,u:"A"},{l:"I″<sub>k3</sub> at terminals",v:Ik,u:"A",b:1},{l:"Peak factor κ",v:kap,u:"",e:0},{l:"Peak current i<sub>p</sub>",v:kap*Math.SQRT2*Ik,u:"A",b:1},{l:"I″<sub>k2</sub> (line-to-line)",v:Ik*SQ3/2,u:"A"},{l:"Short-circuit power S″<sub>k</sub>",v:SQ3*v.U*Ik,u:"VA"}];
+    }
+  },
+  text:`<p>A short-circuit current has two parts. The <b>symmetrical AC component</b> is limited by the impedance between the source and the fault. The <b>DC (aperiodic) component</b> appears because current in an inductive circuit cannot jump instantly, and decays with time constant L/R. Together they give the asymmetric first peak i<sub>p</sub>, which sets the mechanical (making) stress on equipment.</p>
+  <p>Near generators the AC component also decays, from the subtransient value I″<sub>k</sub> through the transient value to the steady-state value I<sub>k</sub>. Far from generators (typical utility-fed installations) the AC component is treated as constant, so I<sub>b</sub> = I<sub>k</sub> = I″<sub>k</sub>.</p>
+  <table><tr><th>Quantity</th><th>Used to check</th></tr>
+  <tr><td>I″<sub>k</sub> (max)</td><td>Breaking capacity of breakers and fuses (I<sub>cu</sub>, I<sub>cs</sub>)</td></tr>
+  <tr><td>i<sub>p</sub></td><td>Making capacity, busbar and support forces (I<sub>pk</sub>)</td></tr>
+  <tr><td>I<sub>th</sub> / I″<sub>k</sub> and duration</td><td>Thermal withstand of cables and switchgear (I<sub>cw</sub>)</td></tr>
+  <tr><td>I″<sub>k</sub> (min), I″<sub>k1</sub></td><td>That protection trips fast enough (selectivity, disconnection time)</td></tr></table>
+  <p>Use the <a href="#iec-60909">IEC 60909</a> section for utility-fed systems and the <a href="#iec-61363">IEC 61363</a> section for generator-fed systems on ships and offshore units.</p>`,
+  ex:`<p>1000 kVA, 400 V, u<sub>k</sub> = 6 %: I<sub>rT</sub> ≈ 1443 A, I″<sub>k</sub> ≈ 1443 · 100 / 6 ≈ <b>24 kA</b>. The real value is lower once the upstream network and cables are included.</p>`
+},
+{
+  id:"iec-60909", g:"Short-Circuit Calculations", t:"IEC 60909 – Three-Phase AC Systems",
+  kw:"iec 60909-0 equivalent voltage source c factor kt correction network feeder transformer cable kappa minimum maximum",
+  intro:"Short-circuit currents in three-phase AC systems using the IEC 60909-0 equivalent voltage source method — network, transformer and cable in series.",
+  f:[
+    ["I″<sub>k3</sub> = c · U<sub>n</sub> / (√3 · |Z<sub>k</sub>|)","Equivalent voltage source c·U<sub>n</sub>/√3 at the fault location; Z<sub>k</sub> = Z<sub>Q</sub> + Z<sub>T</sub> + Z<sub>L</sub>"],
+    ["Z<sub>Q</sub> = c<sub>Q</sub> · U<sub>nQ</sub><sup>2</sup> / S″<sub>kQ</sub> &nbsp;&nbsp;&nbsp; (R<sub>Q</sub>/X<sub>Q</sub> ≈ 0.1)","Network feeder, referred to the fault-side voltage"],
+    ["Z<sub>T</sub> = (u<sub>kr</sub>/100) · U<sub>rT</sub><sup>2</sup>/S<sub>rT</sub> &nbsp;&nbsp; R<sub>T</sub> = P<sub>krT</sub> · U<sub>rT</sub><sup>2</sup>/S<sub>rT</sub><sup>2</sup> &nbsp;&nbsp; X<sub>T</sub> = √(Z<sub>T</sub><sup>2</sup> − R<sub>T</sub><sup>2</sup>)","Two-winding transformer"],
+    ["K<sub>T</sub> = 0.95 · c<sub>max</sub> / (1 + 0.6 · x<sub>T</sub>)","Impedance correction factor for network transformers (x<sub>T</sub> = X<sub>T</sub> in per unit)"],
+    ["R<sub>L</sub> = ρ · L / A · (1 + α(θ − 20 °C)) &nbsp;&nbsp;&nbsp; X<sub>L</sub> = X′ · L","Cable or line"],
+    ["κ = 1.02 + 0.98 · e<sup>−3R/X</sup> &nbsp;&nbsp;&nbsp; i<sub>p</sub> = κ · √2 · I″<sub>k3</sub>","Peak current (method B, radial network)"],
+    ["I″<sub>k2</sub> = c · U<sub>n</sub> / |2 · Z<sub>(1)</sub>| &nbsp;&nbsp;&nbsp; I″<sub>k1</sub> = √3 · c · U<sub>n</sub> / |2 · Z<sub>(1)</sub> + Z<sub>(0)</sub>|","Line-to-line and line-to-earth faults (Z<sub>(1)</sub> positive-, Z<sub>(0)</sub> zero-sequence)"]
+  ],
+  calc:{
+    hint:"Radial feed: upstream network → transformer → cable → fault. Leave the transformer rating empty to calculate without a transformer.",
+    inputs:[
+      {k:"U",label:"Nominal voltage U<sub>n</sub> (fault side)",unit:"V",def:()=>S.voltage3},
+      {k:"c",label:"Voltage factor c",type:"select",def:"1.10",options:[["1.10","c<sub>max</sub> = 1.10 (LV +10 %, MV/HV)"],["1.05","c<sub>max</sub> = 1.05 (LV +6 %)"],["0.95","c<sub>min</sub> = 0.95 (LV)"],["0.90","c<sub>min</sub> = 0.90 (LV, −10 % tolerance)"],["1.00","c<sub>min</sub> = 1.00 (MV/HV)"]].map(([a,b])=>[a,b.replace(/<\/?sub>/g,"")])},
+      {k:"Sk",label:"Network S″<sub>kQ</sub>",unit:"VA",def:"250M",hint:"Short-circuit power at the HV/MV side"},
+      {k:"rxQ",label:"Network R<sub>Q</sub>/X<sub>Q</sub>",p:false,def:0.1},
+      {k:"ST",label:"Transformer S<sub>rT</sub>",unit:"VA",opt:1,def:"1M"},
+      {k:"uk",label:"Transformer u<sub>kr</sub>",unit:"%",p:false,opt:1,def:6},
+      {k:"Pk",label:"Load losses P<sub>krT</sub>",unit:"W",opt:1,def:"10.5k"},
+      {k:"kt",label:"Apply K<sub>T</sub> correction",type:"select",options:[["1","Yes (network transformer)"],["0","No"]],def:"1"},
+      {k:"L",label:"Cable length",unit:"m",p:false,def:50},
+      {k:"A",label:"Cross-section per conductor",unit:"mm²",p:false,def:240},
+      {k:"np",label:"Parallel cables per phase",p:false,def:1},
+      {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
+      {k:"xl",label:"Cable reactance X′",unit:"Ω/km",p:false,def:0.08},
+      {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:20,hint:"20 °C for max, end-of-fault temperature for min"}
+    ],
+    compute(v){
+      const c=+v.c, cmax={"1.10":1.10,"1.05":1.05,"0.95":1.05,"0.90":1.10,"1.00":1.10}[v.c], cQ=c>=1.05?1.10:1.00;
+      if(v.Sk<=0) fail("Network short-circuit power must be greater than zero.");
+      if(v.np<1) fail("Number of parallel cables must be at least 1.");
+      // Network feeder, referred to fault-side voltage
+      const ZQ=cQ*v.U*v.U/v.Sk, XQ=ZQ/Math.sqrt(1+v.rxQ*v.rxQ), RQ=v.rxQ*XQ;
+      // Transformer
+      let RT=0, XT=0, KT=1, hasT=v.ST!=null;
+      if(hasT){
+        if(v.uk==null||v.Pk==null) fail("Enter u<sub>kr</sub> and P<sub>krT</sub> for the transformer.");
+        const Zb=v.U*v.U/v.ST, ZT=v.uk/100*Zb; RT=v.Pk*v.U*v.U/(v.ST*v.ST);
+        if(RT>=ZT) fail("Load losses are too high for the given u<sub>kr</sub> (R<sub>T</sub> ≥ Z<sub>T</sub>).");
+        XT=Math.sqrt(ZT*ZT-RT*RT);
+        if(v.kt==="1") KT=0.95*cmax/(1+0.6*XT/Zb);
+        RT*=KT; XT*=KT;
+      }
+      // Cable
+      const RL=v.A>0?rho(v.m)*v.L/(v.A*v.np)*(1+alpha(v.m)*(v.th-20)):0, XL=v.xl*v.L/1000/v.np;
+      const R=RQ+RT+RL, X=XQ+XT+XL, Z=Math.hypot(R,X);
+      const Ik3=c*v.U/(SQ3*Z), kap=1.02+0.98*Math.exp(-3*R/X), ip=kap*Math.SQRT2*Ik3;
+      const r=[
+        {l:"Network Z<sub>Q</sub>",v:fmt(RQ,"Ω")+" + j"+fmt(XQ,"Ω")},
+        hasT?{l:"Transformer Z<sub>T</sub> (K<sub>T</sub> = "+fmt(KT,"",0)+")",v:fmt(RT,"Ω")+" + j"+fmt(XT,"Ω")}:{l:"Transformer",v:"not included"},
+        {l:"Cable Z<sub>L</sub>",v:fmt(RL,"Ω")+" + j"+fmt(XL,"Ω")},
+        {l:"Total Z<sub>k</sub>",v:Z,u:"Ω"},
+        {l:"R/X",v:R/X,u:"",e:0},
+        {l:"I″<sub>k3</sub> (three-phase)",v:Ik3,u:"A",b:1},
+        {l:"Peak factor κ",v:kap,u:"",e:0},
+        {l:"Peak current i<sub>p</sub>",v:ip,u:"A",b:1},
+        {l:"I″<sub>k2</sub> (line-to-line)",v:Ik3*SQ3/2,u:"A"}
+      ];
+      if(hasT){
+        // Line-to-earth estimate: Dyn transformer (Z0T ≈ ZT), TN system, N/PE same size as phase (R0L ≈ 4·RL, X0L ≈ 3·XL)
+        const R0=RT+4*RL, X0=XT+3*XL, Ik1=SQ3*c*v.U/Math.hypot(2*R+R0,2*X+X0);
+        r.push({l:"I″<sub>k1</sub> (line-to-earth, estimate*)",v:Ik1,u:"A"});
+        r.push({l:"Transformer rated current I<sub>rT</sub>",v:v.ST/(SQ3*v.U),u:"A"});
+      }
+      r.push({l:"Short-circuit power S″<sub>k</sub>",v:SQ3*v.U*Ik3,u:"VA"});
+      r.push({l:"I<sub>b</sub> = I<sub>k</sub> (far from generator)",v:Ik3,u:"A"});
+      return r;
+    }
+  },
+  text:`<p>IEC 60909-0 replaces all sources with one <b>equivalent voltage source</b> c·U<sub>n</sub>/√3 at the fault location. All other sources are short-circuited and only their internal impedances remain. Load currents, line capacitances and non-rotating loads are neglected. The voltage factor c covers voltage variations, transformer tap positions and the simplifications.</p>
+  <table><tr><th>Nominal voltage U<sub>n</sub></th><th>c<sub>max</sub> (max currents)</th><th>c<sub>min</sub> (min currents)</th></tr>
+  <tr><td>Low voltage 100 V – 1 kV, tolerance +6 %</td><td>1.05</td><td>0.95</td></tr>
+  <tr><td>Low voltage 100 V – 1 kV, tolerance +10 %</td><td>1.10</td><td>0.90</td></tr>
+  <tr><td>Medium / high voltage &gt; 1 kV</td><td>1.10</td><td>1.00</td></tr></table>
+  <p><b>Maximum short-circuit current</b> (breaking and making capacity, thermal and mechanical stress): use c<sub>max</sub>, the strongest network, conductor resistance at 20 °C, and include motor contributions. <b>Minimum short-circuit current</b> (protection settings, disconnection time): use c<sub>min</sub>, the weakest network, and conductor resistance at the end-of-fault temperature, e.g. 80 °C or higher.</p>
+  <p>The K<sub>T</sub> factor corrects network transformer impedance for the voltage and load conditions before the fault. For far-from-generator faults the AC component does not decay, so I<sub>b</sub> = I<sub>k</sub> = I″<sub>k</sub>. The thermal equivalent current is then I<sub>th</sub> ≈ I″<sub>k</sub> · √(1 + m), where m accounts for the DC component and is small for fault durations above ~0.1 s.</p>
+  <p><b>Motor contribution:</b> asynchronous motors feed the fault for a short time with roughly their locked-rotor current, Z<sub>M</sub> = (1 / (I<sub>LR</sub>/I<sub>rM</sub>)) · U<sub>rM</sub><sup>2</sup>/S<sub>rM</sub>. In LV systems they can be neglected if their total rated current is below 1 % of I″<sub>k</sub> without motors.</p>
+  <p class="small">*The line-to-earth estimate assumes a Dyn transformer (Z<sub>(0)T</sub> ≈ Z<sub>T</sub>), a TN system, neutral/PE conductors the same size as the phase (R<sub>(0)L</sub> ≈ 4·R<sub>L</sub>) and X<sub>(0)L</sub> ≈ 3·X<sub>L</sub>. Use real zero-sequence data from the cable manufacturer for design work.</p>`,
+  ex:`<p>400 V, S″<sub>kQ</sub> = 250 MVA, 1000 kVA transformer (u<sub>k</sub> = 6 %, P<sub>k</sub> = 10.5 kW), 50 m of 240 mm² Cu, c = 1.10: the calculator gives Z<sub>k</sub> ≈ 15.2 mΩ, I″<sub>k3</sub> ≈ <b>16.7 kA</b> and i<sub>p</sub> ≈ <b>31.6 kA</b> (κ ≈ 1.34).</p>`,
+  tips:["Meshed networks, multiple sources and generator-near faults need a full network calculation (software such as a dedicated power-system tool). This calculator covers one radial path.","The method is described in IEC 60909-0; IEC TR 60909-4 contains worked examples useful for checking your own calculations."]
+},
+{
+  id:"iec-61363", g:"Short-Circuit Calculations", t:"IEC 61363 – Ships & Offshore Units",
+  kw:"iec 61363-1 marine offshore ship generator decrement subtransient transient time constant motor contribution time dependent",
+  intro:"Time-dependent short-circuit current from generators and motors on ships and offshore units, following the IEC 61363-1 approach.",
+  f:[
+    ["I<sub>ac</sub>(t) = (I″<sub>kd</sub> − I′<sub>kd</sub>) · e<sup>−t/T″<sub>d</sub></sup> + (I′<sub>kd</sub> − I<sub>kd</sub>) · e<sup>−t/T′<sub>d</sub></sup> + I<sub>kd</sub>","AC component (rms) of the generator short-circuit current"],
+    ["i<sub>dc</sub>(t) = √2 · I″<sub>kd</sub> · e<sup>−t/T<sub>dc</sub></sup> &nbsp;&nbsp;&nbsp; T<sub>dc</sub> = X″<sub>d</sub> / (2π · f · R<sub>a</sub>)","DC component (maximum asymmetry)"],
+    ["E″<sub>q0</sub> = √[(U<sub>0</sub> + R<sub>a</sub>I<sub>0</sub>cos φ + X″<sub>d</sub>I<sub>0</sub>sin φ)<sup>2</sup> + (X″<sub>d</sub>I<sub>0</sub>cos φ − R<sub>a</sub>I<sub>0</sub>sin φ)<sup>2</sup>]","Subtransient internal voltage from the pre-fault load (per unit); E′<sub>q0</sub> likewise with X′<sub>d</sub>"],
+    ["I″<sub>kd</sub> = E″<sub>q0</sub> / Z″<sub>d</sub> &nbsp;&nbsp;&nbsp; I′<sub>kd</sub> = E′<sub>q0</sub> / Z′<sub>d</sub>","Subtransient and transient initial currents"],
+    ["i<sub>p</sub> = √2 · I<sub>ac</sub>(T/2) + i<sub>dc</sub>(T/2)","Peak current, at half a period after fault inception"],
+    ["I<sub>M</sub>(t) ≈ (I<sub>LR</sub>/I<sub>rM</sub>) · I<sub>rM</sub> · e<sup>−t/T″<sub>M</sub></sup>","Equivalent motor contribution (decays within a few cycles)"]
+  ],
+  vars:[["X″<sub>d</sub>, X′<sub>d</sub>","Subtransient and transient reactance","p.u."],["R<sub>a</sub>","Stator (armature) resistance","p.u."],["T″<sub>d</sub>, T′<sub>d</sub>","Subtransient and transient short-circuit time constants","s"],["T<sub>dc</sub>","DC time constant","s"],["I<sub>kd</sub>","Steady-state current (set by the AVR / excitation system)","A"]],
+  calc:{
+    hint:"Three-phase fault at the main switchboard. Identical generators in parallel plus an equivalent motor.",
+    inputs:[
+      {k:"U",label:"Rated voltage U<sub>r</sub>",unit:"V",def:690},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"S",label:"Generator rating S<sub>r</sub> (each)",unit:"VA",def:"2.5M"},
+      {k:"n",label:"Generators in parallel",p:false,def:2},
+      {k:"pre",label:"Pre-fault condition",type:"select",options:[["1","Rated load (conservative)"],["0","No load"]],def:"1"},
+      {k:"pf",label:"Rated power factor",p:false,def:0.8},
+      {k:"xs",label:"X″<sub>d</sub>",unit:"p.u.",p:false,def:0.12},
+      {k:"xt",label:"X′<sub>d</sub>",unit:"p.u.",p:false,def:0.25},
+      {k:"ra",label:"R<sub>a</sub>",unit:"p.u.",p:false,def:0.01},
+      {k:"Ts",label:"T″<sub>d</sub>",unit:"s",def:"20m"},
+      {k:"Tt",label:"T′<sub>d</sub>",unit:"s",def:"300m"},
+      {k:"Tdc",label:"T<sub>dc</sub>",unit:"s",opt:1,hint:"Leave empty to calculate from X″<sub>d</sub> and R<sub>a</sub>"},
+      {k:"kss",label:"Steady-state I<sub>kd</sub>",unit:"× Ir",p:false,def:3,hint:"From the AVR / excitation data, often 3 × I<sub>r</sub>"},
+      {k:"SM",label:"Running motors (total)",unit:"VA",opt:1,def:"1.5M"},
+      {k:"lr",label:"Motor I<sub>LR</sub>/I<sub>rM</sub>",p:false,def:6},
+      {k:"TM",label:"Motor time constant T″<sub>M</sub>",unit:"s",def:"20m",hint:"Used for both AC and DC decay of the motor part"},
+      {k:"t",label:"Time after fault t",unit:"s",def:"50m"}
+    ],
+    compute(v){
+      pfCheck(v.pf,"Rated power factor");
+      if(v.n<1) fail("At least one generator is needed.");
+      if(v.xs<=0||v.xt<v.xs) fail("Check reactances: X″<sub>d</sub> must be > 0 and X′<sub>d</sub> ≥ X″<sub>d</sub>.");
+      if(v.ra<=0&&v.Tdc==null) fail("Enter R<sub>a</sub> > 0 or a value for T<sub>dc</sub>.");
+      const w=PI2*v.f, i0=+v.pre, s=Math.sin(Math.acos(v.pf)), cph=v.pf;
+      const E=x=>Math.hypot(1+v.ra*i0*cph+x*i0*s, x*i0*cph-v.ra*i0*s);
+      const es=E(v.xs), et=E(v.xt), In=v.S/(SQ3*v.U);
+      const Is=es/Math.hypot(v.ra,v.xs)*In, It=et/Math.hypot(v.ra,v.xt)*In, Iss=v.kss*In;
+      const Tdc=v.Tdc!=null?v.Tdc:v.xs/(w*v.ra);
+      const iac=t=>(Is-It)*Math.exp(-t/v.Ts)+(It-Iss)*Math.exp(-t/v.Tt)+Iss;
+      const idc=t=>Math.SQRT2*Is*Math.exp(-t/Tdc);
+      const InM=v.SM?v.SM/(SQ3*v.U):0, IM0=v.lr*InM;
+      const iacM=t=>IM0*Math.exp(-t/v.TM), idcM=t=>Math.SQRT2*IM0*Math.exp(-t/v.TM);
+      const Iac=t=>v.n*iac(t)+iacM(t), Idc=t=>v.n*idc(t)+idcM(t), h=1/(2*v.f);
+      const ip=Math.SQRT2*Iac(h)+Idc(h);
+      const tl=[0.01,0.05,0.1].map(t=>`${fmt(t*1000,"",0)} ms: ${fmt(Iac(t),"A")}`).join(" · ");
+      return [
+        {l:"Generator rated current I<sub>r</sub> (each)",v:In,u:"A"},
+        {l:"E″<sub>q0</sub> / E′<sub>q0</sub>",v:fmt(es,"",0)+" / "+fmt(et,"",0)+" p.u."},
+        {l:"I″<sub>kd</sub> per generator",v:Is,u:"A"},
+        {l:"I′<sub>kd</sub> per generator",v:It,u:"A"},
+        {l:"I<sub>kd</sub> per generator (steady state)",v:Iss,u:"A"},
+        {l:"T<sub>dc</sub> used",v:Tdc,u:"s"},
+        {l:"Motor contribution at t = 0",v:IM0,u:"A"},
+        {l:"Total initial I″<sub>k</sub> (rms)",v:Iac(0),u:"A",b:1},
+        {l:"Total peak i<sub>p</sub> (at T/2)",v:ip,u:"A",b:1},
+        {l:`Total I<sub>ac</sub> at t = ${fmt(v.t,"s")}`,v:Iac(v.t),u:"A",b:1},
+        {l:`Total i<sub>dc</sub> at t = ${fmt(v.t,"s")}`,v:Idc(v.t),u:"A"},
+        {l:"Asymmetric rms at t, √(I<sub>ac</sub>² + i<sub>dc</sub>²)",v:Math.hypot(Iac(v.t),Idc(v.t)),u:"A"},
+        {l:"I<sub>ac</sub> over time",v:tl}
+      ];
+    }
+  },
+  text:`<p>Ship and offshore power systems are fed by local generators, so faults are always <b>near to generator</b>. The AC component decays over the first few hundred milliseconds as the machine passes from its subtransient to its transient state, while the AVR tries to hold up the steady-state current. IEC 60909's constant-AC assumption doesn't fit this, and IEC 61363-1 instead calculates the current as a function of time.</p>
+  <p>The method gives the time-dependent envelope of the current during the first 100 ms or so. Generators are described by their reactances, resistance and time constants. Running motors are combined into an <b>equivalent motor</b>. Cables, transformers and reactors between the sources and the fault add impedance and change the effective time constants (in this calculator they are not included — the fault is at the main switchboard).</p>
+  <p>Typical uses:</p>
+  <ul><li>Peak current i<sub>p</sub> → making capacity of breakers and busbar strength.</li>
+  <li>I<sub>ac</sub> and i<sub>dc</sub> at the breaker's contact parting time (often 30–50 ms) → breaking capacity, including the DC component when the breaker is rated for limited asymmetry.</li>
+  <li>The decayed current after 0.1–1 s → whether time-delayed protection still sees enough current to trip, which is critical when few generators run.</li></ul>
+  <p>Assuming rated load before the fault gives a higher internal voltage E″ and therefore higher currents — the conservative choice for equipment ratings. Use the minimum number of running generators and no motors to check protection.</p>`,
+  ex:`<p>Two 2.5 MVA, 690 V generators (X″<sub>d</sub> = 0.12, X′<sub>d</sub> = 0.25, R<sub>a</sub> = 0.01 p.u.) with 1.5 MVA of running motors: each generator has I<sub>r</sub> ≈ 2.09 kA. The calculator gives a total initial current of about <b>45 kA</b>, a peak of about <b>97 kA</b>, and about 21 kA AC remaining after 50 ms.</p>`,
+  tips:["The standard is IEC 61363-1:1998 (edition 1.0). Class societies (DNV, ABS, Lloyd's) may set further requirements — check the applicable rules.","Get X″<sub>d</sub>, X′<sub>d</sub>, R<sub>a</sub>, T″<sub>d</sub>, T′<sub>d</sub> and T<sub>dc</sub> from the generator manufacturer's data sheet; typical values vary a lot between machines.","Converter-fed drives (VFDs) normally contribute little or no short-circuit current unless they are regenerative."]
+},
+
 /* ---------------- ENERGY ---------------- */
 {
   id:"energy-cost", g:"Energy", t:"Energy Use & Cost",
