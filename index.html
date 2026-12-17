@@ -623,7 +623,7 @@ const SECTIONS = [
     compute(v){
       if(v.A<=0) fail("Cross-section must be greater than zero.");
       const R20=rho(v.m)*v.L/v.A*(+v.n), RT=R20*(1+alpha(v.m)*(v.T-20));
-      return [{l:"Resistance at 20 °C",v:R20,u:"Ω"},{l:`Resistance at ${v.T} °C`,v:RT,u:"Ω",b:1},{l:"Resistivity used",v:rho(v.m),u:"Ω·mm²/m",e:0}];
+      return [...(v.T!==20?[{l:"Resistance at 20 °C",v:R20,u:"Ω"}]:[]),{l:`Resistance at ${v.T} °C`,v:RT,u:"Ω",b:1},{l:"Resistivity used (20 °C)",v:rho(v.m),u:"Ω·mm²/m",e:0}];
     }
   },
   text:`<p>A conductor's resistance grows with length and shrinks with cross-sectional area. Resistivity ρ is the material property: copper conducts better than aluminium, so an aluminium conductor needs roughly 1.6× the area for the same resistance.</p>
@@ -2272,11 +2272,11 @@ const SECTIONS = [
   f:[
     ["u<sub>R</sub> = P<sub>k</sub> / S<sub>rT</sub> · 100 % &nbsp;&nbsp;&nbsp; u<sub>X</sub> = √(u<sub>k</sub><sup>2</sup> − u<sub>R</sub><sup>2</sup>)","Resistive and reactive parts of the short-circuit voltage"],
     ["ΔU % ≈ β(u<sub>R</sub> cos φ + u<sub>X</sub> sin φ) + β<sup>2</sup>(u<sub>X</sub> cos φ − u<sub>R</sub> sin φ)<sup>2</sup> / 200","Voltage regulation at load β = S / S<sub>rT</sub>"],
-    ["U<sub>2</sub> % ≈ U<sub>1</sub> % · (1 + t / 100) − ΔU %","Secondary voltage with tap setting t (positive t raises the secondary voltage)"]
+    ["U<sub>2</sub> % ≈ U<sub>1</sub> % / (1 + t / 100) − ΔU %","Secondary voltage with HV tap t as marked on the nameplate (a negative tap raises the secondary voltage)"]
   ],
-  vars:[["S<sub>rT</sub>","Transformer rated power","VA"],["u<sub>k</sub>","Short-circuit voltage","%"],["P<sub>k</sub>","Load (copper) losses at rated current","W"],["u<sub>R</sub>, u<sub>X</sub>","Resistive and reactive short-circuit voltage","%"],["β","Load factor S / S<sub>rT</sub>","—"],["ΔU %","Voltage regulation (drop from no load to load)","%"],["U<sub>1</sub> %","Primary voltage as % of rated","%"],["t","Tap setting (boost of the secondary voltage)","%"],["U<sub>2</sub> %","Secondary voltage as % of rated","%"]],
+  vars:[["S<sub>rT</sub>","Transformer rated power","VA"],["u<sub>k</sub>","Short-circuit voltage","%"],["P<sub>k</sub>","Load (copper) losses at rated current","W"],["u<sub>R</sub>, u<sub>X</sub>","Resistive and reactive short-circuit voltage","%"],["β","Load factor S / S<sub>rT</sub>","—"],["ΔU %","Voltage regulation (drop from no load to load)","%"],["U<sub>1</sub> %","Primary voltage as % of rated","%"],["t","HV tap position as marked on the nameplate (+5 % = HV winding for 105 % of rated voltage)","%"],["U<sub>2</sub> %","Secondary voltage as % of rated","%"]],
   calc:{
-    hint:"Off-circuit tap changer, e.g. ±2 × 2.5 %. Positive tap = higher secondary voltage (fewer primary turns in use).",
+    hint:"Off-circuit tap changer on the HV winding, e.g. ±2 × 2.5 %, numbered as on the nameplate: a negative tap (fewer HV turns) raises the secondary voltage, a positive tap lowers it.",
     inputs:[
       {k:"S",label:"Transformer S<sub>rT</sub>",unit:"VA",def:"1M"},
       {k:"uk",label:"Short-circuit voltage u<sub>k</sub>",unit:"%",p:false,def:6},
@@ -2293,19 +2293,19 @@ const SECTIONS = [
       const uR=v.Pk/v.S*100; if(uR>=v.uk) fail("Load losses are too high for the given u_k.".replace("u_k","uk"));
       const uX=Math.sqrt(v.uk**2-uR**2), reg=b=>tapReg(b,uR,uX,v.pf), b=v.L/v.S;
       const taps=[]; for(let i=-v.n;i<=v.n;i++) taps.push(i*v.step);
-      const U2=(t,bb)=>v.u1*(1+t/100)-reg(bb);
+      const U2=(t,bb)=>v.u1/(1+t/100)-reg(bb);
       let best=taps[0], score=t=>v.tgt==="105"?(U2(t,0)>105?1e6:-U2(t,b)):Math.abs((U2(t,0)+U2(t,b))/2-100);
       taps.forEach(t=>{if(score(t)<score(best)) best=t;});
       const out=[{l:"u<sub>R</sub> / u<sub>X</sub>",v:`${fmt(uR,"",0)} % / ${fmt(uX,"",0)} %`},{l:"Load factor β",v:b*100,u:"%",e:0},{l:"Voltage regulation at this load",v:reg(b),u:"%",e:0,b:1},
         {l:"Secondary at tap 0: no load / loaded",v:`${fmt(U2(0,0),"%",0)} / ${fmt(U2(0,b),"%",0)}`},
-        {l:"Recommended tap",v:`${best>0?"+":""}${best} %`,b:1},{l:"Secondary with that tap: no load / loaded",v:`${fmt(U2(best,0),"%",0)} / ${fmt(U2(best,b),"%",0)}`,b:1}];
+        {l:"Recommended tap (nameplate)",v:`${best>0?"+":best<0?"−":"±"}${Math.abs(best)} %`,b:1},{l:"Secondary with that tap: no load / loaded",v:`${fmt(U2(best,0),"%",0)} / ${fmt(U2(best,b),"%",0)}`,b:1}];
       out.plot={taps,best,U2,b,reg};
       return out;
     }
   },
-  ex:`<p>1000 kVA, u<sub>k</sub> = 6 %, P<sub>k</sub> = 10.5 kW → u<sub>R</sub> = 1.05 %, u<sub>X</sub> = 5.91 %. At 850 kVA, cos φ 0.9 (β = 0.85): ΔU ≈ 0.85·(1.05·0.9 + 5.91·0.436) + second-order term ≈ <b>3.1 %</b>. With the primary at 97 %, tap 0 gives 97 % at no load and about 93.9 % loaded. The <b>+5 %</b> tap centres the range around 100 % (101.9 % at no load, 98.8 % loaded).</p>`,
+  ex:`<p>1000 kVA, u<sub>k</sub> = 6 %, P<sub>k</sub> = 10.5 kW → u<sub>R</sub> = 1.05 %, u<sub>X</sub> = 5.91 %. At 850 kVA, cos φ 0.9 (β = 0.85): ΔU ≈ 0.85·(1.05·0.9 + 5.91·0.436) + second-order term ≈ <b>3.1 %</b>. With the primary at 97 %, tap 0 gives 97 % at no load and about 93.9 % loaded. The <b>−5 %</b> tap (HV winding set for 95 % of rated voltage, i.e. fewer turns) raises the secondary by 1/0.95 ≈ 5.3 % and centres the range around 100 % (<b>102.1 % at no load, 99.0 % loaded</b>).</p>`,
   text:`<p>A transformer's secondary voltage falls as load increases, because the load current flows through its leakage impedance. The <b>voltage regulation</b> depends on the load and its power factor: at lagging power factor the reactive part u<sub>X</sub> dominates, at unity power factor mainly u<sub>R</sub> matters, and at leading power factor the voltage can even rise.</p>
-  <p>Distribution transformers usually have an <b>off-circuit tap changer</b> (typically ±2 × 2.5 %) on the high-voltage winding. Choosing a tap with fewer primary turns raises the secondary voltage at all loads. In a load flow study the tap is chosen so that, with the expected range of primary voltage and load, the voltages throughout the network stay within limits. Larger transformers may have an on-load tap changer with automatic voltage control.</p>`,
+  <p>Distribution transformers usually have an <b>off-circuit tap changer</b> (typically ±2 × 2.5 %) on the high-voltage winding. Taps are numbered by the HV winding voltage they correspond to: a <b>negative</b> tap (e.g. −2.5 %) uses fewer primary turns and <b>raises</b> the secondary voltage at all loads, while a positive tap lowers it. This is the usual source of mistakes on site — a primary that runs low needs a negative tap. In a load flow study the tap is chosen so that, with the expected range of primary voltage and load, the voltages throughout the network stay within limits. Larger transformers may have an on-load tap changer with automatic voltage control.</p>`,
   tips:["Taps can only be changed with the transformer de-energized (off-circuit) — choose them for the whole year's range of load and primary voltage.","Check both extremes: maximum load with minimum primary voltage, and minimum load with maximum primary voltage.","The approximate formula is from the transformer application guide method; for unusual cases calculate with the full equivalent circuit."]
 },
 
@@ -3650,7 +3650,7 @@ FIGS["lf-tap"]={
     [0,0.4,0.8,1.2].forEach(x=>b+=P(`M${X(x)} 190v5`,"m")+T(X(x),206,Math.round(x*100),"ts m"));
     for(let u=Math.ceil(lo/5)*5;u<=hi;u+=5) b+=T(64,Y(u)+4,u+" %","ts m","end");
     b+=`<rect class="fs" x="70" y="${Y(105).toFixed(1)}" width="410" height="${(Y(95)-Y(105)).toFixed(1)}" opacity=".6"/>`+T(476,Y(105)+14,"95–105 %","ts m","end");
-    p.taps.forEach(t=>{const best=t===p.best; b+=P(curve(x=>p.U2(t,x),0,1.2,X,Y,60),best?"a thick2":"m thin")+T(X(0)+4,Y(p.U2(t,0))-4,(t>0?"+":"")+t+" %",best?"ts ta":"ts m","start");});
+    p.taps.forEach(t=>{const best=t===p.best; b+=P(curve(x=>p.U2(t,x),0,1.2,X,Y,60),best?"a thick2":"m thin")+T(X(0)+4,Y(p.U2(t,0))-4,(t>0?"+":t<0?"−":"")+Math.abs(t)+" %",best?"ts ta":"ts m","start");});
     b+=P(`M${X(p.b).toFixed(1)} 24V190`,"dash a")+`<circle class="accf" cx="${X(p.b).toFixed(1)}" cy="${Y(p.U2(p.best,p.b)).toFixed(1)}" r="5"/>`;
     return FIG(520,232,b,"Secondary voltage against load for every tap position; the recommended tap is highlighted and your load is marked.");}
 };
