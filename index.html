@@ -1473,11 +1473,12 @@ const SECTIONS = [
     ["t<sub>51</sub> = TD · (A / ((I / I<sub>p</sub>)<sup>p</sup> − 1) + B)","51 inverse-time stage, IEEE C37.112 curves"],
     ["t<sub>50-n</sub> = T<sub>n</sub> &nbsp;&nbsp; when I ≥ I<sub>n</sub>","50-1 (I&gt;) and 50-2 (I&gt;&gt;) definite-time stages; T = 0 is instantaneous"],
     ["t<sub>trip</sub>(I) = min(t<sub>51</sub>, t<sub>50-1</sub>, t<sub>50-2</sub>)","The relay trips on whichever stage that has picked up is fastest"],
-    ["Δt(I) = t<sub>trip,up</sub>(I) − t<sub>trip,down</sub>(I) ≥ margin","Grading margin, checked at every current up to the maximum fault current"]
+    ["Δt(I) = t<sub>trip,up</sub>(I) − t<sub>trip,down</sub>(I) ≥ margin &nbsp; for I<sub>k,min</sub> ≤ I ≤ I<sub>k,max</sub>","Grading margin, checked at every fault current between the minimum and the maximum"],
+    ["I<sub>k,min</sub> / I<sub>p</sub> ≥ 1.5 (primary) &nbsp;&nbsp; ≥ 1.3 (backup)","Sensitivity: the relay must pick up reliably for the smallest fault in its zone"]
   ],
-  vars:[["t","Operating time","s"],["I","Fault current through the relay","A"],["I<sub>p</sub>","51 pickup (current setting)","A"],["TMS","Time multiplier setting (IEC)","—"],["TD","Time dial (IEEE)","—"],["k, α","IEC constants: SI 0.14/0.02, VI 13.5/1, EI 80/2, LTI 120/1","—"],["A, B, p","IEEE constants: MI 0.0515/0.114/0.02, VI 19.61/0.491/2, EI 28.2/0.1217/2","—"],["I<sub>1</sub>, T<sub>1</sub>","50-1 pickup (I&gt;) and definite time delay","A, s"],["I<sub>2</sub>, T<sub>2</sub>","50-2 pickup (I&gt;&gt;) and definite time delay","A, s"],["Δt","Grading margin (typically 0.2–0.4 s)","s"]],
+  vars:[["t","Operating time","s"],["I","Fault current through the relay","A"],["I<sub>p</sub>","51 pickup (current setting)","A"],["TMS","Time multiplier setting (IEC)","—"],["TD","Time dial (IEEE)","—"],["k, α","IEC constants: SI 0.14/0.02, VI 13.5/1, EI 80/2, LTI 120/1","—"],["A, B, p","IEEE constants: MI 0.0515/0.114/0.02, VI 19.61/0.491/2, EI 28.2/0.1217/2","—"],["I<sub>1</sub>, T<sub>1</sub>","50-1 pickup (I&gt;) and definite time delay","A, s"],["I<sub>2</sub>, T<sub>2</sub>","50-2 pickup (I&gt;&gt;) and definite time delay","A, s"],["I<sub>k,max</sub>","Maximum fault current seen by both relays (fault at R1, maximum generation)","A"],["I<sub>k,min</sub>","Minimum fault current at the far end of R1's zone (minimum generation, usually line-to-line or earth fault)","A"],["Δt","Grading margin (typically 0.2–0.4 s)","s"]],
   calc:{
-    hint:"R1 = downstream relay, nearest the fault. Leave a 50 stage's pickup empty to switch it off. The maximum fault current is the one at R1's location — the largest current both relays see.",
+    hint:"R1 = downstream relay, nearest the fault. Leave a 50 stage's pickup empty to switch it off. The maximum fault current is the largest current both relays see (fault at R1); the minimum is the smallest fault R1 must clear (far end of its zone).",
     inputs:[
       {k:"cd",label:"R1 · 51 curve",type:"select",options:RELAY_OPTS,def:"SI"},
       {k:"isd",label:"R1 · 51 pickup I<sub>p</sub>",unit:"A",def:200},
@@ -1493,7 +1494,8 @@ const SECTIONS = [
       {k:"ut1",label:"R2 · 50-1 delay T&gt;",unit:"s",p:false,def:0.4},
       {k:"u2",label:"R2 · 50-2 pickup I&gt;&gt;",unit:"A",opt:1,def:"6k",hint:"Must be above the maximum fault at R1, or delayed"},
       {k:"ut2",label:"R2 · 50-2 delay T&gt;&gt;",unit:"s",p:false,def:0},
-      {k:"I",label:"Maximum fault current at R1",unit:"A",def:"4k"},
+      {k:"I",label:"Maximum fault current at R1",unit:"A",def:"4k",hint:"Three-phase fault at R1's location, maximum generation"},
+      {k:"Imin",label:"Minimum fault current",unit:"A",opt:1,def:900,hint:"Smallest fault at the far end of R1's zone (e.g. line-to-line or earth fault, minimum generation). Empty = not checked"},
       {k:"mg",label:"Required grading margin",unit:"s",p:false,def:0.3}
     ],
     compute(v){
@@ -1506,24 +1508,32 @@ const SECTIONS = [
         if(r.i1!=null&&I>=r.i1&&r.t1<t){t=r.t1;st="50-1";} if(r.i2!=null&&I>=r.i2&&r.t2<t){t=r.t2;st="50-2";} return {t,st}; };
       const lo=Math.min(D.ip,D.i1??Infinity,D.i2??Infinity);
       if(v.I<=lo*1.0001) fail("The fault current must be above R1's lowest pickup — R1 would not trip.");
+      const Imin=v.Imin; if(Imin!=null&&!(Imin>0&&Imin<v.I)) fail("The minimum fault current must be positive and below the maximum.");
+      const from=Imin!=null?Math.max(Imin,lo):lo;
       // scan every current from R1's lowest pickup to the maximum fault, plus points just above each threshold
-      const pts=[]; for(const h of [D.ip,D.i1,D.i2,U.ip,U.i1,U.i2]) if(h!=null&&h*1.0001<=v.I&&h>lo) pts.push(h*1.0001);
-      for(let k=0;k<=600;k++) pts.push(lo*(v.I/lo)**(k/600));
+      const pts=[]; for(const h of [D.ip,D.i1,D.i2,U.ip,U.i1,U.i2]) if(h!=null&&h*1.0001<=v.I&&h*1.0001>from) pts.push(h*1.0001);
+      for(let k=0;k<=600;k++) pts.push(from*(v.I/from)**(k/600));
       let worst=null;
       for(const I of pts){ const a=trip(D,I), b=trip(U,I); if(!isFinite(a.t)||!isFinite(b.t)) continue; const dt=b.t-a.t; if(!worst||dt<worst.dt-1e-9) worst={I,dt,a,b}; }
       const a=trip(D,v.I), b=trip(U,v.I), ok=x=>x>=v.mg-1e-9, tl=x=>isFinite(x.t)?`${fmt(x.t,"s")} (${x.st})`:"does not trip";
       const out=[{l:"R1 trip time at max. fault",v:tl(a),b:1},{l:"R2 trip time at max. fault",v:tl(b),b:1},
         {l:"Margin at max. fault",v:isFinite(b.t)?fmt(b.t-a.t,"s")+(ok(b.t-a.t)?" ✓":" ✗ too small"):"R2 does not pick up ✓"},
-        {l:"Smallest margin over the whole range",v:worst?`${fmt(worst.dt,"s")} at ${fmt(worst.I,"A")} (R1 ${worst.a.st}, R2 ${worst.b.st})`+(ok(worst.dt)?" ✓":" ✗ not selective"):"R2 never picks up while R1 trips ✓",b:1}];
+        {l:Imin!=null?`Smallest margin, ${fmt(from,"A")} – ${fmt(v.I,"A")}`:"Smallest margin over the whole range",v:worst?`${fmt(worst.dt,"s")} at ${fmt(worst.I,"A")} (R1 ${worst.a.st}, R2 ${worst.b.st})`+(ok(worst.dt)?" ✓":" ✗ not selective"):"R2 never picks up while R1 trips ✓",b:1}];
+      let mn=null;
+      if(Imin!=null){ mn={a:trip(D,Imin),b:trip(U,Imin)}; const k1=Imin/D.ip, k2=Imin/U.ip;
+        out.push({l:"R1 trip time at min. fault",v:tl(mn.a),b:1},{l:"R2 trip time at min. fault (backup)",v:tl(mn.b)},
+          {l:"Sensitivity R1: I<sub>min</sub> / I<sub>p</sub>",v:k1.toFixed(2)+" ×"+(k1>=1.5?" ✓":k1>1?" ✗ below 1.5 — lower I<sub>p</sub>":" ✗ R1 does not pick up")},
+          {l:"Sensitivity R2 (backup): I<sub>min</sub> / I<sub>p</sub>",v:k2.toFixed(2)+" ×"+(k2>=1.3?" ✓":k2>1?" ✗ below 1.3 — weak backup":" ✗ no backup")}); }
       if(U.i2!=null&&U.i2<=v.I&&!(U.t2>=a.t+v.mg-1e-9)) out.push({l:"R2 50-2 (I&gt;&gt;)",v:"✗ picks up for faults at R1 — raise I&gt;&gt; above "+fmt(v.I,"A")+" or delay it"});
       if(D.i2==null&&D.i1==null) out.push({l:"Hint",v:"R1 has no 50 stage — close-in faults are cleared on the 51 curve only"});
       out.push({l:"Multiples of 51 pickup (R1 / R2)",v:`${fmt(v.I/D.ip,"",0)} × / ${fmt(v.I/U.ip,"",0)} ×`});
-      out.plot={D,U,I:v.I,trip,a,b,worst,lo,mg:v.mg};
+      out.plot={D,U,I:v.I,Imin,mn,trip,a,b,worst,lo,mg:v.mg};
       return out;
     }
   },
-  ex:`<p>R1 (outgoing feeder): 51 IEC standard inverse, I<sub>p</sub> = 200 A, TMS 0.1; 50-1 I&gt; = 1.2 kA, 0.1 s; 50-2 I&gt;&gt; = 2.5 kA, instantaneous. R2 (incomer): 51 standard inverse, I<sub>p</sub> = 400 A, TMS 0.2; 50-1 I&gt; = 2 kA, 0.4 s; 50-2 I&gt;&gt; = 6 kA, instantaneous. Maximum fault at R1: 4 kA.</p>
-  <p>At 4 kA R1 trips instantaneously on 50-2 (0 s); its 51 stage alone would take 0.227 s. R2 trips on 50-1 after <b>0.40 s</b> (its 51 stage would take 0.594 s) and its 50-2 at 6 kA does not pick up, so the margin is 0.40 s. Scanning all currents, the tightest point is just above 2 kA, where R1 is on 50-1 (0.1 s) and R2 on 50-1 (0.4 s): <b>Δt = 0.30 s</b>, exactly the required margin. Lowering R2's I&gt; delay to 0.3 s would make the pair non-selective between 2 and 2.5 kA, even though the margin at the maximum fault would still be 0.30 s.</p>`,
+  ex:`<p>R1 (outgoing feeder): 51 IEC standard inverse, I<sub>p</sub> = 200 A, TMS 0.1; 50-1 I&gt; = 1.2 kA, 0.1 s; 50-2 I&gt;&gt; = 2.5 kA, instantaneous. R2 (incomer): 51 standard inverse, I<sub>p</sub> = 400 A, TMS 0.2; 50-1 I&gt; = 2 kA, 0.4 s; 50-2 I&gt;&gt; = 6 kA, instantaneous. Maximum fault at R1: 4 kA; minimum fault at the end of the feeder: 900 A.</p>
+  <p>At 4 kA R1 trips instantaneously on 50-2 (0 s); its 51 stage alone would take 0.227 s. R2 trips on 50-1 after <b>0.40 s</b> (its 51 stage would take 0.594 s) and its 50-2 at 6 kA does not pick up, so the margin is 0.40 s. Scanning all currents, the tightest point is just above 2 kA, where R1 is on 50-1 (0.1 s) and R2 on 50-1 (0.4 s): <b>Δt = 0.30 s</b>, exactly the required margin. Lowering R2's I&gt; delay to 0.3 s would make the pair non-selective between 2 and 2.5 kA, even though the margin at the maximum fault would still be 0.30 s.</p>
+  <p>At the minimum fault of 900 A only the 51 stages pick up: R1 sees 4.5 × I<sub>p</sub> and trips after <b>0.46 s</b>, R2 sees 2.25 × I<sub>p</sub> and would back it up after <b>1.71 s</b>. Both sensitivity ratios meet the usual limits (≥ 1.5 for R1, ≥ 1.3 for R2).</p>`,
   text:`<p><b>Selectivity</b> (discrimination) means that only the protective device nearest to a fault operates, so the rest of the system stays in service. Each upstream relay must operate at least a margin Δt later than the downstream relay at <i>every</i> current both of them can see — not only at the maximum fault current.</p>
   <p>A numerical overcurrent relay such as SIPROTEC combines several stages per phase (ANSI device numbers):</p>
   <table><tr><th>Stage</th><th>SIPROTEC name</th><th>Characteristic</th><th>Typical use</th></tr>
@@ -1531,6 +1541,7 @@ const SECTIONS = [
   <tr><td>50-1</td><td>I&gt;</td><td>Definite time, delayed</td><td>Time-graded stage with a fixed time step between relays</td></tr>
   <tr><td>50-2</td><td>I&gt;&gt;</td><td>Definite time, short or no delay (high-set)</td><td>Fast clearing of close-in, high-current faults</td></tr></table>
   <p>The relay trips on whichever stage that has picked up is fastest, so the overall characteristic is the inverse curve cut off by one or two horizontal steps. Definite-time steps change where the curves of two relays come closest: the tightest point is often just above an upstream or downstream pickup, which is why the calculator scans the whole current range.</p>
+  <p><b>Maximum and minimum fault current</b> set the two ends of the check. The maximum (three-phase fault at R1, all sources in service) is where curves come closest and where high-set stages must not overreach. The minimum (usually a line-to-line or earth fault at the far end of the protected zone, with the fewest sources in service) decides <b>sensitivity</b>: the primary relay should pick up with a margin, typically I<sub>k,min</sub> ≥ 1.5 × I<sub>p</sub>, and the backup relay should still see it, typically ≥ 1.3 × I<sub>p</sub>. Selectivity is required for every fault current in between. Near generators the minimum is often the generator's sustained short-circuit current, which can be close to rated current — see the IEC 61363 section.</p>
   <p>An <b>instantaneous high-set stage</b> on the upstream relay is selective only if its pickup lies above the maximum fault current the downstream relay can see (with a safety factor, typically 1.2–1.3 × to allow for DC offset and transient overreach), or if it is delayed by at least one grading margin. A high-set stage across a transformer is usually set above the maximum through-fault at the transformer's LV side and above the inrush current.</p>
   <p>The margin covers the downstream breaker's interrupting time, relay overshoot, time errors and a safety allowance — typically 0.3–0.4 s with electromechanical relays and 0.2–0.3 s with numerical relays. Note that an "instantaneous" stage still takes the relay's own operating time (about 20–40 ms) plus the breaker opening time.</p>`,
   tips:["Set the 51 pickup above maximum load (including cold-load pickup and motor starting) and below the minimum fault current at the end of the protected zone.","Keep the upstream 50-2 (I&gt;&gt;) above the maximum fault current at the downstream relay — with a safety factor of about 1.2–1.3 — unless it is delayed by a grading margin.","Use the same 51 curve family for relays in series where possible — the curves then stay parallel and the margin holds over the whole range.","A definite-time 50-1 stage on the upstream relay gives a fixed time step and caps the trip time for high faults; check it against the downstream 51 curve where that curve is still slower than its own 50 stages."]
@@ -4921,13 +4932,14 @@ FIGS["protection-coordination"]={
     T(142,112,"upstream (incomer)","ts m")+T(322,112,"downstream (feeder)","ts m")+T(142,32,"51 · 50-1 · 50-2","ts ta")+T(322,32,"51 · 50-1 · 50-2","ts ta")+
     T(260,152,"each relay trips on its fastest stage that has picked up","ts m")+T(260,172,"R1 trips first; R2 only if R1 fails, at least Δt later","ts ta"),
     "Two overcurrent relays in series, each with an inverse-time stage (51) and two definite-time stages (50-1, 50-2)."),
-  dfig(v,res){const p=res.plot; if(!p) return ""; const hi=[p.U.ip,p.U.i1,p.U.i2,p.D.i2,p.I].filter(x=>x!=null), x=[p.lo*0.8,Math.max(...hi)*3];
+  dfig(v,res){const p=res.plot; if(!p) return ""; const hi=[p.U.ip,p.U.i1,p.U.i2,p.D.i2,p.I].filter(x=>x!=null), x=[Math.min(p.lo,p.Imin??Infinity)*0.8,Math.max(...hi)*3];
     const f=r=>I=>{const t=p.trip(r,I).t; return isFinite(t)?Math.max(t,0.0101):NaN;};
     const y=t=>Math.max(t,0.0101), near=isFinite(p.b.t)&&y(p.b.t)/y(p.a.t)<1.6, pts=[[p.I,y(p.a.t),"R1",near?16:-8]]; if(isFinite(p.b.t)) pts.push([p.I,y(p.b.t),near&&y(p.b.t)<0.02?"":"R2",-8]);
     const far=p.worst&&Math.abs(Math.log(p.worst.I/p.I))>0.05&&y(p.worst.b.t)/y(p.worst.a.t)>1.6; if(far){ pts.push([p.worst.I,y(p.worst.a.t),"",0]); pts.push([p.worst.I,y(p.worst.b.t),"Δt min",-8]); }
-    const cap=`At ${fmt(p.I,"A")}: R1 ${fmt(p.a.t,"s")} (${p.a.st}), R2 ${isFinite(p.b.t)?fmt(p.b.t,"s")+" ("+p.b.st+")":"no trip"}.`+(p.worst?` Tightest margin ${fmt(p.worst.dt,"s")} at ${fmt(p.worst.I,"A")}${p.worst.dt>=p.mg-1e-9?"":" — not selective"}.`:"");
+    if(p.mn){ if(isFinite(p.mn.a.t)) pts.push([p.Imin,y(p.mn.a.t),"",0]); if(isFinite(p.mn.b.t)) pts.push([p.Imin,y(p.mn.b.t),"",0]); }
+    const cap=(p.mn?`At the minimum fault ${fmt(p.Imin,"A")}: R1 ${isFinite(p.mn.a.t)?fmt(p.mn.a.t,"s"):"no trip"}, R2 ${isFinite(p.mn.b.t)?fmt(p.mn.b.t,"s"):"no trip"}. `:"")+`At the maximum fault ${fmt(p.I,"A")}: R1 ${fmt(p.a.t,"s")} (${p.a.st}), R2 ${isFinite(p.b.t)?fmt(p.b.t,"s")+" ("+p.b.st+")":"no trip"}.`+(p.worst?` Tightest margin ${fmt(p.worst.dt,"s")} at ${fmt(p.worst.I,"A")}${p.worst.dt>=p.mg-1e-9?"":" — not selective"}.`:"");
     return LOGPLOT({x,y:[0.01,100],xl:"current",yl:"time (s)",xu:"A",yu:"s",curves:[[f(p.D),"thick2","R1 (downstream)"],[f(p.U),"a thick2","R2 (upstream)"]],
-      pts,vx:[[p.I,`max. fault`,"dash m"]]},
+      pts,vx:[[p.I,`max. fault`,"dash m"]].concat(p.Imin!=null?[[p.Imin,"min. fault","dash m"]]:[])},
       cap+" Each 51 curve is cut off by the relay's 50-1 and 50-2 steps; instantaneous stages lie on the bottom edge.");}
 };
 
