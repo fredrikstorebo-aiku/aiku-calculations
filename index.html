@@ -80,6 +80,7 @@ nav .grp.open .chev{transform:rotate(90deg)}
 nav .grp.cur .gn{color:var(--accent)}
 nav .items{margin:2px 0 6px 12px;padding-left:8px;border-left:1px solid var(--line)}
 nav .items[hidden]{display:none}
+.cin .row[hidden]{display:none}
 nav .tools{display:flex;gap:10px;margin:10px 10px 2px;font-size:.78rem}
 nav .tools button{border:0;background:none;padding:0;color:var(--muted);cursor:pointer}
 nav .tools button:hover{color:var(--accent)}
@@ -877,8 +878,8 @@ const SECTIONS = [
     inputs:[
       {k:"type",label:"Circuit",type:"select",options:[["rc","RC (resistor–capacitor)"],["rl","RL (resistor–inductor)"]],def:"rc"},
       {k:"R",label:"Resistance",unit:"Ω",def:"10k"},
-      {k:"C",label:"Capacitance",unit:"F",opt:1,def:"100µ",hint:"RC only"},
-      {k:"L",label:"Inductance",unit:"H",opt:1,def:"100m",hint:"RL only"},
+      {k:"C",show:v=>v.type==="rc",label:"Capacitance",unit:"F",opt:1,def:"100µ"},
+      {k:"L",show:v=>v.type==="rl",label:"Inductance",unit:"H",opt:1,def:"100m"},
       {k:"Vs",label:"Supply voltage",unit:"V",def:12},
       {k:"t",label:"Time t",unit:"s",opt:1,hint:"Optional — value at time t"}
     ],
@@ -1275,7 +1276,7 @@ const SECTIONS = [
       {k:"th",label:"Conductor temperature",unit:"°C",p:false,def:70,hint:"Operating temperature at the start of the fault"},
       {k:"dev",label:"Protective device",type:"select",options:[["B","MCB type B (Iₐ = 5 · Iₙ)"],["C","MCB type C (Iₐ = 10 · Iₙ)"],["D","MCB type D (Iₐ = 20 · Iₙ)"],["X","Fuse / other — enter Iₐ"]],def:"C"},
       {k:"In",label:"Rated current I<sub>n</sub>",unit:"A",def:16},
-      {k:"Ia",label:"I<sub>a</sub> (for fuse / other)",unit:"A",opt:1},
+      {k:"Ia",show:v=>v.dev==="X",label:"Disconnection current I<sub>a</sub>",hint:"From the fuse or device time–current curve",unit:"A",opt:1},
       {k:"c",label:"Voltage factor c<sub>min</sub>",type:"select",options:[["1","1.0 (IEC 60364-4-41)"],["0.95","0.95 (e.g. CENELEC HD 60364-4-41)"]],def:"1"}
     ],
     compute(v){
@@ -1734,7 +1735,7 @@ const SECTIONS = [
       {k:"xl",label:"Cable reactance X′",unit:"Ω/km",p:false,def:0.08},
       {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:20,hint:"20 °C for max, end-of-fault temperature for min"},
       {k:"SM",label:"Motors at the fault bus, total S<sub>rM</sub>",unit:"VA",opt:1,hint:"Optional — leave empty to ignore motors (use for maximum currents only)"},
-      {k:"lrm",label:"Motor I<sub>LR</sub>/I<sub>rM</sub>",p:false,def:5}
+      {k:"lrm",show:v=>v.SM!=="",label:"Motor I<sub>LR</sub>/I<sub>rM</sub>",p:false,def:5}
     ],
     compute(v){
       const c=+v.c, cmax={"1.10":1.10,"1.05":1.05,"0.95":1.05,"0.90":1.10,"1.00":1.10}[v.c], cQ=c>=1.05?1.10:1.00;
@@ -1820,7 +1821,7 @@ const SECTIONS = [
       {k:"pf",label:"Rated power factor",p:false,def:0.8},
       {k:"xs",label:"X″<sub>d</sub>",unit:"p.u.",p:false,def:0.12},
       {k:"xt",label:"X′<sub>d</sub>",unit:"p.u.",p:false,def:0.25},
-      {k:"xd",label:"X<sub>d</sub> (synchronous)",unit:"p.u.",p:false,def:2.0,hint:"Used only when a cable to the fault is entered"},
+      {k:"xd",show:v=>v.Lc!==""&&v.Lc!=="0",label:"X<sub>d</sub> (synchronous)",unit:"p.u.",p:false,def:2.0},
       {k:"ra",label:"R<sub>a</sub>",unit:"p.u.",p:false,def:0.01},
       {k:"Ts",label:"T″<sub>d</sub>",unit:"s",def:"20m"},
       {k:"Tt",label:"T′<sub>d</sub>",unit:"s",def:"300m"},
@@ -1831,9 +1832,9 @@ const SECTIONS = [
       {k:"TM",label:"Motor time constant T″<sub>M</sub>",unit:"s",def:"20m",hint:"Used for both AC and DC decay of the motor part"},
       {k:"t",label:"Time after fault t",unit:"s",def:"50m"},
       {k:"Lc",label:"Cable to the fault (length)",unit:"m",p:false,opt:1,hint:"Optional — fault at a sub-board instead of the main switchboard"},
-      {k:"Ac",label:"Cable cross-section",unit:"mm²",p:false,def:240},
-      {k:"npc",label:"Parallel cables",p:false,def:2},
-      {k:"xc",label:"Cable reactance",unit:"Ω/km",p:false,def:0.08}
+      {k:"Ac",show:v=>v.Lc!==""&&v.Lc!=="0",label:"Cable cross-section",unit:"mm²",p:false,def:240},
+      {k:"npc",show:v=>v.Lc!==""&&v.Lc!=="0",label:"Parallel cables",p:false,def:2},
+      {k:"xc",show:v=>v.Lc!==""&&v.Lc!=="0",label:"Cable reactance",unit:"Ω/km",p:false,def:0.08}
     ],
     compute(v){
       pfCheck(v.pf,"Rated power factor");
@@ -2038,9 +2039,9 @@ const SECTIONS = [
       {k:"D",label:"Working distance D",unit:"mm",p:false,def:609.6,hint:"Typical: 457 mm (LV MCC/panels), 610 mm (LV switchgear), 914 mm (MV)"},
       {k:"T",label:"Arc duration at I<sub>arc</sub>",unit:"s",def:"61.3m"},
       {k:"Tmin",label:"Arc duration at I<sub>arc,min</sub>",unit:"s",opt:1,def:"319m",hint:"Leave empty to use the same time"},
-      {k:"H",label:"Enclosure height",unit:"mm",p:false,def:610,hint:"Ignored for open air"},
-      {k:"W",label:"Enclosure width",unit:"mm",p:false,def:610},
-      {k:"Dp",label:"Enclosure depth",unit:"mm",p:false,def:254}
+      {k:"H",show:v=>["VCB","VCBB","HCB"].includes(v.ec),label:"Enclosure height",unit:"mm",p:false,def:610},
+      {k:"W",show:v=>["VCB","VCBB","HCB"].includes(v.ec),label:"Enclosure width",unit:"mm",p:false,def:610},
+      {k:"Dp",show:v=>["VCB","VCBB","HCB"].includes(v.ec),label:"Enclosure depth",unit:"mm",p:false,def:254}
     ],
     compute(v){
       const r=afIEEE(v), cal=e=>e/4.184, wc=r.red.E>r.full.E?r.red:r.full;
@@ -2515,15 +2516,15 @@ const SECTIONS = [
     inputs:[
       {k:"rho",label:"Soil resistivity ρ",unit:"Ω·m",p:false,def:100},
       {k:"type",label:"Electrode",type:"select",options:[["grid","Grid (mesh)"],["rod","Single rod"]],def:"grid"},
-      {k:"Lr",label:"Rod length",unit:"m",p:false,def:3},
-      {k:"dr",label:"Rod diameter",unit:"mm",p:false,def:16},
-      {k:"A",label:"Grid area A",unit:"m²",p:false,def:400},
-      {k:"LT",label:"Total buried conductor L<sub>T</sub>",unit:"m",p:false,def:400},
-      {k:"h",label:"Grid depth h",unit:"m",p:false,def:0.5},
+      {k:"Lr",show:v=>v.type==="rod",label:"Rod length",unit:"m",p:false,def:3},
+      {k:"dr",show:v=>v.type==="rod",label:"Rod diameter",unit:"mm",p:false,def:16},
+      {k:"A",show:v=>v.type==="grid",label:"Grid area A",unit:"m²",p:false,def:400},
+      {k:"LT",show:v=>v.type==="grid",label:"Total buried conductor L<sub>T</sub>",unit:"m",p:false,def:400},
+      {k:"h",show:v=>v.type==="grid",label:"Grid depth h",unit:"m",p:false,def:0.5},
       {k:"Ig",label:"Fault current into the earth I<sub>g</sub>",unit:"A",def:1000},
       {k:"ts",label:"Fault duration t<sub>s</sub>",unit:"s",def:"500m"},
       {k:"rs",label:"Surface layer ρ<sub>s</sub>",unit:"Ω·m",p:false,opt:1,def:3000,hint:"Leave empty for no surface layer"},
-      {k:"hs",label:"Surface layer thickness h<sub>s</sub>",unit:"m",p:false,def:0.1},
+      {k:"hs",show:v=>v.rs!=="",label:"Surface layer thickness h<sub>s</sub>",unit:"m",p:false,def:0.1},
       {k:"bw",label:"Body weight",type:"select",options:[["0.116","50 kg"],["0.157","70 kg"]],def:"0.116"}
     ],
     compute(v){
@@ -2675,7 +2676,7 @@ const SECTIONS = [
       {k:"etaA",label:"Assumed efficiency for the datasheet PF estimate",p:false,def:0.96},
       {k:"J",label:"Pump-motor inertia J",unit:"kg·m²",p:false,opt:1,def:11.5},
       {k:"load",label:"Load torque for operating point & start",type:"select",options:[["quad","Pump / fan: T<sub>L</sub> = T<sub>N</sub> · (n/n<sub>N</sub>)²"],["const","Constant: T<sub>L</sub> = T<sub>N</sub>"],["none","No load"]],def:"quad"},
-      {k:"Tb",label:"Breakaway torque",unit:"% T<sub>N</sub>",p:false,opt:1,def:0,hint:"Added at standstill, fades out by 10 % speed (n/a in datasheet → 0)"}
+      {k:"Tb",show:v=>v.load!=="none",label:"Breakaway torque",unit:"% T<sub>N</sub>",p:false,opt:1,def:0,hint:"Added at standstill, fades out by 10 % speed (n/a in datasheet → 0)"}
     ],
     compute(v){
       for(const k of ["PN","UN","f","poles","IN","nN","Rs","Xls","Rr","Xlr","Xm"]) if(!(v[k]>0)) fail("All rated data and circuit parameters must be greater than zero.");
@@ -2790,12 +2791,12 @@ const SECTIONS = [
     hint:"Assumes a large DC reactor, so the DC current is smooth. Multi-pulse: p/6 six-pulse bridges fed from phase-shifted transformer windings, each at voltage U.",
     inputs:[
       {k:"p",label:"Bridge",type:"select",options:[["2","Single-phase full bridge (2-pulse)"],["6","Three-phase bridge (6-pulse)"],["12","12-pulse (2 bridges)"],["18","18-pulse (3 bridges)"],["24","24-pulse (4 bridges)"]],def:"6"},
-      {k:"cn",label:"DC connection of the bridges",type:"select",options:[["par","parallel (same U_d, current shared)"],["ser","series (U_d adds)"]],def:"par",hint:"Only used for 12- to 24-pulse"},
+      {k:"cn",show:v=>+v.p>=12,label:"DC connection of the bridges",type:"select",options:[["par","parallel (same U_d, current shared)"],["ser","series (U_d adds)"]],def:"par"},
       {k:"dev",label:"Devices",type:"select",options:[["d","Diodes (uncontrolled)"],["t","Thyristors (phase controlled)"]],def:"d"},
       {k:"U",label:"Supply voltage U",unit:"V",def:400},
       {k:"f",label:"Frequency",unit:"Hz",p:false,def:()=>S.freq},
       {k:"Id",label:"DC current I<sub>d</sub>",unit:"A",def:500},
-      {k:"a",label:"Firing angle α",unit:"°",p:false,def:30,hint:"Thyristors only. Above 90° the bridge inverts (energy back to the supply)"},
+      {k:"a",show:v=>v.dev==="t",label:"Firing angle α",unit:"°",p:false,def:30,hint:"Above 90° the bridge inverts (energy back to the supply)"},
       {k:"Xc",label:"Commutating reactance X<sub>c</sub>",unit:"Ω",p:false,def:0.03,hint:"Per phase"}
     ],
     compute(v){
@@ -2853,7 +2854,7 @@ const SECTIONS = [
       {k:"topo",label:"Topology",type:"select",options:[["2L","Two-level"],["3L","Three-level NPC"]],def:"2L"},
       {k:"mod",label:"Modulation",type:"select",options:[["spwm","Sine-triangle PWM (m ≤ 1)"],["svpwm","Space vector / 3rd-harmonic injection (m ≤ 1.155)"],["six","Six-step (square wave)"]],def:"svpwm"},
       {k:"Udc",label:"DC-link voltage U<sub>dc</sub>",unit:"V",def:560},
-      {k:"m",label:"Modulation index m",p:false,def:1.0,hint:"Not used for six-step"},
+      {k:"m",show:v=>v.mod!=="six",label:"Modulation index m",p:false,def:1.0},
       {k:"f1",label:"Output frequency f<sub>1</sub>",unit:"Hz",p:false,def:50},
       {k:"fsw",label:"Switching frequency f<sub>sw</sub>",unit:"Hz",def:"4k"},
       {k:"I",label:"Output current I",unit:"A",def:100},
@@ -2966,7 +2967,7 @@ const SECTIONS = [
       {k:"C",label:"DC-link capacitance C",unit:"F",def:"6.6m"},
       {k:"umin",label:"DC undervoltage trip",unit:"% of U<sub>dc</sub>",p:false,def:70},
       {k:"Uch",label:"Brake chopper voltage U<sub>ch</sub>",unit:"V",opt:1,def:780,hint:"Typically ≈ 780 V for 400 V drives, ≈ 1150 V for 690 V. Empty = no chopper"},
-      {k:"Pbr",label:"Peak braking power P<sub>br</sub>",unit:"W",opt:1,def:"90k"}
+      {k:"Pbr",show:v=>v.Uch!=="",label:"Peak braking power P<sub>br</sub>",unit:"W",opt:1,def:"90k"}
     ],
     compute(v){
       for(const k of ["U","P","em","pm","Uo","ei","er","C"]) if(!(v[k]>0)) fail("Enter positive values.");
@@ -3025,7 +3026,7 @@ const SECTIONS = [
       {k:"vp",label:"Propagation velocity v",unit:"m/µs",p:false,def:150},
       {k:"G",label:"Reflection coefficient Γ",p:false,def:0.9},
       {k:"ins",label:"Motor insulation",type:"select",options:[["std","Standard motor (≈ 1.0 kV peak)"],["p31","Inverter-duty, NEMA MG 1 Part 31 (3.1 × U)"],["cus","Custom limit"]],def:"std"},
-      {k:"Ul",label:"Custom peak voltage limit",unit:"V",opt:1,hint:"From the motor manufacturer"}
+      {k:"Ul",show:v=>v.ins==="cus",label:"Custom peak voltage limit",unit:"V",opt:1,hint:"From the motor manufacturer"}
     ],
     compute(v){
       for(const k of ["U","P","eta","pf","l","tr","vp"]) if(!(v[k]>0)) fail("Enter positive values.");
@@ -3076,10 +3077,10 @@ const SECTIONS = [
       {k:"P",label:"Motor shaft power",unit:"W",def:"2M"},
       {k:"eta",label:"Motor efficiency η",p:false,def:0.96},
       {k:"pf",label:"Motor power factor cos φ",p:false,def:0.87},
-      {k:"pn",label:"Input transformer pulse number — NPC and MMC only",type:"select",options:[["12","12-pulse"],["18","18-pulse"],["24","24-pulse"],["36","36-pulse"]],def:"24",hint:"Ignored for CHB: there the pulse number is 6 × cells per phase"},
-      {k:"Vd",label:"Semiconductor voltage class V<sub>dev</sub>",type:"select",options:[["1700","1.7 kV IGBT"],["3300","3.3 kV IGBT"],["4500","4.5 kV IGBT / IGCT"],["6500","6.5 kV IGBT / IGCT"]],def:"4500",hint:"NPC and MMC"},
-      {k:"Uc",label:"Cell DC voltage U<sub>cell</sub> — CHB only",unit:"V",def:1000,hint:"Cells with 1.7 kV IGBTs: ≈ 0.9–1.1 kV"},
-      {k:"Nc",label:"Cells per phase N — CHB only",p:false,opt:1,hint:"Empty = smallest number that reaches the motor voltage"},
+      {k:"pn",show:v=>v.topo!=="chb",label:"Input transformer pulse number",type:"select",options:[["12","12-pulse"],["18","18-pulse"],["24","24-pulse"],["36","36-pulse"]],def:"24"},
+      {k:"Vd",show:v=>v.topo!=="chb",label:"Semiconductor voltage class V<sub>dev</sub>",type:"select",options:[["1700","1.7 kV IGBT"],["3300","3.3 kV IGBT"],["4500","4.5 kV IGBT / IGCT"],["6500","6.5 kV IGBT / IGCT"]],def:"4500"},
+      {k:"Uc",show:v=>v.topo==="chb",label:"Cell DC voltage U<sub>cell</sub>",unit:"V",def:1000,hint:"Cells with 1.7 kV IGBTs: ≈ 0.9–1.1 kV"},
+      {k:"Nc",show:v=>v.topo==="chb",label:"Cells per phase N",p:false,opt:1,hint:"Empty = smallest number that reaches the motor voltage"},
       {k:"fsw",label:"Device switching frequency",unit:"Hz",p:false,def:600}
     ],
     compute(v){
@@ -3092,7 +3093,7 @@ const SECTIONS = [
         rows=[{l:"Cells per phase N",v:v.Nc!=null?`${N} (minimum for ${fmt(v.U,"V")}: ${Nmin})`:`${N} (minimum)`,b:1},
           {l:"Voltage check",v:Umax>=v.U*0.999?`✓ reaches ${fmt(v.U,"V")} at m = ${(v.U/(Umax/0.95)).toFixed(2)}`:`✗ only ${fmt(Umax,"V")} — add cells or raise U<sub>cell</sub>`},
           {l:"Cell voltage vs. 1.7 kV IGBT",v:v.Uc<=1100?"✓ suits 1.7 kV devices":"⚠ above ≈ 1.1 kV — needs 3.3 kV devices or more cells"},
-          {l:"Pulse number",v:`${p} (6 × ${N} cells — the pulse-number setting above is not used for CHB)`},{l:"Cells in total",v:3*N},{l:"Transformer secondaries",v:`${3*N} (${N} phase-shift groups, ${(60/N).toFixed(1)}° apart)`},{l:"Maximum output voltage (line-to-line rms)",v:SQ3*N*0.95*v.Uc/Math.SQRT2,u:"V"}];
+          {l:"Pulse number",v:`${p} (6 × ${N} cells)`},{l:"Cells in total",v:3*N},{l:"Transformer secondaries",v:`${3*N} (${N} phase-shift groups, ${(60/N).toFixed(1)}° apart)`},{l:"Maximum output voltage (line-to-line rms)",v:SQ3*N*0.95*v.Uc/Math.SQRT2,u:"V"}];
       } else { Udc=v.U*Math.SQRT2*1.05; p=+v.pn;
         if(v.topo==="npc"){ const ns=Math.ceil(Udc/2/use); lev=3; dv=Udc/2; fe=v.fsw;
           rows=[{l:"DC-link voltage U<sub>dc</sub>",v:Udc,u:"V",b:1},{l:"Voltage per switch position",v:Udc/2,u:"V"},{l:`Devices in series per position (${fmt(Vd,"V")} class)`,v:ns,b:1},{l:"Semiconductor switches in total",v:12*ns}];
@@ -6143,14 +6144,21 @@ function inputHTML(i){
   const unit=typeof i.unit==="function"?i.unit():i.unit;
   const lab=`<label for="in-${i.k}">${i.label}${i.hint?`<small>${i.hint}</small>`:""}</label>`;
   if(i.type==="select")
-    return `<div class="row">${lab}<div class="inp"><select id="in-${i.k}" name="${i.k}">${i.options.map(([v,l])=>`<option value="${v}"${v===d?" selected":""}>${l}</option>`).join("")}</select></div></div>`;
-  return `<div class="row">${lab}<div class="inp"><input id="in-${i.k}" name="${i.k}" value="${esc(d)}" inputmode="${i.type==="list"?"text":"decimal"}" autocomplete="off" spellcheck="false"${i.opt?' placeholder="—"':""}>${unit?`<span class="u">${esc(unit)}</span>`:""}</div></div>`;
+    return `<div class="row" data-row="${i.k}">${lab}<div class="inp"><select id="in-${i.k}" name="${i.k}">${i.options.map(([v,l])=>`<option value="${v}"${v===d?" selected":""}>${l}</option>`).join("")}</select></div></div>`;
+  return `<div class="row" data-row="${i.k}">${lab}<div class="inp"><input id="in-${i.k}" name="${i.k}" value="${esc(d)}" inputmode="${i.type==="list"?"text":"decimal"}" autocomplete="off" spellcheck="false"${i.opt?' placeholder="—"':""}>${unit?`<span class="u">${esc(unit)}</span>`:""}</div></div>`;
 }
 
+/* Show only the inputs that the current selections use (input.show receives the raw form values) */
+function applyShow(sec, form){
+  const raw={}; for(const i of sec.calc.inputs) raw[i.k]=form.elements[i.k].value.trim();
+  for(const i of sec.calc.inputs) if(i.show){ const row=form.querySelector(`[data-row="${i.k}"]`); if(row) row.hidden=!i.show(raw); }
+}
 function readInputs(sec, form){
   const v={};
+  applyShow(sec, form);
   for(const i of sec.calc.inputs){
     const raw=form.elements[i.k].value.trim(), name=strip(i.label).trim();
+    if(i.show&&form.querySelector(`[data-row="${i.k}"]`)?.hidden){ v[i.k]=i.type==="select"?raw:(raw===""?null:(i.type==="list"?null:parseNum(raw,i.p!==false))); continue; }
     if(i.type==="select"){ v[i.k]=raw; continue; }
     if(i.type==="list"){
       const arr=raw.split(/[\s,;]+/).filter(Boolean).map(p=>parseNum(p,true));
