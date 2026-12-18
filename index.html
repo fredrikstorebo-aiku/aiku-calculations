@@ -1551,51 +1551,57 @@ const SECTIONS = [
 
 {
   id:"protection-siprotec5", g:"Protection", t:"Overcurrent Relay Coordination – SIPROTEC 5",
-  kw:"siprotec 5 siemens 7sj82 7sj85 7sa 7ut digsi overcurrent protection phases 50 51 inverse-t definite-t threshold time multiplier additional time delay ct ratio secondary primary accuracy limit factor alf 5p20 burden saturation coordination selectivity",
+  kw:"siprotec 5 siemens 7sj82 7sj85 7sa 7ut digsi overcurrent protection phases 50 51 inverse-t definite-t threshold time dial min. time of the curve additional time delay operate delay dropout ratio inrush ct ratio secondary primary accuracy limit factor alf 5p20 burden saturation coordination selectivity",
   intro:"Coordinate two SIPROTEC 5 devices with the function <i>Overcurrent protection, phases</i> — stages Inverse-T 1 (51), Definite-T 1 and Definite-T 2 (50) — with settings in secondary amperes as in DIGSI 5, the current-transformer ratio, and a check of the CT's effective accuracy limit factor.",
   f:[
     ["I<sub>prim</sub> = I<sub>sec</sub> · I<sub>pn</sub> / I<sub>sn</sub>","Every threshold is set in secondary amperes; the primary value follows from the CT ratio"],
-    ["t = T<sub>p</sub> · k / ((I / I<sub>p</sub>)<sup>α</sup> − 1) + t<sub>add</sub> &nbsp;&nbsp; for 1.1 · I<sub>p</sub> &lt; I","Inverse-T 1, IEC curves: starts timing above 1.1 × threshold; I/I<sub>p</sub> is limited to 20"],
-    ["t = T<sub>p</sub> · (A / ((I / I<sub>p</sub>)<sup>p</sup> − 1) + B) + t<sub>add</sub>","Inverse-T 1, ANSI curves (IEEE C37.112 constants)"],
-    ["t = T<sub>op</sub> &nbsp;&nbsp; when I ≥ I<sub>set</sub>","Definite-T 1 and Definite-T 2; operate delay 0 s = instantaneous"],
+    ["t = max(T<sub>p</sub> · k / ((I / I<sub>p</sub>)<sup>α</sup> − 1), t<sub>min</sub>) + t<sub>add</sub> &nbsp;&nbsp; for I &gt; 1.1 · I<sub>p</sub>","Inverse-T 1, IEC curves: T<sub>p</sub> = Time dial, t<sub>min</sub> = Min. time of the curve, t<sub>add</sub> = Additional time delay; starts above 1.1 × Threshold, I/I<sub>p</sub> limited to 20"],
+    ["t = max(T<sub>p</sub> · (A / ((I / I<sub>p</sub>)<sup>p</sup> − 1) + B), t<sub>min</sub>) + t<sub>add</sub>","Inverse-T 1, ANSI curves (IEEE C37.112 constants)"],
+    ["t = T<sub>op</sub> &nbsp;&nbsp; when I ≥ I<sub>set</sub>","Definite-T 1 and Definite-T 2: Threshold and Operate delay; 0 s = instantaneous"],
     ["ALF′ = ALF · (R<sub>ct</sub> + R<sub>bn</sub>) / (R<sub>ct</sub> + R<sub>b</sub>) &nbsp;&nbsp; R<sub>bn</sub> = S<sub>n</sub> / I<sub>sn</sub>²","Effective accuracy limit factor of a 5P/10P CT with the actual burden (IEC 61869-2)"],
     ["Δt(I) = t<sub>R2</sub>(I) − t<sub>R1</sub>(I) ≥ margin &nbsp; for I<sub>k,min</sub> ≤ I ≤ I<sub>k,max</sub>","Grading margin over the whole fault-current range, in primary amperes"]
   ],
-  vars:[["I<sub>pn</sub>, I<sub>sn</sub>","CT rated primary and secondary current","A"],["I<sub>sec</sub>, I<sub>prim</sub>","Setting in secondary and primary amperes","A"],["I<sub>p</sub>","Inverse-T 1 threshold (primary)","A"],["T<sub>p</sub>","Inverse-T 1 time multiplier (0.00–15.00)","—"],["t<sub>add</sub>","Inverse-T 1 additional time delay (0–60 s)","s"],["k, α","IEC constants: NI 0.14/0.02, VI 13.5/1, EI 80/2, LTI 120/1","—"],["A, B, p","ANSI/IEEE constants: MI 0.0515/0.114/0.02, VI 19.61/0.491/2, EI 28.2/0.1217/2","—"],["I<sub>set</sub>, T<sub>op</sub>","Definite-T threshold and operate delay (0–60 s)","A, s"],["ALF, ALF′","Rated and effective accuracy limit factor","—"],["S<sub>n</sub>","CT rated burden","VA"],["R<sub>ct</sub>","CT secondary winding resistance","Ω"],["R<sub>b</sub>","Connected burden: leads (out and return) plus relay input","Ω"],["I<sub>k,max</sub>, I<sub>k,min</sub>","Maximum fault at R1 and minimum fault at the end of R1's zone (primary)","A"],["Δt","Grading margin","s"]],
+  vars:[["I<sub>pn</sub>, I<sub>sn</sub>","CT rated primary and secondary current","A"],["I<sub>sec</sub>, I<sub>prim</sub>","Setting in secondary and primary amperes","A"],["I<sub>p</sub>","Inverse-T 1:Threshold (primary)","A"],["T<sub>p</sub>","Inverse-T 1:Time dial (0.00–15.00)","—"],["t<sub>min</sub>","Inverse-T 1:Min. time of the curve (0.00–1.00 s)","s"],["t<sub>add</sub>","Inverse-T 1:Additional time delay (0.00–60.00 s)","s"],["k, α","IEC constants: NI 0.14/0.02, VI 13.5/1, EI 80/2, LTI 120/1","—"],["A, B, p","ANSI/IEEE constants: MI 0.0515/0.114/0.02, VI 19.61/0.491/2, EI 28.2/0.1217/2","—"],["I<sub>set</sub>, T<sub>op</sub>","Definite-T n:Threshold and Definite-T n:Operate delay (0.00–60.00 s)","A, s"],["ALF, ALF′","Rated and effective accuracy limit factor","—"],["S<sub>n</sub>","CT rated burden","VA"],["R<sub>ct</sub>","CT secondary winding resistance","Ω"],["R<sub>b</sub>","Connected burden: leads (out and return) plus relay input","Ω"],["I<sub>k,max</sub>, I<sub>k,min</sub>","Maximum fault at R1 and minimum fault at the end of R1's zone (primary)","A"],["Δt","Grading margin","s"]],
   calc:{
     hint:"R1 = downstream device (feeder), R2 = upstream device (incomer). Thresholds in secondary amperes, as in DIGSI 5. Fault currents and results in primary amperes.",
     inputs:[
       {k:"I",label:"Maximum fault current at R1",unit:"A",def:"4k",hint:"Primary, three-phase, maximum generation"},
       {k:"Imin",label:"Minimum fault current",unit:"A",opt:1,def:900,hint:"Primary, far end of R1's zone. Empty = not checked"},
       {k:"mg",label:"Required grading margin",unit:"s",p:false,def:0.3},
-      {k:"R1ct",label:"R1 · CT primary I<sub>pn</sub>",unit:"A",def:400,hint:"Downstream feeder"},
-      {k:"R1sn",label:"R1 · CT secondary I<sub>sn</sub>",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
+      {k:"R1ct",label:"R1 · CT: Rated primary current",unit:"A",def:400,hint:"Downstream feeder"},
+      {k:"R1sn",label:"R1 · CT: Rated secondary current",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
       {k:"R1alf",label:"R1 · CT accuracy limit factor ALF",p:false,def:20,hint:"e.g. 20 for 5P20"},
       {k:"R1va",label:"R1 · CT rated burden",unit:"VA",p:false,def:10},
       {k:"R1rct",label:"R1 · CT internal resistance R<sub>ct</sub>",unit:"Ω",p:false,def:2},
       {k:"R1rb",label:"R1 · Connected burden R<sub>b</sub>",unit:"Ω",p:false,def:0.75,hint:"Leads (both ways) + relay input"},
-      {k:"R1cv",label:"R1 · Inverse-T 1: Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
-      {k:"R1ip",label:"R1 · Inverse-T 1: Threshold",unit:"A sec",p:false,def:0.5},
-      {k:"R1tm",label:"R1 · Inverse-T 1: Time multiplier",p:false,def:0.1},
-      {k:"R1ad",label:"R1 · Inverse-T 1: Additional time delay",unit:"s",p:false,def:0},
-      {k:"R1d1",label:"R1 · Definite-T 1: Threshold",unit:"A sec",p:false,opt:1,def:3,hint:"Empty = stage off"},
-      {k:"R1t1",label:"R1 · Definite-T 1: Operate delay",unit:"s",p:false,def:0.1},
-      {k:"R1d2",label:"R1 · Definite-T 2: Threshold",unit:"A sec",p:false,opt:1,def:6.25,hint:"Empty = stage off"},
-      {k:"R1t2",label:"R1 · Definite-T 2: Operate delay",unit:"s",p:false,def:0},
-      {k:"R2ct",label:"R2 · CT primary I<sub>pn</sub>",unit:"A",def:800,hint:"Upstream incomer"},
-      {k:"R2sn",label:"R2 · CT secondary I<sub>sn</sub>",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
+      {k:"R1cv",label:"R1 · Inverse-T 1:Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
+      {k:"R1ip",label:"R1 · Inverse-T 1:Threshold",unit:"A sec",p:false,def:0.5},
+      {k:"R1tm",label:"R1 · Inverse-T 1:Time dial",p:false,def:0.1},
+      {k:"R1ad",label:"R1 · Inverse-T 1:Additional time delay",unit:"s",p:false,def:0},
+      {k:"R1mt",label:"R1 · Inverse-T 1:Min. time of the curve",unit:"s",p:false,def:0,hint:"0–1 s; 0 = no effect"},
+      {k:"R1rs",label:"R1 · Inverse-T 1:Reset",type:"select",options:[["disk emulation","disk emulation"],["instantaneous","instantaneous"]],def:"disk emulation"},
+      {k:"R1ir",label:"R1 · Blk. w. inrush curr. detect.",type:"select",options:[["no","no"],["Inverse-T 1 + Definite-T 1","yes for Inverse-T 1 and Definite-T 1"],["all","yes for all stages"]],def:"no",hint:"Needs the central function Inrush-current detection"},
+      {k:"R1d1",label:"R1 · Definite-T 1:Threshold",unit:"A sec",p:false,opt:1,def:3,hint:"Empty = stage off"},
+      {k:"R1t1",label:"R1 · Definite-T 1:Operate delay",unit:"s",p:false,def:0.1},
+      {k:"R1d2",label:"R1 · Definite-T 2:Threshold",unit:"A sec",p:false,opt:1,def:6.25,hint:"Empty = stage off"},
+      {k:"R1t2",label:"R1 · Definite-T 2:Operate delay",unit:"s",p:false,def:0},
+      {k:"R2ct",label:"R2 · CT: Rated primary current",unit:"A",def:800,hint:"Upstream incomer"},
+      {k:"R2sn",label:"R2 · CT: Rated secondary current",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
       {k:"R2alf",label:"R2 · CT accuracy limit factor ALF",p:false,def:20,hint:"e.g. 20 for 5P20"},
       {k:"R2va",label:"R2 · CT rated burden",unit:"VA",p:false,def:10},
       {k:"R2rct",label:"R2 · CT internal resistance R<sub>ct</sub>",unit:"Ω",p:false,def:2},
       {k:"R2rb",label:"R2 · Connected burden R<sub>b</sub>",unit:"Ω",p:false,def:0.75,hint:"Leads (both ways) + relay input"},
-      {k:"R2cv",label:"R2 · Inverse-T 1: Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
-      {k:"R2ip",label:"R2 · Inverse-T 1: Threshold",unit:"A sec",p:false,def:0.5},
-      {k:"R2tm",label:"R2 · Inverse-T 1: Time multiplier",p:false,def:0.2},
-      {k:"R2ad",label:"R2 · Inverse-T 1: Additional time delay",unit:"s",p:false,def:0},
-      {k:"R2d1",label:"R2 · Definite-T 1: Threshold",unit:"A sec",p:false,opt:1,def:2.5,hint:"Empty = stage off"},
-      {k:"R2t1",label:"R2 · Definite-T 1: Operate delay",unit:"s",p:false,def:0.4},
-      {k:"R2d2",label:"R2 · Definite-T 2: Threshold",unit:"A sec",p:false,opt:1,def:7.5,hint:"Empty = stage off"},
-      {k:"R2t2",label:"R2 · Definite-T 2: Operate delay",unit:"s",p:false,def:0}
+      {k:"R2cv",label:"R2 · Inverse-T 1:Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
+      {k:"R2ip",label:"R2 · Inverse-T 1:Threshold",unit:"A sec",p:false,def:0.5},
+      {k:"R2tm",label:"R2 · Inverse-T 1:Time dial",p:false,def:0.2},
+      {k:"R2ad",label:"R2 · Inverse-T 1:Additional time delay",unit:"s",p:false,def:0},
+      {k:"R2mt",label:"R2 · Inverse-T 1:Min. time of the curve",unit:"s",p:false,def:0,hint:"0–1 s; 0 = no effect"},
+      {k:"R2rs",label:"R2 · Inverse-T 1:Reset",type:"select",options:[["disk emulation","disk emulation"],["instantaneous","instantaneous"]],def:"disk emulation"},
+      {k:"R2ir",label:"R2 · Blk. w. inrush curr. detect.",type:"select",options:[["no","no"],["Inverse-T 1 + Definite-T 1","yes for Inverse-T 1 and Definite-T 1"],["all","yes for all stages"]],def:"no",hint:"Needs the central function Inrush-current detection"},
+      {k:"R2d1",label:"R2 · Definite-T 1:Threshold",unit:"A sec",p:false,opt:1,def:2.5,hint:"Empty = stage off"},
+      {k:"R2t1",label:"R2 · Definite-T 1:Operate delay",unit:"s",p:false,def:0.4},
+      {k:"R2d2",label:"R2 · Definite-T 2:Threshold",unit:"A sec",p:false,opt:1,def:7.5,hint:"Empty = stage off"},
+      {k:"R2t2",label:"R2 · Definite-T 2:Operate delay",unit:"s",p:false,def:0}
     ],
     compute(v){
       const warn=[];
@@ -1604,14 +1610,14 @@ const SECTIONS = [
         const chk=(x,lab)=>{ if(x==null) return; if(!(x>0)) fail(`${n} ${lab}: threshold must be positive.`); if(x<lo-1e-9||x>hi+1e-9) warn.push(`${n} ${lab}: ${x.toFixed(sn===1?3:2)} A sec is outside the setting range ${lo.toFixed(sn===1?3:2)}–${hi} A`); };
         chk(v[n+"ip"],"Inverse-T 1"); chk(v[n+"d1"],"Definite-T 1"); chk(v[n+"d2"],"Definite-T 2");
         if(!(v[n+"ip"]>0)) fail(`${n}: enter the Inverse-T 1 threshold.`);
-        if(!(v[n+"tm"]>0&&v[n+"tm"]<=15)) fail(`${n}: time multiplier must be between 0.01 and 15.`);
+        if(!(v[n+"tm"]>0&&v[n+"tm"]<=15)) fail(`${n}: Inverse-T 1:Time dial must be between 0.01 and 15.00.`); if(!(v[n+"mt"]>=0&&v[n+"mt"]<=1)) fail(`${n}: Inverse-T 1:Min. time of the curve must be between 0.00 and 1.00 s.`);
         for(const k of ["ad","t1","t2"]) if(!(v[n+k]>=0&&v[n+k]<=60)) fail(`${n}: delays must be between 0 and 60 s.`);
         if(v[n+"d1"]!=null&&v[n+"d2"]!=null&&v[n+"d2"]<=v[n+"d1"]) warn.push(`${n}: Definite-T 2 is normally set above Definite-T 1`);
         const Rbn=v[n+"va"]/sn/sn, alf=v[n+"alf"]*(v[n+"rct"]+Rbn)/(v[n+"rct"]+v[n+"rb"]);
-        return {n,ct,sn,r,c:v[n+"cv"],m:v[n+"tm"],add:v[n+"ad"],ip:v[n+"ip"]*r,i1:v[n+"d1"]!=null?v[n+"d1"]*r:null,t1:v[n+"t1"],i2:v[n+"d2"]!=null?v[n+"d2"]*r:null,t2:v[n+"t2"],alf,alfn:v[n+"alf"]}; };
+        return {n,ct,sn,r,c:v[n+"cv"],m:v[n+"tm"],add:v[n+"ad"],mt:v[n+"mt"],rs:v[n+"rs"],ir:v[n+"ir"],ip:v[n+"ip"]*r,i1:v[n+"d1"]!=null?v[n+"d1"]*r:null,t1:v[n+"t1"],i2:v[n+"d2"]!=null?v[n+"d2"]*r:null,t2:v[n+"t2"],alf,alfn:v[n+"alf"]}; };
       const D=mk("R1"), U=mk("R2");
       const trip=(r,I)=>{ let t=Infinity, st="—"; const M=I/r.ip;
-        if(M>1.1){ t=relayT(r.c,r.m,Math.min(M,20))+r.add; st="Inverse-T 1"; }
+        if(M>1.1){ t=Math.max(relayT(r.c,r.m,Math.min(M,20)),r.mt)+r.add; st="Inverse-T 1"; }
         if(r.i1!=null&&I>=r.i1&&r.t1<t){t=r.t1;st="Definite-T 1";} if(r.i2!=null&&I>=r.i2&&r.t2<t){t=r.t2;st="Definite-T 2";} return {t,st}; };
       const lo=Math.min(D.ip*1.1,D.i1??Infinity,D.i2??Infinity);
       if(!(v.I>lo*1.0001)) fail("The maximum fault current must be above R1's lowest pickup — R1 would not trip.");
@@ -1623,10 +1629,11 @@ const SECTIONS = [
       const a=trip(D,v.I), b=trip(U,v.I), ok=x=>x>=v.mg-1e-9, tl=x=>isFinite(x.t)?`${fmt(x.t,"s")} (${x.st})`:"does not trip";
       const sec=(x,r)=>`${(x/r.r).toFixed(r.sn===1?3:2)} A sec = ${fmt(x,"A")} prim.`;
       const d=x=>(x).toFixed(2)+" s", A=(x,r)=>(x/r.r).toFixed(r.sn===1?3:2)+" A";
-      const ss=r=>[`${fmt(r.ct,"A",0)} / ${r.sn} A`,`${r.alfn} → ${r.alf.toFixed(0)}`,SIP_CURVES.find(c=>c[0]===r.c)[1].replace(/ \(IEEE.*\)/,""),
-        `${A(r.ip,r)} <small>(${fmt(r.ip,"A")})</small>`,r.m.toFixed(2),d(r.add),
-        r.i1!=null?`${A(r.i1,r)} <small>(${fmt(r.i1,"A")})</small>`:"off",r.i1!=null?d(r.t1):"—",
-        r.i2!=null?`${A(r.i2,r)} <small>(${fmt(r.i2,"A")})</small>`:"off",r.i2!=null?d(r.t2):"—"];
+      const ss=r=>{ const ib=st=>r.ir==="all"||(r.ir!=="no"&&st!==2)?"yes":"no";
+        return [`${fmt(r.ct,"A",0)}`,`${r.sn} A`,`${r.alfn} → ${r.alf.toFixed(0)}`,
+        "on","fundamental comp.",ib(0),`${A(r.ip,r)} <small>(${fmt(r.ip,"A")})</small>`,SIP_CURVES.find(c=>c[0]===r.c)[1].replace(/ \(IEEE.*\)/,""),d(r.mt),r.rs,r.m.toFixed(2),d(r.add),
+        r.i1!=null?"on":"off",ib(1),r.i1!=null?`${A(r.i1,r)} <small>(${fmt(r.i1,"A")})</small>`:"—","0.95","0.00 s",r.i1!=null?d(r.t1):"—",
+        r.i2!=null?"on":"off",ib(2),r.i2!=null?`${A(r.i2,r)} <small>(${fmt(r.i2,"A")})</small>`:"—","0.95","0.00 s",r.i2!=null?d(r.t2):"—"]; };
       const out=[{l:"R1 trip time at max. fault",v:tl(a),b:1},{l:"R2 trip time at max. fault",v:tl(b),b:1},
         {l:"Margin at max. fault",v:isFinite(b.t)?fmt(b.t-a.t,"s")+(ok(b.t-a.t)?" ✓":" ✗ too small"):"R2 does not pick up ✓"},
         {l:Imin!=null?`Smallest margin, ${fmt(from,"A")} – ${fmt(v.I,"A")}`:"Smallest margin over the whole range",v:worst?`${fmt(worst.dt,"s")} at ${fmt(worst.I,"A")} (R1 ${worst.a.st}, R2 ${worst.b.st})`+(ok(worst.dt)?" ✓":" ✗ not selective"):"R2 never picks up while R1 trips ✓",b:1}];
@@ -1643,17 +1650,17 @@ const SECTIONS = [
       return out;
     }
   },
-  ex:`<p>Feeder R1: CT 400/1 A, 5P20, 10 VA, R<sub>ct</sub> 2 Ω, leads + relay 0.75 Ω. Inverse-T 1: IEC normal inverse, threshold 0.500 A sec (200 A prim.), time multiplier 0.10. Definite-T 1: 3.000 A sec (1.2 kA) after 0.10 s. Definite-T 2: 6.250 A sec (2.5 kA), instantaneous. Incomer R2: CT 800/1 A, same CT data. Inverse-T 1: normal inverse, 0.500 A sec (400 A), time multiplier 0.20. Definite-T 1: 2.500 A sec (2 kA) after 0.40 s. Definite-T 2: 7.500 A sec (6 kA), instantaneous. Fault currents: 4 kA maximum at R1, 900 A minimum at the end of the feeder.</p>
+  ex:`<p>Feeder R1: CT 400/1 A, 5P20, 10 VA, R<sub>ct</sub> 2 Ω, leads + relay 0.75 Ω. Inverse-T 1: Type of character. curve IEC normal inverse, Threshold 0.500 A sec (200 A prim.), Time dial 0.10. Definite-T 1: Threshold 3.000 A sec (1.2 kA), Operate delay 0.10 s. Definite-T 2: Threshold 6.250 A sec (2.5 kA), Operate delay 0.00 s. Incomer R2: CT 800/1 A, same CT data. Inverse-T 1: IEC normal inverse, Threshold 0.500 A sec (400 A), Time dial 0.20. Definite-T 1: 2.500 A sec (2 kA), 0.40 s. Definite-T 2: 7.500 A sec (6 kA), 0.00 s. Fault currents: 4 kA maximum at R1, 900 A minimum at the end of the feeder.</p>
   <p>The burden is well below rated (10 Ω), so the effective accuracy limit factor rises to ALF′ = 20 · (2 + 10)/(2 + 0.75) ≈ <b>87</b>; the 4 kA fault is only 10 × I<sub>pn</sub> for R1 and 5 × for R2, so neither CT saturates. At 4 kA R1 trips instantly on Definite-T 2 and R2 after <b>0.40 s</b> on Definite-T 1. The tightest point is just above 2 kA (Definite-T 1 on both relays): Δt = <b>0.30 s</b>. At the 900 A minimum fault only the Inverse-T 1 stages run: R1 trips after 0.46 s and R2 backs it up after 1.71 s.</p>`,
   text:`<p>In SIPROTEC 5 the phase overcurrent function (<i>Overcurrent protection, phases</i>, ANSI 50/51) is a function group whose stages can be added or deleted in DIGSI 5. The standard configuration has two definite-time stages and one inverse-time stage. All stages measure the three phase currents; the device trips on whichever stage that has picked up operates first.</p>
   <table><tr><th>Stage</th><th>ANSI</th><th>Main settings</th><th>Behaviour</th></tr>
-  <tr><td>Inverse-T 1</td><td>51</td><td>Threshold, Type of character. curve, Time multiplier, Additional time delay, Min. time of the curve, Reset</td><td>Starts timing above 1.1 × threshold; drops out below 0.95 · 1.1 × threshold. For I/I<sub>p</sub> ≥ 20 the time equals that at 20 ×. Reset instantaneous or by disk emulation.</td></tr>
-  <tr><td>Definite-T 1</td><td>50 / 50TD</td><td>Threshold, Operate delay, Dropout ratio (default 0.95)</td><td>Time-graded stage with a fixed delay</td></tr>
+  <tr><td>Inverse-T 1</td><td>51</td><td>Threshold, Type of character. curve, Time dial, Min. time of the curve, Additional time delay, Reset</td><td>Starts timing above 1.1 × threshold; drops out below 0.95 · 1.1 × threshold. For I/I<sub>p</sub> ≥ 20 the time equals that at 20 ×. Reset instantaneous or by disk emulation.</td></tr>
+  <tr><td>Definite-T 1</td><td>50 / 50TD</td><td>Threshold, Operate delay, Dropout ratio (0.90–0.99, default 0.95), Pickup delay, Dropout delay</td><td>Time-graded stage with a fixed delay</td></tr>
   <tr><td>Definite-T 2</td><td>50</td><td>Threshold, Operate delay</td><td>High-set stage for close-in faults, often 0 s</td></tr></table>
-  <p>Other parameters of each stage: <b>Method of measurement</b> (fundamental component — recommended — or RMS value), <b>Blk. by inrush-current detect.</b> (block with the 2nd-harmonic inrush detection; useful for Inverse-T 1 and Definite-T 1 when transformers are energised through the relay — the high-set stage is instead set above the inrush current), <b>Dynamic settings</b> (cold-load pickup and auto-reclose influence) and <b>Operate &amp; flt.rec. blocked</b> (pickup only, for signalling).</p>
-  <p><b>CT relation.</b> DIGSI 5 accepts thresholds in secondary or primary amperes; the device stores secondary values, with the CT ratio set under <i>Power-system data</i>. The setting range is 0.030–35.000 A for a 1 A input and 0.15–175.00 A for a 5 A input; delays are 0–60 s. A protection-class CT (5P or 10P) keeps its composite error within 5 % or 10 % up to ALF × I<sub>pn</sub> at rated burden. With a lower connected burden the usable factor rises to ALF′. If ALF′ is above the maximum fault in multiples of I<sub>pn</sub> the CT does not saturate and the inverse times are exact; if not, the highest stage thresholds must at least lie well below ALF′ · I<sub>pn</sub> so that the stages still pick up.</p>
+  <p>Other parameters of each stage: <b>Mode</b> (off / on / test), <b>Method of measurement</b> (fundamental comp. — recommended — or RMS value), <b>Blk. w. inrush curr. detect.</b> (block with the 2nd-harmonic inrush detection; useful for Inverse-T 1 and Definite-T 1 when transformers are energised through the relay — the high-set stage is instead set above the inrush current), <b>Dynamic settings</b> (cold-load pickup and auto-reclose influence) and <b>Operate &amp; flt.rec. blocked</b> (pickup only, for signalling).</p>
+  <p><b>CT relation.</b> DIGSI 5 accepts thresholds in secondary or primary amperes; the device stores secondary values. The CT ratio comes from <i>Rated primary current</i> and <i>Rated secondary current</i> of the current transformer in the power-system data. The setting range is 0.030–35.000 A for a 1 A input and 0.15–175.00 A for a 5 A input; delays are 0–60 s. A protection-class CT (5P or 10P) keeps its composite error within 5 % or 10 % up to ALF × I<sub>pn</sub> at rated burden. With a lower connected burden the usable factor rises to ALF′. If ALF′ is above the maximum fault in multiples of I<sub>pn</sub> the CT does not saturate and the inverse times are exact; if not, the highest stage thresholds must at least lie well below ALF′ · I<sub>pn</sub> so that the stages still pick up.</p>
   <p>The ANSI curves in this calculator use the IEEE C37.112 constants. Siemens' ANSI curves may use slightly different constants — check critical grading points against the curve in the device manual.</p>`,
-  tips:["Set Inverse-T 1 about 10 % (lines) to 20 % (transformers, motors) above the maximum load — remember the stage starts only above 1.1 × threshold.","Set the upstream Definite-T 2 at least 1.2 × above the maximum fault at the downstream device, or give it an operate delay of one grading margin.","Use the same CT ratio for both ends of a grading pair where possible: equal secondary settings then mean equal primary currents, which makes setting sheets easier to check.","Short leads and a modern relay input give a much higher ALF′ than the nameplate ALF — measure R<sub>ct</sub> and the loop resistance at commissioning."]
+  tips:["Set Inverse-T 1:Threshold about 10 % (lines) to 20 % (transformers, motors) above the maximum load — remember the stage starts only above 1.1 × threshold.","Set the upstream Definite-T 2:Threshold at least 1.2 × above the maximum fault at the downstream device, or give it an Operate delay of one grading margin.","Use the same CT ratio for both ends of a grading pair where possible: equal secondary settings then mean equal primary currents, which makes setting sheets easier to check.","Short leads and a modern relay input give a much higher ALF′ than the nameplate ALF — measure R<sub>ct</sub> and the loop resistance at commissioning."]
 },
 
 /* ---------------- SHORT-CIRCUIT CALCULATIONS ---------------- */
@@ -5062,8 +5069,12 @@ FIGS["protection-siprotec5"]={
     P("M142 89V120M322 89V120")+`<rect class="w bg" x="112" y="120" width="60" height="30" rx="4"/><rect class="w bg" x="292" y="120" width="60" height="30" rx="4"/>`+T(142,140,"R2","ts")+T(322,140,"R1","ts")+
     P("M240 50V110","bus")+BOLT(440,84)+T(440,122,"fault","ts m")+T(232,174,"each device: Inverse-T 1 · Definite-T 1 · Definite-T 2","ts ta")+T(232,192,"thresholds set in A secondary","ts m")+T(142,32,"incomer","ts m")+T(322,32,"feeder","ts m"),
     "Each SIPROTEC 5 device measures through its own current transformer; thresholds are set in secondary amperes and grading is checked in primary amperes."),
-  dfig:(v,res)=>{const p=res.plot; if(!p) return ""; const G=[["Current transformer",[["Ratio",0],["ALF → ALF′",1]]],["Inverse-T 1 (51)",[["Curve",2],["Threshold",3],["Time multiplier",4],["Additional time delay",5]]],["Definite-T 1 (50)",[["Threshold",6],["Operate delay",7]]],["Definite-T 2 (50)",[["Threshold",8],["Operate delay",9]]]];
-    return `<table class="settab"><tr><th>DIGSI 5 setting</th><th>R1 feeder</th><th>R2 incomer</th></tr>${G.map(([h,rows])=>`<tr class="sg"><td colspan="3">${h}</td></tr>`+rows.map(([l,k])=>`<tr><td>${l}</td><td>${p.rows[0][k]}</td><td>${p.rows[1][k]}</td></tr>`).join("")).join("")}</table><p class="setnote">Thresholds in A secondary, primary value in brackets.</p>`+FIGS["protection-coordination"].dfig(v,res);}
+  dfig:(v,res)=>{const p=res.plot; if(!p) return ""; let k=0; const n=a=>a.map(x=>[x,k++]);
+    const G=[["Current transformer (power-system data)",n(["Rated primary current","Rated secondary current","ALF → ALF′ (calculated)"])],
+      ["Inverse-T 1",n(["Mode","Method of measurement","Blk. w. inrush curr. detect.","Threshold","Type of character. curve","Min. time of the curve","Reset","Time dial","Additional time delay"])],
+      ["Definite-T 1",n(["Mode","Blk. w. inrush curr. detect.","Threshold","Dropout ratio","Dropout delay","Operate delay"])],
+      ["Definite-T 2",n(["Mode","Blk. w. inrush curr. detect.","Threshold","Dropout ratio","Dropout delay","Operate delay"])]];
+    return `<table class="settab"><tr><th>DIGSI 5 setting</th><th>R1 feeder</th><th>R2 incomer</th></tr>${G.map(([h,rows])=>`<tr class="sg"><td colspan="3">${h}</td></tr>`+rows.map(([l,k])=>`<tr><td>${l}</td><td>${p.rows[0][k]}</td><td>${p.rows[1][k]}</td></tr>`).join("")).join("")}</table><p class="setnote">Parameter names as in the SIPROTEC 5 manual and DIGSI 5. Thresholds in A secondary, primary value in brackets; Mode, Method of measurement, Dropout ratio and Dropout delay are shown at their recommended values.</p>`+FIGS["protection-coordination"].dfig(v,res);}
 };
 
 FIGS["per-unit"]={
