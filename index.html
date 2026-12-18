@@ -2575,6 +2575,163 @@ const SECTIONS = [
 
 /* ---------------- EQUIPMENT ---------------- */
 {
+  id:"transformer-2w", g:"Equipment", t:"Two-Winding Transformer",
+  kw:"two winding transformer equivalent circuit impedance uk ukr pk p0 i0 no-load current magnetizing short-circuit current vector group phase shift dyn11 voltage regulation efficiency per unit ohms referred kt iec 60909",
+  intro:"From the nameplate and test data of a two-winding transformer: rated currents, short-circuit impedance in ohms on both sides, the magnetizing branch, phase shift, fault currents, voltage regulation and efficiency at any load.",
+  f:[
+    ["I<sub>r</sub> = S<sub>r</sub> / (√3 · U<sub>r</sub>)","Rated current on each side"],
+    ["Z<sub>T</sub> = (u<sub>k</sub>/100) · U<sub>r</sub><sup>2</sup> / S<sub>r</sub> &nbsp;&nbsp; R<sub>T</sub> = P<sub>k</sub> · U<sub>r</sub><sup>2</sup> / S<sub>r</sub><sup>2</sup> &nbsp;&nbsp; X<sub>T</sub> = √(Z<sub>T</sub><sup>2</sup> − R<sub>T</sub><sup>2</sup>)","Short-circuit impedance referred to the side with voltage U<sub>r</sub>"],
+    ["u<sub>R</sub> = P<sub>k</sub> / S<sub>r</sub> · 100 % &nbsp;&nbsp; u<sub>X</sub> = √(u<sub>k</sub><sup>2</sup> − u<sub>R</sub><sup>2</sup>)","Resistive and reactive parts of u<sub>k</sub>"],
+    ["R<sub>Fe</sub> = U<sub>r</sub><sup>2</sup> / P<sub>0</sub> &nbsp;&nbsp; |Y<sub>0</sub>| = (i<sub>0</sub>/100) · S<sub>r</sub> / U<sub>r</sub><sup>2</sup> &nbsp;&nbsp; X<sub>m</sub> = 1 / √(Y<sub>0</sub><sup>2</sup> − (1/R<sub>Fe</sub>)<sup>2</sup>)","Magnetizing branch (shunt) from the no-load test"],
+    ["I″<sub>k</sub> = c · U<sub>rLV</sub> / (√3 · |Z<sub>Q</sub> + K<sub>T</sub> · Z<sub>T</sub>|) &nbsp;&nbsp; K<sub>T</sub> = 0.95 · c<sub>max</sub> / (1 + 0.6 · x<sub>T</sub>)","Three-phase fault at the LV terminals (IEC 60909)"],
+    ["ΔU % ≈ K(u<sub>R</sub> cos φ + u<sub>X</sub> sin φ) + K<sup>2</sup>(u<sub>X</sub> cos φ − u<sub>R</sub> sin φ)<sup>2</sup>/200","Voltage regulation at load factor K = S/S<sub>r</sub> (IEC 60076-8)"],
+    ["η = K · S<sub>r</sub> · cos φ / (K · S<sub>r</sub> · cos φ + P<sub>0</sub> + K<sup>2</sup> · P<sub>k</sub>)","Efficiency"],
+    ["φ<sub>LV</sub> = −h · 30° &nbsp; (h = clock number)","Phase shift: the LV voltage lags the HV voltage by h · 30°"]
+  ],
+  vars:[["S<sub>r</sub>","Rated power","VA"],["U<sub>rHV</sub>, U<sub>rLV</sub>","Rated line-to-line voltages","V"],["u<sub>k</sub>","Short-circuit voltage (impedance voltage) at rated current","%"],["u<sub>R</sub>, u<sub>X</sub>","Resistive and reactive parts of u<sub>k</sub>","%"],["P<sub>k</sub>","Load (copper) losses at rated current","W"],["P<sub>0</sub>","No-load (iron) losses","W"],["i<sub>0</sub>","No-load current","% of I<sub>r</sub>"],["Z<sub>T</sub>, R<sub>T</sub>, X<sub>T</sub>","Short-circuit impedance, resistance and reactance per phase (star equivalent)","Ω"],["R<sub>Fe</sub>, X<sub>m</sub>","Core-loss resistance and magnetizing reactance (shunt, star equivalent)","Ω"],["Z<sub>Q</sub>","Network impedance at the HV side, referred to LV","Ω"],["c","Voltage factor (1.1 for maximum fault currents)","—"],["K<sub>T</sub>","IEC 60909 impedance correction factor for network transformers","—"],["x<sub>T</sub>","Relative reactance X<sub>T</sub> / (U<sub>r</sub><sup>2</sup>/S<sub>r</sub>)","—"],["K","Load factor S / S<sub>r</sub>","—"],["h","Clock number of the vector group (e.g. 11 in Dyn11)","—"]],
+  calc:{
+    inputs:[
+      {k:"S",label:"Rated power S<sub>r</sub>",unit:"VA",def:"2M"},
+      {k:"U1",label:"HV rated voltage U<sub>rHV</sub>",unit:"V",def:"22k"},
+      {k:"U2",label:"LV rated voltage U<sub>rLV</sub>",unit:"V",def:"420"},
+      {k:"uk",label:"Short-circuit voltage u<sub>k</sub>",unit:"%",p:false,def:6},
+      {k:"Pk",label:"Load losses P<sub>k</sub>",unit:"W",def:"18k"},
+      {k:"P0",label:"No-load losses P<sub>0</sub>",unit:"W",def:"2.5k"},
+      {k:"i0",label:"No-load current i<sub>0</sub>",unit:"%",p:false,def:0.5},
+      {k:"vg",label:"Vector group",type:"select",options:[["Dyn11", "Dyn11 (LV lags 330\u00b0, i.e. leads 30\u00b0)"], ["Dyn5", "Dyn5"], ["Dyn1", "Dyn1"], ["Yyn0", "Yyn0"], ["YNyn0", "YNyn0"], ["YNd11", "YNd11"], ["YNd1", "YNd1"], ["Yd11", "Yd11"], ["Dd0", "Dd0"], ["Yzn11", "Yzn11"]],def:"Dyn11"},
+      {k:"Sk",label:"Network short-circuit power at HV S″<sub>kQ</sub>",unit:"VA",opt:1,def:"250M",hint:"Leave empty for an infinite network"},
+      {k:"SL",label:"Load S",unit:"VA",def:"1.6M"},
+      {k:"pf",label:"Load power factor (lagging)",p:false,def:0.85},
+      {k:"Sb",label:"Per-unit base S<sub>base</sub>",unit:"VA",opt:1,def:"100M"}
+    ],
+    compute(v){
+      if(!(v.S>0&&v.U1>0&&v.U2>0&&v.uk>0)) fail("Rated power, voltages and u<sub>k</sub> must be greater than zero."); pfCheck(v.pf);
+      const Pk=v.Pk||0, P0=v.P0||0, uR=Pk/v.S*100; if(uR>=v.uk) fail("P<sub>k</sub> is too large for this u<sub>k</sub> (u<sub>R</sub> must be below u<sub>k</sub>).");
+      const uX=Math.sqrt(v.uk**2-uR**2), I1=v.S/(SQ3*v.U1), I2=v.S/(SQ3*v.U2), a=v.U1/v.U2;
+      const imp=U=>{ const Zb=U*U/v.S; return {Z:v.uk/100*Zb,R:uR/100*Zb,X:uX/100*Zb}; }, H=imp(v.U1), L=imp(v.U2);
+      const mag=U=>{ const Y0=(v.i0||0)/100*v.S/(U*U), G=P0/(U*U), B=Math.sqrt(Math.max(0,Y0*Y0-G*G)); return {Rfe:G>0?1/G:Infinity,Xm:B>0?1/B:Infinity}; }, mH=mag(v.U1), mL=mag(v.U2);
+      const h=parseInt(v.vg.match(/\d+$/)[0]), shift=h*30;
+      // Short circuit at LV terminals
+      const IkInf=I2*100/v.uk, xT=uX/100, KT=0.95*1.1/(1+0.6*xT);
+      let ZQr=0,ZQx=0; if(v.Sk>0){ const ZQ=1.1*v.U2*v.U2/v.Sk; ZQx=ZQ/Math.sqrt(1.01); ZQr=0.1*ZQx; }
+      const Zk=Math.hypot(ZQr+KT*L.R,ZQx+KT*L.X), Ik=1.1*v.U2/(SQ3*Zk), RX=(ZQr+KT*L.R)/(ZQx+KT*L.X), kap=1.02+0.98*Math.exp(-3*RX), ip=kap*Math.SQRT2*Ik;
+      // Load
+      const K=v.SL/v.S, cs=v.pf, sn=Math.sqrt(1-cs*cs), dU=K*(uR*cs+uX*sn)+K*K*(uX*cs-uR*sn)**2/200, P=K*v.S*cs, loss=P0+K*K*Pk, eta=P/(P+loss);
+      const g=v.vg, z0=/^YNyn/.test(g)?"Both sides earthed: zero-sequence current passes through the transformer; Z₀ depends on the core design (ask the manufacturer)"
+        :/^Dyn/.test(g)?"LV side: yes, Z₀ ≈ 0.8–1.0 · Z_T (delta closes the path) · HV side: none"
+        :/^Yzn/.test(g)?"LV side: yes, low Z₀ (zigzag winding) · HV side: none"
+        :/^YNd/.test(g)?"HV side: yes, Z₀ ≈ 0.8–1.0 · Z_T · LV side: none"
+        :/^Yyn/.test(g)?"LV side only through the core: Z₀ is high (several × Z_T on a three-limb core) — earth fault current is limited · HV side: none"
+        :"None — no earthed star point";
+      const out=[{l:"Rated current HV / LV",v:`${fmt(I1,"A",false)} / ${fmt(I2,"A",false)}`,b:1},{l:"Voltage ratio",v:a,u:"",e:0},
+        {l:"u<sub>R</sub> / u<sub>X</sub>",v:`${fmt(uR,"%",false)} / ${fmt(uX,"%",false)}`},{l:"X/R ratio",v:uR>0?uX/uR:Infinity,u:"",e:0},
+        {l:"Z<sub>T</sub> referred to HV",v:`${fmt(H.R,"Ω",false)} + j${fmt(H.X,"Ω",false)}  (|Z| = ${fmt(H.Z,"Ω",false)})`},
+        {l:"Z<sub>T</sub> referred to LV",v:`${fmt(L.R*1000,"mΩ",false)} + j${fmt(L.X*1000,"mΩ",false)}  (|Z| = ${fmt(L.Z*1000,"mΩ",false)})`,b:1},
+        {l:"Magnetizing branch, HV side",v:`R<sub>Fe</sub> = ${fmt(mH.Rfe,"Ω")}, X<sub>m</sub> = ${fmt(mH.Xm,"Ω")}`},
+        {l:"Magnetizing branch, LV side",v:`R<sub>Fe</sub> = ${fmt(mL.Rfe,"Ω")}, X<sub>m</sub> = ${fmt(mL.Xm,"Ω")}`},
+        {l:"No-load current HV / magnetizing power",v:`${fmt((v.i0||0)/100*I1,"A",false)} / ${fmt((v.i0||0)/100*v.S,"var")}`},
+        {l:"Phase shift (LV relative to HV)",v:`${v.vg}: LV lags HV by ${shift}°${shift>180?` (= leads by ${360-shift}°)`:""}`},
+        {l:"Zero-sequence path for earth faults",v:z0},
+        {l:"I″<sub>k3</sub> at LV, infinite network (I<sub>r</sub>·100/u<sub>k</sub>)",v:IkInf,u:"A"},
+        {l:"K<sub>T</sub> (IEC 60909)",v:KT,u:"",e:0},
+        {l:`I″<sub>k3</sub> at LV, IEC 60909 (c = 1.1${v.Sk>0?`, S″<sub>kQ</sub> = ${fmt(v.Sk,"VA")}`:", infinite network"})`,v:Ik,u:"A",b:1},
+        {l:"Peak current i<sub>p</sub> (κ = "+kap.toFixed(3)+")",v:ip,u:"A"},
+        {l:"Load factor K",v:K*100,u:"%",e:0},{l:"Voltage regulation ΔU",v:dU,u:"%",e:0,b:1},{l:"LV voltage at load (at rated HV voltage, no-load tap 0)",v:v.U2*(1-dU/100),u:"V",e:0},
+        {l:"Losses at load",v:loss,u:"W"},{l:"Efficiency",v:eta*100,u:"%",e:0,b:1}];
+      if(v.Sb>0) out.push({l:`Impedance on ${fmt(v.Sb,"VA")} base`,v:`z = ${fmt(v.uk/100*v.Sb/v.S,"",false)} p.u. (r ${fmt(uR/100*v.Sb/v.S,"",false)}, x ${fmt(uX/100*v.Sb/v.S,"",false)})`});
+      out.plot={uR,uX,K,pf:v.pf,S:v.S,P0,Pk,U2:v.U2};
+      return out;
+    }
+  },
+  ex:`<p>2 MVA, 22/0.42 kV Dyn11, u<sub>k</sub> = 6 %, P<sub>k</sub> = 18 kW, P<sub>0</sub> = 2.5 kW, i<sub>0</sub> = 0.5 %: rated currents 52.5 A and <b>2749 A</b>; u<sub>R</sub> = 0.9 %, u<sub>X</sub> = 5.93 %. Referred to LV, Z<sub>T</sub> = 0.794 + j5.233 mΩ (|Z| = 5.292 mΩ); referred to HV, 2.178 + j14.35 Ω. With a 250 MVA network, c = 1.1 and K<sub>T</sub> = 1.009, <b>I″<sub>k3</sub> ≈ 43.6 kA</b> at the LV terminals (κ = 1.654, i<sub>p</sub> ≈ 102 kA); an infinite network without c and K<sub>T</sub> gives I<sub>r</sub> · 100/u<sub>k</sub> = 45.8 kA. At 1.6 MVA, cos φ 0.85: ΔU ≈ <b>3.18 %</b> (LV voltage ≈ 407 V), losses 14.0 kW and η = 98.98 %.</p>`,
+  text:`<p>A two-winding transformer is described by a handful of test values. The <b>short-circuit test</b> gives u<sub>k</sub> (the voltage needed to drive rated current with the secondary shorted) and the load losses P<sub>k</sub>; together they give the series impedance R<sub>T</sub> + jX<sub>T</sub>. The <b>no-load test</b> gives P<sub>0</sub> and i<sub>0</sub>, which define the shunt magnetizing branch. Impedances can be referred to either side: they scale with the square of the voltage ratio, so the same transformer is a few milliohms seen from LV and a few ohms seen from HV.</p>
+  <p>The series impedance limits the fault current: with an infinite network the LV fault current is simply I<sub>r</sub> · 100/u<sub>k</sub>. IEC 60909 adds the voltage factor c and the correction factor K<sub>T</sub>, and the network impedance in front of the transformer reduces the current further. The same impedance causes the voltage drop under load; the IEC 60076-8 regulation formula includes the second-order term that matters at low power factor.</p>
+  <p>The <b>vector group</b> gives the winding connections and the phase shift in units of 30° (the clock number). It decides whether transformers can run in parallel — only with the same phase shift — and where zero-sequence (earth fault) current can flow: a star winding with an earthed neutral and a delta on the other side provides a low-impedance earth return on the star side.</p>`,
+  tips:["Transformers may only be paralleled with the same vector group (phase shift), the same ratio and similar u<sub>k</sub> (within about ±10 %).","Tolerances on u<sub>k</sub> are ±7.5 % or ±10 % (IEC 60076-1), so the real fault current can differ from the nameplate calculation.","The magnetizing branch is so large that it can be ignored in fault and voltage drop calculations; it matters for no-load losses, energisation and ferroresonance.","Energising inrush current can reach 8–12 × I<sub>r</sub> for large units — set the HV protection so that it does not trip on inrush."]
+},
+{
+  id:"transformer-3w", g:"Equipment", t:"Three-Winding Transformer",
+  kw:"three winding transformer tertiary star equivalent t equivalent uk12 uk13 uk23 pair impedance negative branch short-circuit fault current voltage regulation loading iec 60909 kt",
+  intro:"Converts the three pairwise short-circuit impedances of a three-winding transformer into the star (T) equivalent, then gives impedances in ohms, fault currents at each winding, and voltages and winding loading for given loads.",
+  f:[
+    ["z<sub>HM</sub> = (u<sub>kHM</sub>/100) · S<sub>ref</sub> / S<sub>HM</sub> &nbsp;&nbsp; (likewise z<sub>HL</sub>, z<sub>ML</sub>)","Pair impedances converted to a common base S<sub>ref</sub> (S<sub>HM</sub> = pair rating)"],
+    ["z<sub>H</sub> = (z<sub>HM</sub> + z<sub>HL</sub> − z<sub>ML</sub>) / 2","Star branch of the HV winding"],
+    ["z<sub>M</sub> = (z<sub>HM</sub> + z<sub>ML</sub> − z<sub>HL</sub>) / 2 &nbsp;&nbsp; z<sub>L</sub> = (z<sub>HL</sub> + z<sub>ML</sub> − z<sub>HM</sub>) / 2","Star branches of the MV and LV windings"],
+    ["r<sub>HM</sub> = P<sub>kHM</sub> / S<sub>HM</sub> &nbsp; → &nbsp; r<sub>H</sub>, r<sub>M</sub>, r<sub>L</sub> by the same star conversion","Resistances from the pairwise load losses"],
+    ["Z<sub>Ω</sub> = z · U<sub>r</sub><sup>2</sup> / S<sub>ref</sub>","Per-unit impedance to ohms on any winding's voltage"],
+    ["I″<sub>k,M</sub> = c · I<sub>ref,M</sub> / |z<sub>Q</sub> + z<sub>H</sub> + z<sub>M</sub>| &nbsp;&nbsp; I<sub>ref,M</sub> = S<sub>ref</sub> / (√3 · U<sub>rM</sub>)","Fault at the MV terminals fed from HV (LV winding unloaded)"],
+    ["K<sub>T,HM</sub> = 0.95 · c<sub>max</sub> / (1 + 0.6 · x<sub>T,HM</sub>) (likewise HL, ML)","IEC 60909 correction factors, applied to the pair impedances before the star conversion"]
+  ],
+  vars:[["H, M, L","High-, medium- and low-voltage windings (primary, secondary, tertiary)","—"],["S<sub>rH</sub>, S<sub>rM</sub>, S<sub>rL</sub>","Rated power of each winding","VA"],["U<sub>rH</sub>, U<sub>rM</sub>, U<sub>rL</sub>","Rated voltage of each winding","V"],["u<sub>kHM</sub>, u<sub>kHL</sub>, u<sub>kML</sub>","Short-circuit voltage of each winding pair, with the third winding open","%"],["S<sub>HM</sub> …","Rating the pair value refers to — normally the smaller of the two windings","VA"],["P<sub>kHM</sub> …","Load losses of each pair test at its rated current","W"],["S<sub>ref</sub>","Common base for the star equivalent (here S<sub>rH</sub>)","VA"],["z<sub>H</sub>, z<sub>M</sub>, z<sub>L</sub>","Star-equivalent branch impedances","p.u."],["z<sub>Q</sub>","Network impedance at the HV side","p.u."],["c","Voltage factor (1.1 for maximum currents)","—"],["K<sub>T</sub>","IEC 60909 correction factors for the three pairs","—"]],
+  calc:{
+    hint:"Check on which power the datasheet gives each u<sub>k</sub>: usually the smaller winding of each pair, sometimes all on the HV rating.",
+    inputs:[
+      {k:"SH",label:"HV winding S<sub>rH</sub>",unit:"VA",def:"40M"},
+      {k:"SM",label:"MV winding S<sub>rM</sub>",unit:"VA",def:"40M"},
+      {k:"SL",label:"LV (tertiary) winding S<sub>rL</sub>",unit:"VA",def:"13.3M"},
+      {k:"UH",label:"HV voltage U<sub>rH</sub>",unit:"V",def:"132k"},
+      {k:"UM",label:"MV voltage U<sub>rM</sub>",unit:"V",def:"33k"},
+      {k:"UL",label:"LV voltage U<sub>rL</sub>",unit:"V",def:"11k"},
+      {k:"base",label:"u<sub>k</sub> values refer to",type:"select",options:[["pair","Each pair's rating (smaller winding)"],["H","The HV rating S<sub>rH</sub> for all pairs"]],def:"pair"},
+      {k:"kHM",label:"u<sub>kHM</sub> (H–M)",unit:"%",p:false,def:12},
+      {k:"kHL",label:"u<sub>kHL</sub> (H–L)",unit:"%",p:false,def:7},
+      {k:"kML",label:"u<sub>kML</sub> (M–L)",unit:"%",p:false,def:5},
+      {k:"pHM",label:"Load losses P<sub>kHM</sub>",unit:"W",opt:1,def:"160k"},
+      {k:"pHL",label:"Load losses P<sub>kHL</sub>",unit:"W",opt:1,def:"60k"},
+      {k:"pML",label:"Load losses P<sub>kML</sub>",unit:"W",opt:1,def:"50k"},
+      {k:"Sk",label:"Network S″<sub>kQ</sub> at HV",unit:"VA",opt:1,def:"5G",hint:"Leave empty for an infinite network"},
+      {k:"LM",label:"Load on MV",unit:"VA",def:"25M"},
+      {k:"pfM",label:"MV load power factor",p:false,def:0.9},
+      {k:"LL",label:"Load on LV",unit:"VA",def:"8M"},
+      {k:"pfL",label:"LV load power factor",p:false,def:0.85}
+    ],
+    compute(v){
+      for(const k of ["SH","SM","SL","UH","UM","UL","kHM","kHL","kML"]) if(!(v[k]>0)) fail("Ratings, voltages and the three u<sub>k</sub> values must be greater than zero.");
+      const Sref=v.SH, pr=(a,b)=>v.base==="H"?v.SH:Math.min(a,b), S_HM=pr(v.SH,v.SM), S_HL=pr(v.SH,v.SL), S_ML=pr(v.SM,v.SL);
+      const C=(re,im)=>({re,im}), add=(a,b)=>C(a.re+b.re,a.im+b.im), sub=(a,b)=>C(a.re-b.re,a.im-b.im), mul=(a,b)=>C(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re),
+        div=(a,b)=>{const d=b.re*b.re+b.im*b.im; return C((a.re*b.re+a.im*b.im)/d,(a.im*b.re-a.re*b.im)/d);}, sc=(a,k)=>C(a.re*k,a.im*k), ab=a=>Math.hypot(a.re,a.im), conj=a=>C(a.re,-a.im);
+      const pair=(uk,Pk,Sp)=>{ const z=uk/100*Sref/Sp, r=(Pk||0)/Sp*Sref/Sp; if(r>=z) fail("A pair's load losses are too large for its u<sub>k</sub>."); return C(r,Math.sqrt(z*z-r*r)); };
+      const zHM=pair(v.kHM,v.pHM,S_HM), zHL=pair(v.kHL,v.pHL,S_HL), zML=pair(v.kML,v.pML,S_ML);
+      const star=(a,b,c)=>[sc(sub(add(a,b),c),0.5),sc(sub(add(a,c),b),0.5),sc(sub(add(b,c),a),0.5)];
+      const [zH,zM,zL]=star(zHM,zHL,zML);
+      // IEC 60909: KT on the pair reactances (relative to the pair rating), then star
+      const KT=(z,Sp)=>0.95*1.1/(1+0.6*z.im*Sp/Sref), kHM=KT(zHM,S_HM), kHL=KT(zHL,S_HL), kML=KT(zML,S_ML);
+      const [cH,cM,cL]=star(sc(zHM,kHM),sc(zHL,kHL),sc(zML,kML));
+      let zQ=C(0,0); if(v.Sk>0){ const z=1.1*Sref/v.Sk, x=z/Math.sqrt(1.01); zQ=C(0.1*x,x); }
+      const Ib=U=>Sref/(SQ3*U), IkM=1.1*Ib(v.UM)/ab(add(zQ,add(cH,cM))), IkL=1.1*Ib(v.UL)/ab(add(zQ,add(cH,cL)));
+      const IkMi=Ib(v.UM)/ab(add(zH,zM)), IkLi=Ib(v.UL)/ab(add(zH,zL));
+      // Load flow: HV terminal held at 1.0 p.u., constant-power loads on M and L (fixed-point iteration)
+      pfCheck(v.pfM); pfCheck(v.pfL);
+      const SMl=C((v.LM||0)*v.pfM/Sref,(v.LM||0)*Math.sqrt(1-v.pfM**2)/Sref), SLl=C((v.LL||0)*v.pfL/Sref,(v.LL||0)*Math.sqrt(1-v.pfL**2)/Sref);
+      let VM=C(1,0), VL=C(1,0), Vs=C(1,0), IM, IL;
+      for(let it=0;it<60;it++){ IM=conj(div(SMl,VM)); IL=conj(div(SLl,VL)); Vs=sub(C(1,0),mul(zH,add(IM,IL))); VM=sub(Vs,mul(zM,IM)); VL=sub(Vs,mul(zL,IL)); }
+      const IH=add(IM,IL), PlossH=ab(IH)**2*zH.re, Ploss=(PlossH+ab(IM)**2*zM.re+ab(IL)**2*zL.re)*Sref;
+      const ohm=(z,U)=>`${fmt(z.re*U*U/Sref,"Ω",false)} + j${fmt(z.im*U*U/Sref,"Ω",false)}`, pct=z=>`${fmt(z.re*100,"%",false)} + j${fmt(z.im*100,"%",false)}`;
+      const neg=[["H",zH],["M",zM],["L",zL]].filter(x=>x[1].im<0||x[1].re<0).map(x=>x[0]);
+      const loadH=ab(IH)*Sref/v.SH*100, loadM=ab(IM)*Sref/v.SM*100, loadL=ab(IL)*Sref/v.SL*100;
+      const out=[{l:"Rated currents H / M / L",v:`${fmt(v.SH/(SQ3*v.UH),"A",false)} / ${fmt(v.SM/(SQ3*v.UM),"A",false)} / ${fmt(v.SL/(SQ3*v.UL),"A",false)}`,b:1},
+        {l:`Pair impedances on ${fmt(Sref,"VA")} (H–M, H–L, M–L)`,v:`${fmt(ab(zHM)*100,"%",false)}, ${fmt(ab(zHL)*100,"%",false)}, ${fmt(ab(zML)*100,"%",false)}`},
+        {l:"Star branch z<sub>H</sub>",v:pct(zH),b:1},{l:"Star branch z<sub>M</sub>",v:pct(zM),b:1},{l:"Star branch z<sub>L</sub>",v:pct(zL),b:1},
+        {l:"Note",v:neg.length?`Negative value in branch ${neg.join(", ")} — this is normal for a star equivalent (it is a mathematical model, not a physical winding)`:"All star branches are positive"},
+        {l:"z<sub>H</sub> in ohms, referred to HV",v:ohm(zH,v.UH)},{l:"z<sub>M</sub> in ohms, referred to MV",v:ohm(zM,v.UM)},{l:"z<sub>L</sub> in ohms, referred to LV",v:ohm(zL,v.UL)},
+        {l:"I″<sub>k3</sub> at MV terminals, infinite network, no c/K<sub>T</sub>",v:IkMi,u:"A"},{l:"I″<sub>k3</sub> at LV terminals, infinite network, no c/K<sub>T</sub>",v:IkLi,u:"A"},
+        {l:"K<sub>T</sub> H–M / H–L / M–L (IEC 60909)",v:`${kHM.toFixed(4)} / ${kHL.toFixed(4)} / ${kML.toFixed(4)}`},
+        {l:"I″<sub>k3</sub> at MV terminals, IEC 60909 (fed from HV)",v:IkM,u:"A",b:1},{l:"I″<sub>k3</sub> at LV terminals, IEC 60909 (fed from HV)",v:IkL,u:"A",b:1},
+        {l:"Voltage at MV terminals (HV at 100 %)",v:ab(VM)*100,u:"%",e:0,b:1},{l:"Voltage at LV terminals (HV at 100 %)",v:ab(VL)*100,u:"%",e:0,b:1},
+        {l:"Loading H / M / L (% of winding rating)",v:`${fmt(loadH,"%",false)} / ${fmt(loadM,"%",false)} / ${fmt(loadL,"%",false)}`},
+        {l:"Load losses at these loads",v:Ploss,u:"W"}];
+      if(loadH>100||loadM>100||loadL>100) out.push({l:"Check",v:"⚠ A winding is loaded above its rating"});
+      out.plot={VM:ab(VM)*100,VL:ab(VL)*100,loadH,loadM,loadL};
+      return out;
+    }
+  },
+  ex:`<p>40/40/13.3 MVA, 132/33/11 kV, u<sub>k</sub> 12 % (H–M, on 40 MVA), 7 % (H–L) and 5 % (M–L) on 13.3 MVA. On the 40 MVA base the pairs become 12 %, 21.05 % and 15.04 %, so the star branches are <b>z<sub>H</sub> ≈ 9.0 %, z<sub>M</sub> ≈ 3.0 %, z<sub>L</sub> ≈ 12.0 %</b> (mostly reactive). Fed from a 5 GVA network, I″<sub>k3</sub> ≈ <b>6.12 kA</b> at the 33 kV terminals and <b>10.5 kA</b> at the 11 kV terminals (IEC 60909 with c = 1.1 and K<sub>T</sub> = 0.975 / 1.003 / 1.015). With 25 MVA at 0.9 on MV and 8 MVA at 0.85 on LV, the MV voltage is about <b>94.9 %</b> and the LV voltage about <b>94.3 %</b> of rated (HV at 100 %, principal tap), and the HV winding is loaded to 87 %.</p>`,
+  text:`<p>A three-winding transformer has three short-circuit tests, one for each pair of windings with the third open. Each pair value is usually stated on the rating of the smaller winding in the pair, so the first step is to bring all three to a common base. The three pair impedances are then converted into a <b>star (T) equivalent</b>: one branch per winding meeting at a common, fictitious star point. Any combination of loads and faults can be calculated with this network, just like three impedances connected in star.</p>
+  <p>One of the star branches is often very small or even <b>negative</b>, typically the medium-voltage branch. That is not an error: the star branches are a mathematical model of the leakage fluxes and have no physical meaning on their own — only the sum of two branches does.</p>
+  <p>Tertiary windings are often delta-connected and lightly rated: they provide a path for zero-sequence and third-harmonic currents and stabilise the neutral, and may also supply station auxiliaries or reactive compensation. For fault calculations to IEC 60909 the correction factors K<sub>T</sub> are applied to the three pair impedances before the star conversion.</p>`,
+  tips:["Check the datasheet base for each u<sub>k</sub> — mixing pair and HV bases is the most common error.","A fault on one secondary is fed through z<sub>H</sub> + z<sub>M</sub> (or z<sub>L</sub>); the other secondary's load does not change the fault current much, but its voltage dips during the fault.","Autotransformers with a tertiary can be modelled the same way with their equivalent pair impedances."]
+},
+{
   id:"transformer-loading", g:"Equipment", t:"Transformer Losses, Efficiency & Ageing",
   kw:"transformer losses efficiency no-load load losses optimum loading hot spot temperature ageing loss of life iec 60076-7 ieee c57.91 overload",
   intro:"Losses and efficiency at any load, the load with maximum efficiency, and the steady-state hot-spot temperature and relative ageing rate from IEC 60076-7.",
@@ -2919,6 +3076,8 @@ const STDS={
 "pv-string":[["IEC 62548-1","Photovoltaic (PV) arrays – Design requirements","Voltage and current ratings, string fuses, cable sizing"],["IEC 60364-7-712","Low-voltage electrical installations – Requirements for special installations – Solar photovoltaic (PV) power supply systems","Installation requirements for PV"],["IEC 61215","Terrestrial photovoltaic (PV) modules – Design qualification and type approval","Module ratings and STC"],["IEC 61730","Photovoltaic (PV) module safety qualification","Maximum system voltage and reverse current rating"],["IEC 62109","Safety of power converters for use in photovoltaic power systems","Inverter safety"]],
 "ev-charging":[["IEC 60364-7-722","Low-voltage electrical installations – Supplies for electric vehicles","Dedicated circuits, RCDs, demand factor"],["IEC 61851-1","Electric vehicle conductive charging system – General requirements","Charging modes and control pilot"],["IEC 62196 series","Plugs, socket-outlets, vehicle connectors and vehicle inlets","Type 2 and CCS connectors"],["IEC 62955","Residual direct current detecting device (RDC-DD) for mode 3 charging","6 mA DC fault detection"],["IEC 63110","Protocol for management of electric vehicles charging and discharging infrastructures","Load management communication"]],
 "motor-equivalent-circuit":[["IEC 60034-28","Rotating electrical machines – Test methods for determining quantities of equivalent circuit diagrams for three-phase low-voltage cage induction motors","Determining R_s, X_ls, R′_r, X′_lr, X_m and R_c from tests"],["IEC 60034-2-1","Rotating electrical machines – Standard methods for determining losses and efficiency from tests","Loss segregation: copper, core, friction & windage, stray load losses"],["IEEE 112","IEEE Standard Test Procedure for Polyphase Induction Motors and Generators","Equivalent-circuit method (method F) and efficiency testing"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated values, tolerances and voltage/frequency zones"],["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies","Motor models for starting studies"]],
+"transformer-2w":[["IEC 60076-1","Power transformers – General","Rated values, u_k, losses, tolerances, vector groups"],["IEC 60076-8","Power transformers – Application guide","Voltage regulation formula, parallel operation"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Transformer impedance correction factor K_T"],["IEC 60076-5","Power transformers – Ability to withstand short circuit","Thermal and dynamic short-circuit withstand"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power, and Regulating Transformers","North American ratings and impedance"],["IEEE C57.12.90","IEEE Standard Test Code for Liquid-Immersed Distribution, Power, and Regulating Transformers","Short-circuit (impedance) and no-load tests"]],
+"transformer-3w":[["IEC 60076-1","Power transformers – General","Multi-winding transformers: rated power and impedance of each pair"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Three-winding transformer impedances and correction factors K_TAB, K_TAC, K_TBC"],["IEC 60076-8","Power transformers – Application guide","Equivalent circuits of multi-winding transformers"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power, and Regulating Transformers","Ratings of multi-winding transformers"],["IEEE 399","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Three-winding transformer models in system studies"]],
 "short-circuit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
 "iec-60909":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The method used in this section"],["IEC TR 60909-1","… Factors for the calculation of short-circuit currents according to IEC 60909-0","Background to c, κ and K<sub>T</sub>"],["IEC TR 60909-2","… Data of electrical equipment for short-circuit current calculations","Typical impedance data for equipment"],["IEC 60909-3","… Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","Earth-fault currents and current through earth"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples to check calculations"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Forces on busbars and thermal effects"],["IEEE 551 / IEEE C37.010","IEEE Violet Book / Application guide for AC high-voltage circuit breakers rated on a symmetrical current basis","North American equivalent methods and breaker application"]],
 "iec-61363":[["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase a.c.","The method used in this section"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","General requirements for ship installations"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Use of short-circuit calculations for protection and selectivity"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore system design requirements"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X″<sub>d</sub>, X′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> are measured"],["IEEE 45.1","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","Shipboard design practice, including fault calculations"]],
@@ -3406,6 +3565,10 @@ const STD_INFO=[
  "Temperature rise limits and temperature rise tests for liquid-immersed transformers.",
  "Top-oil rise 60 K, average winding rise 65 K (normal paper)|Cooling methods ONAN, ONAF, OFAF…|Temperature rise test methods",
  "Ambient reference: max 40 °C, monthly average 30 °C, yearly average 20 °C."],
+["IEC 60076-5","IEC","Power transformers – Part 5: Ability to withstand short circuit","T",
+ "Requirements for the thermal and dynamic ability of transformers to withstand external short circuits, and how it is demonstrated.",
+ "Symmetrical short-circuit current from the transformer and system impedances|Thermal withstand: maximum 2 s duration and winding temperature limits|Dynamic withstand demonstrated by test or by calculation and design review",
+ "The fault current at the transformer terminals must stay within what the transformer is designed to withstand — check with the manufacturer for weak networks with high fault levels."],
 ["IEC 60076-6","IEC","Power transformers – Part 6: Reactors","T",
  "Requirements for reactors: shunt reactors, current-limiting reactors, filter reactors and neutral earthing reactors.",
  "Ratings, losses and tolerances for each reactor type|Harmonic current ratings for filter reactors|Short-circuit withstand",
@@ -3430,6 +3593,10 @@ const STD_INFO=[
  "The North American general requirements for oil-immersed transformers.",
  "Ratings, temperature rise 65 °C average winding|Short-circuit withstand requirements|Nameplate and test requirements",
  "The North American counterpart to IEC 60076-1/-2."],
+["IEEE C57.12.90","IEEE","IEEE Standard Test Code for Liquid-Immersed Distribution, Power, and Regulating Transformers","T",
+ "Test procedures for liquid-immersed transformers in North America.",
+ "Resistance, ratio and polarity/phase-relation tests|No-load loss and excitation current tests|Load loss and impedance voltage tests",
+ "The nameplate %Z and losses come from these tests."],
 ["IEEE C57.12.01","IEEE","IEEE Standard for General Requirements for Dry-Type Distribution and Power Transformers","T",
  "General requirements for dry-type transformers in North America.",
  "Temperature classes and rises|Short-circuit and insulation requirements|Nameplate data",
@@ -4480,6 +4647,26 @@ FIGS["motor-equivalent-circuit"]={
     return XYPLOT({x:[0,ns],y:[0,ymax],xl:"speed (rpm)",yl:"per unit",yf:z=>z.toFixed(1),curves,vl:[[p.nN,"datasheet n_N"]],pts},"Torque and current against speed from the equivalent circuit, in per unit of the datasheet values. The vertical line marks the datasheet rated speed.");}
 };
 
+FIGS["transformer-2w"]={
+  fig:FIG(520,200,`<circle class="w bg" cx="40" cy="60" r="4"/><circle class="w bg" cx="40" cy="160" r="4"/>`+T(40,40,"HV","ts m")+P("M44 60H90")+DOT(90,60)+P("M90 60V80")+RV(80,104)+RV(110,104)+P("M80 80H110M80 128H110M95 128V160")+DOT(95,160)+T(66,108,"R_Fe","ts ta","end")+T(124,108,"X_m","ts ta","start")+
+    P("M90 60H170")+RH(190,60)+T(190,44,"R_T","ts ta")+P("M210 60H230")+`<path class="w" d="M230 60c5-12 12-12 12 0c0-12 12-12 12 0c0-12 12-12 12 0"/>`+T(248,44,"jX_T","ts ta")+P("M266 60H330")+
+    `<circle class="w" cx="355" cy="110" r="26"/><circle class="w" cx="385" cy="110" r="26"/>`+T(370,160,"ideal  a : 1","ts m")+P("M330 60V84M330 136V160M410 60V84M410 136V160M410 60H470M410 160H470")+P("M44 160H330")+
+    `<circle class="w bg" cx="474" cy="60" r="4"/><circle class="w bg" cx="474" cy="160" r="4"/>`+T(474,40,"LV","ts m")+T(250,190,"series impedance from u_k and P_k · shunt branch from i_0 and P_0","ts m"),
+    "Equivalent circuit per phase: the magnetizing branch is placed at the terminals and the short-circuit impedance in series, referred to HV."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const reg=(K,pf)=>{const sn=Math.sqrt(1-pf*pf); return K*(p.uR*pf+p.uX*sn)+K*K*(p.uX*pf-p.uR*sn)**2/200;};
+    return XYPLOT({x:[0,1.25],y:[Math.min(90,100-reg(1.25,p.pf)-1),101],xl:"load factor K = S / S_r",yl:"LV voltage (% of rated)",xf:z=>z.toFixed(1),yf:z=>z.toFixed(0),
+      curves:[[K=>100-reg(K,p.pf),"a thick2",`cos φ = ${p.pf}`],[K=>100-reg(K,1),"thick2","cos φ = 1"]],vl:[[1,"rated"]],pts:[[p.K,100-reg(p.K,p.pf),`${(100-reg(p.K,p.pf)).toFixed(1)} %`]]},
+      "Secondary voltage against load at rated primary voltage: the drop grows with load and with a lower power factor.");}
+};
+FIGS["transformer-3w"]={
+  fig:FIG(520,210,`<circle class="w" cx="80" cy="105" r="30"/><circle class="w" cx="112" cy="88" r="30"/><circle class="w" cx="112" cy="122" r="30"/>`+T(90,176,"3-winding","ts m")+T(28,108,"H","ts","middle")+T(160,72,"M","ts")+T(160,148,"L","ts")+
+    T(200,108,"⇒","tl")+P("M250 105H300")+RH(320,105)+T(320,90,"z_H","ts ta")+P("M340 105H380")+DOT(380,105)+P("M380 105L420 60")+RH(440,60)+T(440,45,"z_M","ts ta")+P("M460 60H490")+P("M380 105L420 150")+RH(440,150)+T(440,135,"z_L","ts ta")+P("M460 150H490")+
+    T(244,108,"H","ts","end")+T(496,64,"M","ts","start")+T(496,154,"L","ts","start")+T(370,128,"star point","ts m","end")+T(380,196,"z_H = (z_HM + z_HL − z_ML)/2 …","ts m"),
+    "The three pair impedances are replaced by a star of three branches meeting at a fictitious star point."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["U at MV",p.VM,"%",1],["U at LV",p.VL,"%",1],["Loading H",p.loadH,"%"],["Loading M",p.loadM,"%"],["Loading L",p.loadL,"%"]],
+    "Terminal voltages (HV at 100 %) and the loading of each winding for the given loads.");}
+};
+
 /* ---- Motor starting engine & figures ---- */
 function motorStart(v){
   const U=v.U, In=v.P/(SQ3*U*v.eta*v.pf), ILR=v.klr*In, SLR=SQ3*U*ILR;
@@ -4625,7 +4812,7 @@ const CAT_INFO={
   "Grounding & Earthing":"How the system neutral is connected to earth — charging current, grounding resistors, Petersen coils — and earth electrodes with touch and step voltages.",
   "Motor Starting":"Motor-starting studies to IEEE 3002.7: voltage dip, starting methods and acceleration time.",
   "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability, radial feeders and transformer taps.",
-  "Equipment":"Transformer losses, efficiency and ageing, and generator voltage dip when loads are switched on.",
+  "Equipment":"Two- and three-winding transformer models, transformer losses, efficiency and ageing, and generator voltage dip when loads are switched on.",
   "Energy":"Energy use and running cost, battery runtime, and savings from speed-controlled pumps and fans.",
   "Renewables & EV":"PV string sizing for the inverter voltage window, and the load of electric vehicle charging.",
   "Reference":"Metric prefixes, quantities and units, and the resistor colour code."
