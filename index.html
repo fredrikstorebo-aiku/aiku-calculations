@@ -221,6 +221,34 @@ footer{margin-top:50px;font-size:.8rem;color:var(--muted)}
 .panel{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:60;overflow:auto;padding:20px 22px 40px;transform:translateX(100%);transition:transform .2s ease}
 .panel.open{transform:none}
 .panel h3{margin:22px 0 8px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.panel{padding-top:0}
+.panel-top{position:sticky;top:0;z-index:2;background:var(--panel);padding:16px 0 12px;border-bottom:2px solid var(--edge);margin-bottom:6px}
+[data-theme="dark"] .panel-top{border-bottom:1px solid var(--line)}
+.panel-top h2{margin:0 0 2px!important}
+.panel .saved{font-size:.78rem;color:var(--muted)}
+.panel .saved.ok{color:var(--accent);font-weight:700}
+.panel details.pg{border-bottom:1px solid var(--line);padding:4px 0 12px}
+.panel details.pg>summary{cursor:pointer;list-style:none;font:700 .78rem/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:14px 0 8px;display:flex;align-items:center;gap:8px}
+.panel details.pg>summary::-webkit-details-marker{display:none}
+.panel details.pg>summary::before{content:"▸";color:var(--accent);transition:transform .15s}
+.panel details.pg[open]>summary::before{transform:rotate(90deg)}
+.panel details.pg>summary .cnt{margin-left:auto;font:600 .78rem var(--mono);letter-spacing:0;color:var(--muted);text-transform:none}
+.panel{width:min(460px,100%)}
+.panel .row{grid-template-columns:1fr;gap:4px;margin:12px 0}
+.panel .row>label{font-weight:600;font-size:.9rem}
+.panel .row label small{display:block;font-size:.74rem;color:var(--muted);line-height:1.3;margin-top:1px}
+.panel .chk small{color:var(--muted)}
+.panel .btn[disabled]{opacity:.55;cursor:default}
+.panel .btn.danger{border-color:var(--err);color:var(--err)}
+.secbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 10px}
+.secbar .inp{flex:1 1 140px}
+.secparent{border-left:2px solid var(--line);padding-left:10px;margin:8px 0}
+.secparent .ph{font:700 .72rem/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+.secgrp{margin:6px 0 10px}
+.secgrp .chk.cat{font-size:.9rem;padding:4px 0}
+.secgrp .chk.cat .cnt{margin-left:auto;font:600 .76rem var(--mono);color:var(--muted)}
+.secitems{padding-left:24px}
+.secitems .chk{font-size:.86rem;padding:2px 0}
 .panel .row{grid-template-columns:1fr 1fr}
 .panel-top{display:flex;justify-content:space-between;align-items:center}
 .panel-top h2{margin:0;border:0;padding:0}
@@ -4468,7 +4496,8 @@ function renderHome(){
     h+=`<a class="catcard" href="#standards">${icon("Standards Library","ico")}<h3>Standards Library</h3><p>Detailed explanations of all ${STD_INFO.length} IEC, IEEE and other standards used on this site, with links to the calculators that use them.</p><div class="chips">${STD_BODIES.filter(b=>STD_INFO.some(e=>e[1]===b)).map(b=>`<span>${b}</span>`).join("")}</div><span class="go">${STD_INFO.length} standards →</span></a>`;
     h+=`</div>`;
   }
-  if(!list.length) h+=`<p>No sections match your search. Try “power”, “cable” or “capacitor”.</p>`;
+  if(!visible().length) h+=`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p>`;
+  else if(!list.length) h+=`<p>No sections match your search. Try “power”, “cable” or “capacitor”.</p>`;
   h+=footer()+`</div>`;
   mainEl.innerHTML=h;
 }
@@ -4657,58 +4686,112 @@ function route(){
    CUSTOMIZE PANEL
    ===================================================================== */
 const panel=$("#panel"), overlay=$("#overlay");
-function field(label,html){ return `<div class="row"><label>${label}</label>${html}</div>`; }
+function field(label,html,help){ return `<div class="row"><label>${label}${help?`<small>${help}</small>`:""}</label>${html}</div>`; }
 function txt(k,type="text",extra=""){ return `<div class="inp"><input data-k="${k}" type="${type}" value="${esc(S[k])}" ${extra}></div>`; }
 function sel(k,opts){ return `<div class="inp"><select data-k="${k}">${opts.map(([v,l])=>`<option value="${v}"${String(S[k])===String(v)?" selected":""}>${l}</option>`).join("")}</select></div>`; }
+/* All categories in menu order, with their parent group (e.g. Base) */
+function allCatGroups(){
+  const cats=[...new Set(SECTIONS.map(s=>s.g))], out=[], seen=new Set();
+  for(const g of cats){ const p=parentOf(g);
+    if(p){ if(seen.has(p)) continue; seen.add(p); out.push({p,cats:cats.filter(c=>parentOf(c)===p)}); }
+    else out.push({p:null,cats:[g]}); }
+  return out;
+}
+function secList(){
+  const box=(g)=>{ const items=SECTIONS.filter(s=>s.g===g);
+    return `<div class="secgrp" data-cat="${esc(g)}"><label class="chk cat"><input type="checkbox" data-cat="${esc(g)}"> <b>${esc(g)}</b> <span class="cnt"></span></label>
+      <div class="secitems">${items.map(s=>`<label class="chk" data-name="${esc(strip(s.t).toLowerCase())}"><input type="checkbox" data-sec="${s.id}" ${S.hidden.includes(s.id)?"":"checked"}> ${s.t}</label>`).join("")}</div></div>`; };
+  return allCatGroups().map(t=>t.p?`<div class="secparent"><div class="ph">${esc(t.p)}</div>${t.cats.map(box).join("")}</div>`:box(t.cats[0])).join("");
+}
 function renderPanel(){
-  panel.innerHTML=`<div class="panel-top"><h2>Customize</h2><button class="btn" id="closeSet">Close</button></div>
-  <p class="small">Changes apply instantly and are saved in this browser.</p>
-  <h3>Site</h3>
-  ${field("Title",txt("title"))}
-  ${field("Subtitle",txt("subtitle"))}
-  <h3>Appearance</h3>
-  ${field("Theme",sel("theme",[["auto","Match system"],["light","Light"],["dark","Dark"]]))}
-  ${field("Accent colour",`<div style="display:flex;gap:8px;align-items:center"><div class="inp" style="flex:1"><input data-k="accent" type="color" value="${S.accent||getComputedStyle(document.documentElement).getPropertyValue("--accent-def").trim()}" style="height:38px;padding:4px"></div><button type="button" class="btn" id="accDef">Theme colour</button></div>`)}
-  ${field("Text size",sel("fontSize",[[14,"Small"],[16,"Normal"],[18,"Large"],[20,"Extra large"]]))}
-  <h3>Numbers</h3>
-  ${field("Significant digits",sel("sig",[[3,"3"],[4,"4"],[5,"5"],[6,"6"],[8,"8"]]))}
-  ${field("Number format",sel("locale",[["en-US","1,234.5"],["en-GB","1,234.5 (UK)"],["de-DE","1.234,5"],["nb-NO","1 234,5"],["fr-FR","1 234,5 (FR)"]]))}
-  <label class="chk"><input type="checkbox" data-k="eng" ${S.eng?"checked":""}> Show results with k, M, m, µ prefixes</label>
-  <h3>Defaults used in calculators</h3>
-  ${field("Single-phase voltage (V)",txt("voltage","number",'step="any"'))}
-  ${field("Three-phase line voltage (V)",txt("voltage3","number",'step="any"'))}
-  ${field("Frequency (Hz)",sel("freq",[[50,"50 Hz"],[60,"60 Hz"]]))}
-  ${field("Copper ρ (Ω·mm²/m)",txt("rhoCu","number",'step="any"'))}
-  ${field("Aluminium ρ (Ω·mm²/m)",txt("rhoAl","number",'step="any"'))}
-  ${field("Currency",txt("currency"))}
-  ${field("Energy price per kWh",txt("price","number",'step="any"'))}
-  <h3>Visible sections</h3>
-  ${SECTIONS.map(s=>`<label class="chk"><input type="checkbox" data-sec="${s.id}" ${S.hidden.includes(s.id)?"":"checked"}> ${s.t}</label>`).join("")}
-  <h3>Backup &amp; transfer</h3>
-  <p class="small">Copy these settings (including notes) to move them to another browser, then paste and apply there.</p>
-  <textarea id="bk">${esc(JSON.stringify(S))}</textarea>
-  <div class="btns"><button class="btn" id="cpy">Copy</button><button class="btn" id="apl">Apply pasted settings</button><button class="btn" id="rst">Reset everything</button></div>
-  <p class="small" id="bkMsg"></p>`;
+  const sigEx=n=>fmt(12345.678,"A");
+  panel.innerHTML=`<div class="panel-top"><div><h2>Customize</h2><span class="saved" id="savedMsg">Changes apply instantly and are saved automatically.</span></div><button class="btn" id="closeSet">Close</button></div>
 
+  <details class="pg" open><summary>Site</summary>
+  ${field("Title",txt("title","text",'style="font-family:var(--sans)"'),"Shown in the header and browser tab")}
+  ${field("Subtitle",txt("subtitle","text",'style="font-family:var(--sans)"'),"Shown under the title on the overview")}
+  </details>
+
+  <details class="pg" open><summary>Appearance</summary>
+  ${field("Theme",sel("theme",[["auto","Match my device"],["light","Light (datasheet)"],["dark","Dark (blueprint)"]]))}
+  ${field("Accent colour",`<div style="display:flex;gap:8px;align-items:center"><div class="inp" style="flex:0 0 56px"><input data-k="accent" type="color" value="${S.accent||getComputedStyle(document.documentElement).getPropertyValue("--accent-def").trim()}" style="height:36px;padding:3px"></div><button type="button" class="btn" id="accDef" ${S.accent?"":"disabled"}>${S.accent?"Use theme colour":"Theme colour in use"}</button></div>`,"Highlights, links and key results")}
+  ${field("Text size",sel("fontSize",[[14,"Small"],[16,"Normal"],[18,"Large"],[20,"Extra large"]]))}
+  </details>
+
+  <details class="pg" open><summary>Numbers</summary>
+  ${field("Significant digits",sel("sig",[[3,"3"],[4,"4"],[5,"5"],[6,"6"],[8,"8"]]),`Example: <span id="exNum">${sigEx()}</span>`)}
+  ${field("Number format",sel("locale",[["en-US","English — 1,234.5"],["nb-NO","Norwegian — 1 234,5"],["de-DE","German — 1.234,5"],["fr-FR","French — 1 234,5"],["en-GB","English (UK) — 1,234.5"]]))}
+  <label class="chk"><input type="checkbox" data-k="eng" ${S.eng?"checked":""}> <span>Use unit prefixes in results<small style="display:block">e.g. 12.35 kA instead of 12,350 A</small></span></label>
+  </details>
+
+  <details class="pg"><summary>Calculator defaults</summary>
+  <p class="small">Starting values filled into calculators when a page opens. Values you type in a calculator are not affected.</p>
+  ${field("Single-phase voltage",txt("voltage","number",'step="any"'),"V · standard 230")}
+  ${field("Three-phase line voltage",txt("voltage3","number",'step="any"'),"V · standard 400")}
+  ${field("Frequency",sel("freq",[[50,"50 Hz"],[60,"60 Hz"]]))}
+  ${field("Copper resistivity ρ",txt("rhoCu","number",'step="any"'),"Ω·mm²/m at 20 °C · standard 0.0172")}
+  ${field("Aluminium resistivity ρ",txt("rhoAl","number",'step="any"'),"Ω·mm²/m at 20 °C · standard 0.0282")}
+  ${field("Currency",txt("currency","text",'style="font-family:var(--sans)"'),"Used in energy cost results")}
+  ${field("Energy price",txt("price","number",'step="any"'),"Per kWh")}
+  <div class="btns"><button type="button" class="btn" id="defRst">Restore standard values</button></div>
+  </details>
+
+  <details class="pg" open><summary>Sections shown <span class="cnt" id="secCount"></span></summary>
+  <p class="small">Untick calculators you don't use. Hidden ones disappear from the menu, the overview and search; your notes for them are kept.</p>
+  <div class="secbar"><button type="button" class="btn" id="secAll">Select all</button><button type="button" class="btn" id="secNone">Deselect all</button>
+    <div class="inp"><input id="secQ" type="search" placeholder="Find a calculator…" style="font-family:var(--sans)"></div></div>
+  <div id="secList">${secList()}</div>
+  </details>
+
+  <details class="pg"><summary>Backup &amp; transfer</summary>
+  <p class="small">Copy your settings and notes to move them to another browser or computer. Paste them there and click Apply.</p>
+  <textarea id="bk" spellcheck="false">${esc(JSON.stringify(S))}</textarea>
+  <div class="btns"><button type="button" class="btn" id="cpy">Copy settings</button><button type="button" class="btn" id="apl">Apply pasted settings</button></div>
+  <p class="small" id="bkMsg"></p>
+  </details>
+
+  <details class="pg"><summary>Reset</summary>
+  <p class="small">“Reset settings” restores all options above and shows every section, but keeps your notes. “Delete everything” also removes all your notes.</p>
+  <div class="btns"><button type="button" class="btn" id="rstSet">Reset settings</button><button type="button" class="btn danger" id="rstAll">Delete everything</button></div>
+  </details>`;
+
+  const saved=()=>{ const m=$("#savedMsg"); m.textContent="✓ Saved"; m.classList.add("ok"); clearTimeout(saved.t); saved.t=setTimeout(()=>{ m.textContent="Changes apply instantly and are saved automatically."; m.classList.remove("ok"); },1400); };
   panel.querySelectorAll("[data-k]").forEach(el=>{
     const k=el.dataset.k, ev=(el.type==="text"||el.type==="number"||el.type==="color")?"input":"change";
     el.addEventListener(ev,()=>{
       let val = el.type==="checkbox" ? el.checked : el.value;
       if(typeof DEFAULTS[k]==="number"){ val=parseFloat(val); if(!isFinite(val)) return; }
-      S[k]=val; saveSettings(); applySettings(); refreshView(k);
+      S[k]=val; saveSettings(); applySettings(); refreshView(k); saved();
+      if(k==="sig"||k==="locale"||k==="eng") $("#exNum").textContent=sigEx();
+      if(k==="accent"){ const b=$("#accDef"); b.disabled=false; b.textContent="Use theme colour"; }
     });
   });
-  panel.querySelectorAll("[data-sec]").forEach(el=>el.addEventListener("change",()=>{
-    const id=el.dataset.sec; S.hidden=S.hidden.filter(x=>x!==id); if(!el.checked) S.hidden.push(id);
-    saveSettings(); route();
-  }));
+  // Sections shown
+  const syncSec=()=>{
+    const n=SECTIONS.length-S.hidden.length; $("#secCount").textContent=`${n} of ${SECTIONS.length}`;
+    panel.querySelectorAll("[data-sec]").forEach(el=>el.checked=!S.hidden.includes(el.dataset.sec));
+    panel.querySelectorAll(".secgrp").forEach(g=>{ const ids=SECTIONS.filter(s=>s.g===g.dataset.cat).map(s=>s.id), on=ids.filter(id=>!S.hidden.includes(id)).length, cb=g.querySelector("[data-cat]");
+      cb.checked=on===ids.length; cb.indeterminate=on>0&&on<ids.length; g.querySelector(".cnt").textContent=`${on}/${ids.length}`; });
+  };
+  const setHidden=h=>{ S.hidden=[...new Set(h)]; saveSettings(); syncSec(); route(); saved(); };
+  panel.querySelectorAll("[data-sec]").forEach(el=>el.addEventListener("change",()=>{ const id=el.dataset.sec; setHidden(el.checked?S.hidden.filter(x=>x!==id):[...S.hidden,id]); }));
+  panel.querySelectorAll("input[data-cat]").forEach(el=>el.addEventListener("change",()=>{ const ids=SECTIONS.filter(s=>s.g===el.dataset.cat).map(s=>s.id); setHidden(el.checked?S.hidden.filter(x=>!ids.includes(x)):[...S.hidden,...ids]); }));
+  $("#secAll").onclick=()=>setHidden([]);
+  $("#secNone").onclick=()=>setHidden(SECTIONS.map(s=>s.id));
+  $("#secQ").addEventListener("input",e=>{ const q=e.target.value.trim().toLowerCase();
+    panel.querySelectorAll(".secitems .chk").forEach(l=>l.hidden=!!q&&!l.dataset.name.includes(q));
+    panel.querySelectorAll(".secgrp").forEach(g=>g.hidden=!!q&&![...g.querySelectorAll(".secitems .chk")].some(l=>!l.hidden));
+    panel.querySelectorAll(".secparent").forEach(p=>p.hidden=!!q&&![...p.querySelectorAll(".secgrp")].some(g=>!g.hidden)); });
+  syncSec();
   $("#closeSet").onclick=closePanel;
-  $("#accDef").onclick=()=>{ S.accent=""; saveSettings(); applySettings(); renderPanel(); };
+  $("#accDef").onclick=()=>{ S.accent=""; saveSettings(); applySettings(); renderPanel(); saved(); };
+  $("#defRst").onclick=()=>{ for(const k of ["voltage","voltage3","freq","rhoCu","rhoAl","currency","price"]) S[k]=DEFAULTS[k]; saveSettings(); applySettings(); renderPanel(); route(); saved(); panel.querySelectorAll("details.pg")[3].open=true; };
   const msg=$("#bkMsg");
-  $("#cpy").onclick=async()=>{ const t=$("#bk"); t.value=JSON.stringify(S); try{ await navigator.clipboard.writeText(t.value); msg.textContent="Copied."; }catch(e){ t.select(); msg.textContent="Select the text above and copy it manually (Ctrl/Cmd + C)."; } };
-  $("#apl").onclick=()=>{ try{ S=Object.assign({},DEFAULTS,JSON.parse($("#bk").value)); saveSettings(); applySettings(); renderPanel(); route(); $("#bkMsg").textContent="Settings applied."; }catch(e){ msg.textContent="That text isn't valid settings JSON."; } };
-  let armed=false;
-  $("#rst").onclick=e=>{ if(!armed){ armed=true; e.target.textContent="Click again to confirm"; return; } S=Object.assign({},DEFAULTS,{notes:{},hidden:[]}); saveSettings(); applySettings(); renderPanel(); route(); };
+  $("#cpy").onclick=async()=>{ const t=$("#bk"); t.value=JSON.stringify(S); try{ await navigator.clipboard.writeText(t.value); msg.textContent="Copied to the clipboard."; }catch(e){ t.select(); msg.textContent="Select the text above and copy it manually (Ctrl/Cmd + C)."; } };
+  $("#apl").onclick=()=>{ try{ S=Object.assign({},DEFAULTS,JSON.parse($("#bk").value)); saveSettings(); applySettings(); renderPanel(); route(); saved(); }catch(e){ msg.textContent="That text isn't valid settings — copy the whole text from the other browser."; } };
+  const twoStep=(id,label,fn)=>{ let armed=false; $(id).onclick=e=>{ if(!armed){ armed=true; e.target.textContent="Click again to confirm"; setTimeout(()=>{ armed=false; e.target.textContent=label; },4000); return; } fn(); }; };
+  twoStep("#rstSet","Reset settings",()=>{ S=Object.assign({},DEFAULTS,{notes:S.notes,hidden:[]}); saveSettings(); applySettings(); renderPanel(); route(); saved(); });
+  twoStep("#rstAll","Delete everything",()=>{ S=Object.assign({},DEFAULTS,{notes:{},hidden:[]}); saveSettings(); applySettings(); renderPanel(); route(); saved(); });
 }
 function refreshView(k){
   // Re-render so new defaults/formatting show; keep typing focus for site title fields.
