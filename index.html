@@ -2313,6 +2313,97 @@ const SECTIONS = [
   tips:["Check the load torque against the motor torque over the whole speed range, not just at standstill — the motor can have a dip in torque (pull-up torque) part way to full speed.","Reduced-voltage starting lengthens the acceleration time and the motor's heating during the start — see Acceleration Time.","Star–delta suits light starting loads such as fans and centrifugal pumps with closed valves."]
 },
 {
+  id:"motor-equivalent-circuit", g:"Motor Starting", t:"Induction Motor Equivalent Circuit",
+  kw:"induction motor equivalent circuit static motor calculation steady state slip torque speed curve breakdown torque locked rotor current thevenin stator rotor resistance reactance magnetizing core loss efficiency power factor permeate pump",
+  intro:"Steady-state performance of a cage induction motor from its per-phase equivalent circuit: currents, power factor, losses, efficiency, torque, breakdown torque and locked-rotor values — and a check of the circuit against the datasheet.",
+  f:[
+    ["n<sub>s</sub> = 120 · f / p &nbsp;&nbsp;&nbsp; s = (n<sub>s</sub> − n) / n<sub>s</sub> &nbsp;&nbsp;&nbsp; ω<sub>s</sub> = 2π · n<sub>s</sub> / 60","Synchronous speed, slip and synchronous angular speed (p = number of poles)"],
+    ["Z<sub>s</sub> = R<sub>s</sub> + jX<sub>ls</sub> &nbsp;&nbsp; Z<sub>m</sub> = R<sub>c</sub> + jX<sub>m</sub> &nbsp;&nbsp; Z′<sub>r</sub> = R′<sub>r</sub>/s + jX′<sub>lr</sub>","Stator, magnetizing and rotor branch impedances (per phase, star equivalent)"],
+    ["Z<sub>in</sub> = Z<sub>s</sub> + Z<sub>m</sub> ∥ Z′<sub>r</sub> &nbsp;&nbsp;&nbsp; I<sub>s</sub> = U<sub>ph</sub> / Z<sub>in</sub> &nbsp;&nbsp;&nbsp; U<sub>ph</sub> = U<sub>N</sub> / √3","Input impedance and stator current"],
+    ["E = I<sub>s</sub> · (Z<sub>m</sub> ∥ Z′<sub>r</sub>) &nbsp;&nbsp; I′<sub>r</sub> = E / Z′<sub>r</sub> &nbsp;&nbsp; I<sub>m</sub> = E / Z<sub>m</sub>","Air-gap EMF, rotor and magnetizing currents"],
+    ["P<sub>ag</sub> = 3 · I′<sub>r</sub><sup>2</sup> · R′<sub>r</sub>/s &nbsp;&nbsp; P<sub>Cu,r</sub> = s · P<sub>ag</sub> &nbsp;&nbsp; P<sub>conv</sub> = (1 − s) · P<sub>ag</sub>","Air-gap power, rotor copper loss and converted (mechanical) power"],
+    ["T<sub>e</sub> = P<sub>ag</sub> / ω<sub>s</sub> = P<sub>conv</sub> / ω<sub>m</sub> &nbsp;&nbsp;&nbsp; η = P<sub>shaft</sub> / P<sub>in</sub>","Electromagnetic torque and efficiency"],
+    ["U<sub>th</sub> = |U<sub>ph</sub> · Z<sub>m</sub> / (Z<sub>s</sub> + Z<sub>m</sub>)| &nbsp;&nbsp; Z<sub>th</sub> = Z<sub>s</sub> · Z<sub>m</sub> / (Z<sub>s</sub> + Z<sub>m</sub>)","Thevenin equivalent seen by the rotor"],
+    ["s<sub>Tmax</sub> = R′<sub>r</sub> / √(R<sub>th</sub><sup>2</sup> + (X<sub>th</sub> + X′<sub>lr</sub>)<sup>2</sup>) &nbsp;&nbsp; T<sub>max</sub> = 3U<sub>th</sub><sup>2</sup> / (2ω<sub>s</sub>(R<sub>th</sub> + √(R<sub>th</sub><sup>2</sup> + (X<sub>th</sub> + X′<sub>lr</sub>)<sup>2</sup>)))","Slip and torque at breakdown (maximum torque)"]
+  ],
+  vars:[["P<sub>N</sub>, U<sub>N</sub>, f<sub>N</sub>, I<sub>N</sub>","Rated output power, line-to-line voltage, frequency and current from the datasheet","W, V, Hz, A"],["p","Number of poles (not pole pairs)","—"],["n<sub>s</sub>, n<sub>N</sub>","Synchronous and rated speed","rpm"],["s","Slip","—"],["ω<sub>s</sub>, ω<sub>m</sub>","Synchronous and rotor mechanical angular speed","rad/s"],["T<sub>N</sub>","Rated torque","N·m"],["J","Total inertia of motor and driven load","kg·m²"],["R<sub>s</sub>, X<sub>ls</sub>","Stator resistance and leakage reactance per phase","Ω"],["R′<sub>r</sub>, X′<sub>lr</sub>","Rotor resistance and leakage reactance referred to the stator","Ω"],["X<sub>m</sub>","Magnetizing reactance","Ω"],["R<sub>c</sub>","Core-loss resistance, here in series with X<sub>m</sub> (as given in many datasheets)","Ω"],["U<sub>ph</sub>","Phase voltage of the star equivalent, U<sub>N</sub>/√3","V"],["Z<sub>in</sub>","Input impedance per phase","Ω"],["I<sub>s</sub>, I′<sub>r</sub>, I<sub>m</sub>","Stator, referred rotor and magnetizing current","A"],["E","Air-gap EMF per phase","V"],["P<sub>in</sub>, Q<sub>in</sub>","Active and reactive input power","W, var"],["P<sub>ag</sub>","Air-gap power","W"],["P<sub>Cu,s</sub>, P<sub>Cu,r</sub>, P<sub>core</sub>","Stator copper, rotor copper and core losses","W"],["P<sub>fw</sub>","Friction and windage loss","W"],["T<sub>e</sub>","Electromagnetic torque","N·m"],["U<sub>th</sub>, Z<sub>th</sub>","Thevenin voltage and impedance","V, Ω"],["T<sub>max</sub>, s<sub>Tmax</sub>","Breakdown torque and the slip where it occurs","N·m, —"],["I<sub>LR</sub>, T<sub>LR</sub>","Locked-rotor current and torque (s = 1)","A, N·m"]],
+  calc:{
+    hint:"Defaults: Permeate Pump A. Enter the per-phase star-equivalent parameters as given by the motor manufacturer.",
+    inputs:[
+      {k:"PN",label:"Rated power output P<sub>N</sub>",unit:"W",def:"1350k"},
+      {k:"UN",label:"Rated voltage (line-line) U<sub>N</sub>",unit:"V",def:"8427"},
+      {k:"f",label:"Rated frequency f<sub>N</sub>",unit:"Hz",p:false,def:42.1},
+      {k:"poles",label:"Number of poles p",p:false,def:2},
+      {k:"IN",label:"Rated current I<sub>N</sub>",unit:"A",def:126.5},
+      {k:"nN",label:"Rated speed n<sub>N</sub>",unit:"rpm",p:false,def:2486},
+      {k:"TN",label:"Rated torque T<sub>N</sub> (datasheet)",unit:"N·m",p:false,opt:1,def:5186},
+      {k:"Rs",label:"Stator resistance R<sub>s</sub>",unit:"Ω",def:0.379},
+      {k:"Xls",label:"Stator leakage reactance X<sub>ls</sub>",unit:"Ω",def:4.892},
+      {k:"Rr",label:"Rotor resistance R′<sub>r</sub>",unit:"Ω",def:0.368},
+      {k:"Xlr",label:"Rotor leakage reactance X′<sub>lr</sub>",unit:"Ω",def:3.156},
+      {k:"Xm",label:"Magnetizing reactance X<sub>m</sub>",unit:"Ω",def:124.8},
+      {k:"Rc",label:"Core-loss resistance R<sub>c</sub> (series)",unit:"Ω",def:0.158},
+      {k:"Pfw",label:"Friction & windage loss P<sub>fw</sub>",unit:"W",opt:1,def:0,hint:"Leave 0 if not given"},
+      {k:"etaA",label:"Assumed efficiency for the datasheet PF estimate",p:false,def:0.96},
+      {k:"J",label:"Pump-motor inertia J",unit:"kg·m²",p:false,opt:1,def:11.5},
+      {k:"load",label:"Load torque for operating point & start",type:"select",options:[["quad","Pump / fan: T<sub>L</sub> = T<sub>N</sub> · (n/n<sub>N</sub>)²"],["const","Constant: T<sub>L</sub> = T<sub>N</sub>"],["none","No load"]],def:"quad"},
+      {k:"Tb",label:"Breakaway torque",unit:"% T<sub>N</sub>",p:false,opt:1,def:0,hint:"Added at standstill, fades out by 10 % speed (n/a in datasheet → 0)"}
+    ],
+    compute(v){
+      for(const k of ["PN","UN","f","poles","IN","nN","Rs","Xls","Rr","Xlr","Xm"]) if(!(v[k]>0)) fail("All rated data and circuit parameters must be greater than zero.");
+      const C=(re,im)=>({re,im}), add=(a,b)=>C(a.re+b.re,a.im+b.im), mul=(a,b)=>C(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re),
+        div=(a,b)=>{const d=b.re*b.re+b.im*b.im; return C((a.re*b.re+a.im*b.im)/d,(a.im*b.re-a.re*b.im)/d);}, ab=a=>Math.hypot(a.re,a.im), par=(a,b)=>div(mul(a,b),add(a,b));
+      const cs=z=>`${fmt(z.re,"",false)} ${z.im<0?"−":"+"} j${fmt(Math.abs(z.im),"",false)}`;
+      const ns=120*v.f/v.poles, ws=PI2*ns/60, Uph=v.UN/SQ3, sN=(ns-v.nN)/ns, wm=PI2*v.nN/60, Rc=v.Rc||0, Pfw=v.Pfw||0;
+      if(!(sN>0&&sN<1)) fail("Rated speed must be below the synchronous speed 120·f/p = "+fmt(ns,"rpm",false)+".");
+      const Zs=C(v.Rs,v.Xls), Zm=C(Rc,v.Xm), V=C(Uph,0);
+      const st=s=>{ const Zr=C(v.Rr/s,v.Xlr), Zp=par(Zm,Zr), Zin=add(Zs,Zp), Is=div(V,Zin), E=mul(Is,Zp), Ir=ab(div(E,Zr)), Im=ab(div(E,Zm)), I=ab(Is), Pag=3*Ir*Ir*v.Rr/s;
+        return {Zr,Zp,Zin,Is,I,E,Ir,Im,Pin:3*I*I*Zin.re,Q:3*I*I*Zin.im,Pcus:3*I*I*v.Rs,Pcore:3*Im*Im*Rc,Pag,Pcur:s*Pag,Pconv:(1-s)*Pag,Te:Pag/ws,pf:Zin.re/ab(Zin)}; };
+      const r=st(sN), TN=v.TN||v.PN/wm, Pshaft=r.Pconv-Pfw, Tsh=Pshaft/wm;
+      const Zth=div(mul(Zs,Zm),add(Zs,Zm)), Uth=ab(div(mul(V,Zm),add(Zs,Zm))), kk=Math.hypot(Zth.re,Zth.im+v.Xlr), sTm=v.Rr/kk, Tmax=3*Uth*Uth/(2*ws*(Zth.re+kk)), lr=st(1);
+      const bis=(fn,a,b)=>{ let fa=fn(a); if(fa*fn(b)>0) return NaN; for(let i=0;i<100;i++){ const m=(a+b)/2, fm=fn(m); if(fa*fm<=0) b=m; else { a=m; fa=fm; } } return (a+b)/2; };
+      // Datasheet consistency: where does the circuit deliver the rated torque?
+      const sT=bis(s=>st(s).Te-TN-Pfw/(ws*(1-s)),1e-6,sTm), rT=isFinite(sT)?st(sT):null;
+      // Operating point and DOL start with the chosen load
+      const TL=n=>{ const b=(v.Tb||0)/100*TN*Math.max(0,1-n/(0.1*v.nN)); return (v.load==="quad"?TN*(n/v.nN)**2:v.load==="const"?TN:0)+b; };
+      const sOp=bis(s=>st(s).Te-TL(ns*(1-s)),1e-7,sTm), rOp=isFinite(sOp)?st(sOp):null, nOp=isFinite(sOp)?ns*(1-sOp):NaN;
+      let tacc=NaN, stall=NaN;
+      if(v.J>0&&rOp){ const nEnd=0.98*nOp, N=600; tacc=0; for(let i=0;i<N;i++){ const n=(i+0.5)*nEnd/N, Ta=st(1-n/ns).Te-TL(n); if(!(Ta>0)){ stall=n; tacc=NaN; break; } tacc+=v.J*(PI2/60)*(nEnd/N)/Ta; } }
+      const SN=SQ3*v.UN*v.IN;
+      const out=[
+        {l:"Synchronous speed n<sub>s</sub>",v:ns,u:"rpm",e:0},{l:"Rated slip s",v:sN,u:"",e:0},{l:"ω<sub>s</sub> / ω<sub>m</sub>",v:`${fmt(ws,"rad/s",false)} / ${fmt(wm,"rad/s",false)}`},{l:"Phase voltage U<sub>ph</sub>",v:Uph,u:"V",e:0},
+        {l:"Torque from rated power P<sub>N</sub>/ω<sub>m</sub>",v:v.PN/wm,u:"N·m",e:0},...(v.TN?[{l:"Deviation vs datasheet torque",v:(v.TN/(v.PN/wm)-1)*100,u:"%",e:0}]:[]),
+        {l:"Apparent input power √3·U<sub>N</sub>·I<sub>N</sub>",v:SN,u:"VA"},{l:"Implied PF·η = P<sub>N</sub>/S<sub>N</sub>",v:v.PN/SN,u:"",e:0},{l:`Implied PF (η = ${v.etaA})`,v:v.PN/SN/v.etaA,u:"",e:0},
+        {l:"Z<sub>s</sub> / Z<sub>m</sub>",v:`${cs(Zs)} / ${cs(Zm)} Ω`},{l:"Z′<sub>r</sub> at rated slip",v:cs(r.Zr)+" Ω"},{l:"Air-gap impedance Z<sub>p</sub>",v:cs(r.Zp)+" Ω"},{l:"Input impedance Z<sub>in</sub>",v:`${cs(r.Zin)} Ω  (|Z| = ${fmt(ab(r.Zin),"Ω",false)})`},
+        {l:"Stator current |I<sub>s</sub>| (model, rated slip)",v:r.I,u:"A",e:0,b:1},{l:"Power factor (model)",v:r.pf,u:"",e:0,b:1},{l:"Air-gap EMF |E|",v:ab(r.E),u:"V",e:0},
+        {l:"Rotor current |I′<sub>r</sub>|",v:r.Ir,u:"A",e:0},{l:"Magnetizing current |I<sub>m</sub>|",v:r.Im,u:"A",e:0},{l:"Rotor power factor",v:(v.Rr/sN)/ab(r.Zr),u:"",e:0},
+        {l:"Input power P<sub>in</sub>",v:r.Pin,u:"W",b:1},{l:"Reactive power Q<sub>in</sub>",v:r.Q,u:"var"},{l:"Stator copper loss P<sub>Cu,s</sub>",v:r.Pcus,u:"W"},{l:"Core loss P<sub>core</sub>",v:r.Pcore,u:"W"},
+        {l:"Air-gap power P<sub>ag</sub>",v:r.Pag,u:"W"},{l:"Rotor copper loss P<sub>Cu,r</sub>",v:r.Pcur,u:"W"},{l:"Converted power P<sub>conv</sub>",v:r.Pconv,u:"W"},{l:"Shaft power P<sub>shaft</sub>",v:Pshaft,u:"W",b:1},
+        {l:"Power balance P<sub>in</sub> − losses − P<sub>conv</sub>",v:r.Pin-r.Pcus-r.Pcore-r.Pcur-r.Pconv,u:"W"},{l:"Efficiency η (excl. stray losses)",v:Pshaft/r.Pin*100,u:"%",e:0,b:1},
+        {l:"Electromagnetic torque T<sub>e</sub>",v:r.Te,u:"N·m",e:0,b:1},{l:"Shaft torque",v:Tsh,u:"N·m",e:0},
+        {l:"Thevenin U<sub>th</sub> / Z<sub>th</sub>",v:`${fmt(Uth,"V",false)} / ${cs(Zth)} Ω`},{l:"Slip at maximum torque s<sub>Tmax</sub>",v:sTm,u:"",e:0},
+        {l:"Maximum (breakdown) torque T<sub>max</sub>",v:Tmax,u:"N·m",e:0,b:1},{l:"Speed at maximum torque",v:ns*(1-sTm),u:"rpm",e:0},{l:"Breakdown torque ratio T<sub>max</sub>/T<sub>N</sub>",v:Tmax/TN,u:"pu",e:0},
+        {l:"Input impedance at s = 1",v:cs(lr.Zin)+" Ω"},{l:"Locked-rotor current I<sub>LR</sub>",v:lr.I,u:"A",e:0,b:1},{l:"I<sub>LR</sub>/I<sub>N</sub>",v:lr.I/v.IN,u:"pu",e:0},
+        {l:"Locked-rotor power factor",v:lr.pf,u:"",e:0},{l:"Rotor current at s = 1",v:lr.Ir,u:"A",e:0},{l:"Locked-rotor torque T<sub>LR</sub>",v:lr.Te,u:"N·m",e:0,b:1},{l:"T<sub>LR</sub>/T<sub>N</sub>",v:lr.Te/TN,u:"pu",e:0},
+        {l:"Model current vs datasheet I<sub>s</sub>/I<sub>N</sub> (rated slip)",v:r.I/v.IN,u:"pu",e:0}];
+      // Consistency check against the datasheet
+      const dev=Math.abs(r.Te/TN-1);
+      out.push({l:"Datasheet consistency",v:dev<0.1&&Math.abs(r.I/v.IN-1)<0.15?"✓ The circuit reproduces the rated torque and current at the rated speed":`⚠ At the rated speed the circuit gives ${fmt(r.Te/TN,"",false)} × T<sub>N</sub> and ${fmt(r.I/v.IN,"",false)} × I<sub>N</sub> — the parameters and the rated speed do not match`,b:1});
+      if(rT) out.push({l:"Speed where the circuit delivers T<sub>N</sub>",v:ns*(1-sT),u:"rpm",e:0},{l:"…slip / current / PF there",v:`${fmt(sT,"",false)} / ${fmt(rT.I,"A",false)} / ${fmt(rT.pf,"",false)}`});
+      if(rOp&&v.load!=="none") out.push({l:"Operating point with the load",v:`${fmt(nOp,"rpm",false)}, ${fmt(rOp.Te,"N·m",false)}, ${fmt(rOp.I,"A",false)}, ${fmt(rOp.Pconv-Pfw,"W")}`});
+      if(v.J>0&&v.load!=="none") out.push({l:"DOL acceleration time (0 → 98 % of operating speed, full voltage)",v:isFinite(tacc)?tacc:(isFinite(stall)?`✗ stalls at ${fmt(stall,"rpm",false)}`:"—"),u:isFinite(tacc)?"s":"",e:0,b:1});
+      out.plot={st,ns,TN,IN:v.IN,nN:v.nN,TL,nOp,Tmax,sTm,load:v.load};
+      return out;
+    }
+  },
+  ex:`<p><b>Permeate Pump A</b> — 1350 kW, 8.427 kV, 42.1 Hz, 2 poles, 126.5 A, 2486 rpm. Synchronous speed 120 · 42.1 / 2 = 2526 rpm, rated slip 0.01584, U<sub>ph</sub> = 4865 V. At this slip Z′<sub>r</sub> = 23.24 + j3.156 Ω and Z<sub>in</sub> = 21.78 + j11.85 Ω (|Z<sub>in</sub>| = 24.79 Ω), so <b>I<sub>s</sub> = 196.2 A</b> at PF 0.878. P<sub>in</sub> = 2.516 MW, P<sub>ag</sub> = 2.471 MW, P<sub>conv</sub> = 2.432 MW, η = 96.7 % and <b>T<sub>e</sub> = 9343 N·m</b>. Thevenin: U<sub>th</sub> = 4682 V, Z<sub>th</sub> = 0.351 + j4.708 Ω, giving s<sub>Tmax</sub> = 0.0467 (2408 rpm) and <b>T<sub>max</sub> = 15 115 N·m (2.91 × T<sub>N</sub>)</b>. Locked rotor: <b>I<sub>LR</sub> = 607.8 A (4.80 × I<sub>N</sub>)</b>, PF 0.091, T<sub>LR</sub> = 1467 N·m (0.28 × T<sub>N</sub>).</p>
+  <p><b>Check against the datasheet:</b> at the datasheet speed the circuit gives 1.80 × T<sub>N</sub>, 1.55 × I<sub>N</sub> and 2.43 MW instead of 1.35 MW. The circuit reaches T<sub>N</sub> = 5186 N·m at about <b>2506 rpm (s = 0.0080)</b> with 108.8 A. With a quadratic pump load the operating point is 2505 rpm, 110 A and 1.38 MW, and a direct-on-line start at full voltage takes about 1.5 s with J = 11.5 kg·m².</p>`,
+  text:`<p>The per-phase <b>equivalent circuit</b> represents a cage induction motor as a transformer whose secondary (the rotor) is short-circuited through a slip-dependent resistance R′<sub>r</sub>/s. The stator branch R<sub>s</sub> + jX<sub>ls</sub> carries the full current; the magnetizing branch draws the current that builds the air-gap flux and, through R<sub>c</sub>, the core loss; the rotor branch carries the current that produces torque. The power crossing the air gap splits into rotor copper loss (s · P<sub>ag</sub>) and mechanical power ((1 − s) · P<sub>ag</sub>), which is why torque is simply P<sub>ag</sub>/ω<sub>s</sub>.</p>
+  <p>Solving the circuit at the rated slip gives current, power factor, losses and efficiency; solving it at s = 1 gives the locked-rotor values; and the Thevenin equivalent seen from the rotor gives the breakdown torque in closed form. Sweeping the slip gives the whole torque–speed and current–speed curves shown in the live diagram.</p>
+  <p><b>Check the parameters against the datasheet.</b> A good parameter set reproduces the rated torque and current close to the rated speed. If it does not — as in the Permeate Pump A example — the usual reasons are: the rotor resistance is given cold (20 °C) while the rated slip is measured hot; the values are for another frequency or voltage than the rated point (reactances scale with frequency on a VFD); the core loss resistance is defined in parallel rather than in series; or the parameters describe the starting (deep-bar) region rather than the running region. A single-cage model with running-region parameters also usually <b>underestimates the locked-rotor torque</b> of a real deep-bar or double-cage rotor, so use the manufacturer's starting curves for starting studies.</p>`,
+  tips:["Rotor resistance rises about 0.4 % per kelvin (copper) — a 100 K temperature rise raises R′<sub>r</sub>, and with it the slip at a given torque, by about 40 %.","Reactances are proportional to frequency: parameters given at 50 Hz must be scaled by f/50 for operation at another frequency on a VFD (and the voltage scaled to keep U/f).","Friction & windage and stray load losses are not in the circuit; enter P<sub>fw</sub> if you have it, and expect the real efficiency to be somewhat lower.","IEC 60034-28 describes how the equivalent-circuit parameters are determined from no-load, load and locked-rotor tests."]
+},
+{
   id:"motor-accel", g:"Motor Starting", t:"Acceleration Time",
   kw:"motor acceleration starting time inertia j gd2 accelerating torque locked rotor safe stall time thermal limit",
   intro:"How long a motor takes to reach speed, from the total inertia and the average accelerating torque — and whether it stays within its thermal limit.",
@@ -2827,6 +2918,7 @@ const STDS={
 "vfd-savings":[["IEC 61800-9-2","Adjustable speed electrical power drive systems – Ecodesign for power drive systems","IE/IES efficiency classes and part-load losses of drives"],["IEC 60034-30-1","Rotating electrical machines – Efficiency classes of line operated AC motors (IE code)","Motor efficiency classes"],["ISO 50001","Energy management systems","Framework for energy saving projects"],["EU 2019/1781","Ecodesign requirements for electric motors and variable speed drives","Minimum efficiency of motors and VSDs"]],
 "pv-string":[["IEC 62548-1","Photovoltaic (PV) arrays – Design requirements","Voltage and current ratings, string fuses, cable sizing"],["IEC 60364-7-712","Low-voltage electrical installations – Requirements for special installations – Solar photovoltaic (PV) power supply systems","Installation requirements for PV"],["IEC 61215","Terrestrial photovoltaic (PV) modules – Design qualification and type approval","Module ratings and STC"],["IEC 61730","Photovoltaic (PV) module safety qualification","Maximum system voltage and reverse current rating"],["IEC 62109","Safety of power converters for use in photovoltaic power systems","Inverter safety"]],
 "ev-charging":[["IEC 60364-7-722","Low-voltage electrical installations – Supplies for electric vehicles","Dedicated circuits, RCDs, demand factor"],["IEC 61851-1","Electric vehicle conductive charging system – General requirements","Charging modes and control pilot"],["IEC 62196 series","Plugs, socket-outlets, vehicle connectors and vehicle inlets","Type 2 and CCS connectors"],["IEC 62955","Residual direct current detecting device (RDC-DD) for mode 3 charging","6 mA DC fault detection"],["IEC 63110","Protocol for management of electric vehicles charging and discharging infrastructures","Load management communication"]],
+"motor-equivalent-circuit":[["IEC 60034-28","Rotating electrical machines – Test methods for determining quantities of equivalent circuit diagrams for three-phase low-voltage cage induction motors","Determining R_s, X_ls, R′_r, X′_lr, X_m and R_c from tests"],["IEC 60034-2-1","Rotating electrical machines – Standard methods for determining losses and efficiency from tests","Loss segregation: copper, core, friction & windage, stray load losses"],["IEEE 112","IEEE Standard Test Procedure for Polyphase Induction Motors and Generators","Equivalent-circuit method (method F) and efficiency testing"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated values, tolerances and voltage/frequency zones"],["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies","Motor models for starting studies"]],
 "short-circuit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
 "iec-60909":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The method used in this section"],["IEC TR 60909-1","… Factors for the calculation of short-circuit currents according to IEC 60909-0","Background to c, κ and K<sub>T</sub>"],["IEC TR 60909-2","… Data of electrical equipment for short-circuit current calculations","Typical impedance data for equipment"],["IEC 60909-3","… Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","Earth-fault currents and current through earth"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples to check calculations"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Forces on busbars and thermal effects"],["IEEE 551 / IEEE C37.010","IEEE Violet Book / Application guide for AC high-voltage circuit breakers rated on a symmetrical current basis","North American equivalent methods and breaker application"]],
 "iec-61363":[["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase a.c.","The method used in this section"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","General requirements for ship installations"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Use of short-circuit calculations for protection and selectivity"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore system design requirements"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X″<sub>d</sub>, X′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> are measured"],["IEEE 45.1","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","Shipboard design practice, including fault calculations"]],
@@ -3252,6 +3344,18 @@ const STD_INFO=[
  "Defines starting design categories for cage induction motors and the minimum torques and maximum locked-rotor apparent power.",
  "Design N (normal torque), H (high torque) and their variants NE, HE|Minimum locked-rotor, pull-up and breakdown torques|Maximum locked-rotor kVA per kW",
  "Typical locked-rotor current 6–8 × In for design N; the motor starting calculators use it as input."],
+["IEC 60034-28","IEC","Rotating electrical machines – Part 28: Test methods for determining quantities of equivalent circuit diagrams for three-phase low-voltage cage induction motors","M",
+ "Describes the tests and evaluation used to determine the parameters of the per-phase equivalent circuit of LV cage induction motors, for use in drive control and system studies.",
+ "No-load test for magnetizing reactance and core loss|Locked-rotor or reduced-frequency tests for leakage reactances and rotor resistance|Correction of resistances to a reference temperature",
+ "Written for low-voltage motors; for MV motors the same principles are used, often with the manufacturer's own method — ask at which temperature and frequency the values apply."],
+["IEC 60034-2-1","IEC","Rotating electrical machines – Part 2-1: Standard methods for determining losses and efficiency from tests (excluding machines for traction vehicles)","M",
+ "Defines how motor losses and efficiency are determined from tests, including the separation of the individual losses.",
+ "Stator and rotor copper losses corrected to a reference temperature|Core loss and friction & windage from the no-load test|Additional (stray) load losses: measured, residual or assigned",
+ "Datasheet efficiencies include stray load and friction losses that an equivalent circuit leaves out — the circuit's efficiency is therefore a little high."],
+["IEEE 112","IEEE","IEEE Standard Test Procedure for Polyphase Induction Motors and Generators","M",
+ "North American test procedures for induction machines, including several efficiency test methods.",
+ "Method B: input–output with loss segregation|Method F: equivalent circuit with calibrated parameters|Tests for locked-rotor, no-load and temperature rise",
+ "Method F is the IEEE route from test data to the equivalent circuit used in this calculator."],
 ["IEC 60034-30-1","IEC","Rotating electrical machines – Part 30-1: Efficiency classes of line operated AC motors (IE code)","E",
  "Defines efficiency classes IE1 to IE4 for line-operated AC motors.",
  "IE1 standard, IE2 high, IE3 premium, IE4 super premium efficiency|Covers 0.12 kW to 1000 kW|Efficiency measured to IEC 60034-2-1",
@@ -3557,7 +3661,7 @@ const DEFS=`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWi
 const FIG=(w,h,body,cap)=>`<figure class="fig"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img">${DEFS}${body}</svg>${cap?`<figcaption>${cap.replace(SUBS,"$1<sub>$2</sub>")}</figcaption>`:""}</figure>`;
 const P=(d,c="")=>`<path class="w ${c}" d="${d}"/>`;
 const SB=(s,sub)=>`${s}<tspan class="sb" dy="4">${sub}</tspan><tspan dy="-4">\u200b</tspan>`;
-const SUBS=/([A-Za-z]+)_([A-Za-z0-9]+)/g;   // "U_ph" in labels → U with subscript ph
+const SUBS=/([A-Za-z]+′?)_([A-Za-z0-9]+)/g;   // "U_ph" in labels → U with subscript ph
 const T=(x,y,s,c="",a="middle")=>`<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${String(s).replace(SUBS,(m,a1,b1)=>SB(a1,b1))}</text>`;
 const AR=(x1,y1,x2,y2,acc,both)=>{const m=`url(#${acc?"ara":"ar"})`;return `<path class="w${acc?" a":""}" d="M${x1} ${y1}L${x2} ${y2}" marker-end="${m}"${both?` marker-start="${m}"`:""}/>`;};
 const DOT=(x,y)=>`<circle class="dot" cx="${x}" cy="${y}" r="3.5"/>`;
@@ -4297,7 +4401,7 @@ function XYPLOT(o,cap){
   (o.vl||[]).forEach(([x,l])=>{b+=P(`M${X(x).toFixed(1)} 22V190`,"dash m")+T(X(x)+4,34,l,"ts","start");});
   o.curves.forEach(([fn,c])=>{let d="",pen=false; for(let i=0;i<=200;i++){const x=x0+(x1-x0)*i/200, y=fn(x); if(isFinite(y)&&y>=y0-1e-9&&y<=y1+1e-9){d+=(pen?"L":"M")+X(x).toFixed(1)+" "+Y(y).toFixed(1);pen=true;} else pen=false;} b+=P(d,c);});
   (o.pts||[]).forEach(([x,y,l])=>{const r=X(x)>360; b+=`<circle class="accf" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="5"/>`+T(X(x)+(r?-10:8),Y(y)+(r?-10:18),l,"ts ta",r?"end":"start");});
-  const leg=o.curves.filter(c=>c[2]); if(leg.length) b+=LEG(80,244,leg.map(c=>[c[1],c[2]]),190);
+  const leg=o.curves.filter(c=>c[2]); if(leg.length) b+=LEG(80,244,leg.map(c=>[c[1],c[2]]),leg.length>2?135:190);
   return FIG(520,leg.length?256:230,b,cap);
 }
 
@@ -4362,6 +4466,18 @@ FIGS["ev-charging"]={
     "Each charging point has its own circuit; load management limits the total current."),
   dfig(v,res){const p=res.plot; if(!p) return ""; return XYPLOT({x:[0,p.N],y:[0,p.N*p.I*1.1],xl:"cars charging at full power",yl:"total current (A)",curves:[[n=>n*p.I,"a thick2"]],
       hl:p.Iav>0?[[p.Iav,`available ${fmt(p.Iav,"A",0)}`]]:[],pts:[[p.N*p.g,p.N*p.g*p.I,`${fmt(p.N*p.g*p.I,"A",0)}`]]},"Total current grows with the number of cars charging at once.");}
+};
+
+FIGS["motor-equivalent-circuit"]={
+  fig:FIG(520,210,P("M40 60H70")+RH(90,60)+T(90,44,"R_s","ts ta")+P("M110 60H130")+`<path class="w" d="M130 60c5-12 12-12 12 0c0-12 12-12 12 0c0-12 12-12 12 0"/>`+T(148,44,"jX_ls","ts ta")+
+    P("M166 60H300")+DOT(240,60)+P("M240 60V82")+RV(240,100)+T(256,104,"R_c","ts ta","start")+P("M240 118V128")+`<path class="w" d="M240 128c12 5 12 12 0 12c12 0 12 12 0 12c12 0 12 12 0 12"/>`+T(256,150,"jX_m","ts ta","start")+P("M240 164V180")+DOT(240,180)+
+    `<path class="w" d="M300 60c5-12 12-12 12 0c0-12 12-12 12 0c0-12 12-12 12 0"/>`+T(318,44,"jX′_lr","ts ta")+P("M336 60H420V82")+RV(420,110)+T(436,114,"R′_r / s","ts ta","start")+P("M420 138V180H40")+
+    `<circle class="w bg" cx="40" cy="60" r="4"/><circle class="w bg" cx="40" cy="180" r="4"/>`+AR(40,72,40,168,1,1)+T(30,124,"U_ph","ts","end")+AR(180,74,216,74,1)+T(196,90,"I_s","ts")+AR(360,74,396,74,1)+T(378,90,"I′_r","ts")+T(270,200,"E (air gap)","ts m"),
+    "Per-phase equivalent circuit (star equivalent). Only R′_r/s depends on the speed: at s = 1 the rotor is locked, near s = 0 the motor runs almost unloaded."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const ns=p.ns, Tpu=n=>p.st(Math.max(1e-6,1-n/ns)).Te/p.TN, Ipu=n=>p.st(Math.max(1e-6,1-n/ns)).I/p.IN, Lpu=n=>p.TL(n)/p.TN;
+    const ymax=Math.max(Ipu(0),p.Tmax/p.TN)*1.1, curves=[[Tpu,"a thick2","torque T_e / T_N"],[Ipu,"thick2","current I_s / I_N"]]; if(p.load!=="none") curves.push([Lpu,"dash","load torque"]);
+    const pts=[[ns*(1-p.sTm),p.Tmax/p.TN,`T_max ${fmt(p.Tmax/p.TN,"",false)} pu`]]; if(isFinite(p.nOp)&&p.load!=="none") pts.push([p.nOp,Tpu(p.nOp),"operating point"]);
+    return XYPLOT({x:[0,ns],y:[0,ymax],xl:"speed (rpm)",yl:"per unit",yf:z=>z.toFixed(1),curves,vl:[[p.nN,"datasheet n_N"]],pts},"Torque and current against speed from the equivalent circuit, in per unit of the datasheet values. The vertical line marks the datasheet rated speed.");}
 };
 
 /* ---- Motor starting engine & figures ---- */
