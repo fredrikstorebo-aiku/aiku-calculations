@@ -2771,6 +2771,347 @@ const SECTIONS = [
   tips:["High-inertia loads (large fans, centrifuges, crushers) are the critical cases — they may need a motor with a higher starting torque or a longer permissible stall time.","Inertia is sometimes given as GD² (kg·m²); J = GD² / 4.","Choose the overload relay trip class (10, 20, 30) so the start is allowed but a locked rotor is still detected."]
 },
 
+/* ---------------- DRIVES & POWER ELECTRONICS ---------------- */
+{
+  id:"rectifier", g:"Drives", t:"Rectifiers (AC → DC)",
+  kw:"rectifier ac dc ac-dc diode thyristor bridge 6-pulse 12-pulse 18-pulse 24-pulse firing angle alpha commutation overlap mu udi0 1.35 0.9 dc voltage line-commutated converter characteristic harmonics power factor displacement",
+  intro:"DC voltage, commutation overlap, input current, power factor and characteristic harmonics of diode and thyristor bridge rectifiers — single-phase, 6-pulse and multi-pulse — with a smooth DC current.",
+  f:[
+    ["U<sub>di0</sub> = (3√2/π) · U ≈ 1.35 · U","Ideal no-load DC voltage of a three-phase 6-pulse bridge (U = line-to-line rms)"],
+    ["U<sub>di0</sub> = (2√2/π) · U ≈ 0.90 · U","Single-phase full bridge (U = ac rms)"],
+    ["U<sub>d</sub> = U<sub>di0</sub> · cos α − (3/π) · X<sub>c</sub> · I<sub>d</sub>","DC voltage with firing angle α and commutation drop (single-phase: 2/π)"],
+    ["cos α − cos(α + μ) = 2 · X<sub>c</sub> · I<sub>d</sub> / (√2 · U)","Commutation overlap angle μ"],
+    ["I<sub>1</sub> = (√6/π) · I<sub>d</sub> ≈ 0.78 · I<sub>d</sub> &nbsp;&nbsp; cos φ<sub>1</sub> ≈ cos(α + μ/2)","Fundamental input current of a 6-pulse bridge and its displacement factor"],
+    ["h = k · p ± 1 &nbsp;&nbsp; I<sub>h</sub> ≈ I<sub>1</sub> / h","Characteristic harmonics of a p-pulse rectifier (ideal, rectangular current)"],
+    ["λ = g · cos φ<sub>1</sub> &nbsp;&nbsp; g = 1 / √(1 + THD<sub>i</sub>²)","Total power factor = distortion factor × displacement factor"]
+  ],
+  vars:[["U","Supply voltage of each bridge (line-to-line rms; single-phase: ac rms)","V"],["U<sub>di0</sub>","Ideal no-load DC voltage","V"],["U<sub>d</sub>, I<sub>d</sub>","DC voltage and (smooth) DC current","V, A"],["α","Firing angle (0 for diodes)","°"],["μ","Commutation overlap angle","°"],["X<sub>c</sub>","Commutating reactance per phase (supply, transformer and line reactor)","Ω"],["p","Pulse number (2, 6, 12, 18, 24)","—"],["I<sub>1</sub>","Fundamental input current","A"],["cos φ<sub>1</sub>","Displacement factor","—"],["g","Distortion factor","—"],["λ","Total power factor","—"],["THD<sub>i</sub>","Total harmonic distortion of the input current","%"]],
+  calc:{
+    hint:"Assumes a large DC reactor, so the DC current is smooth. Multi-pulse: p/6 six-pulse bridges fed from phase-shifted transformer windings, each at voltage U.",
+    inputs:[
+      {k:"p",label:"Bridge",type:"select",options:[["2","Single-phase full bridge (2-pulse)"],["6","Three-phase bridge (6-pulse)"],["12","12-pulse (2 bridges)"],["18","18-pulse (3 bridges)"],["24","24-pulse (4 bridges)"]],def:"6"},
+      {k:"cn",label:"DC connection of the bridges",type:"select",options:[["par","parallel (same U_d, current shared)"],["ser","series (U_d adds)"]],def:"par",hint:"Only used for 12- to 24-pulse"},
+      {k:"dev",label:"Devices",type:"select",options:[["d","Diodes (uncontrolled)"],["t","Thyristors (phase controlled)"]],def:"d"},
+      {k:"U",label:"Supply voltage U",unit:"V",def:400},
+      {k:"f",label:"Frequency",unit:"Hz",p:false,def:()=>S.freq},
+      {k:"Id",label:"DC current I<sub>d</sub>",unit:"A",def:500},
+      {k:"a",label:"Firing angle α",unit:"°",p:false,def:30,hint:"Thyristors only. Above 90° the bridge inverts (energy back to the supply)"},
+      {k:"Xc",label:"Commutating reactance X<sub>c</sub>",unit:"Ω",p:false,def:0.03,hint:"Per phase"}
+    ],
+    compute(v){
+      const p=+v.p, n=p===2?1:p/6, ser=v.cn==="ser"&&n>1, a=v.dev==="t"?v.a:0;
+      if(!(v.U>0&&v.Id>0&&v.f>0)) fail("Enter positive values.");
+      if(!(v.Xc>=0)) fail("X<sub>c</sub> cannot be negative.");
+      if(v.dev==="t"&&!(a>=0&&a<=165)) fail("The firing angle must be between 0° and 165°.");
+      const ar=a*Math.PI/180, k0=p===2?2*Math.SQRT2/Math.PI:3*Math.SQRT2/Math.PI, kx=p===2?2/Math.PI:3/Math.PI;
+      const Ib=ser?v.Id:v.Id/n, Udi0b=k0*v.U, dUx=kx*v.Xc*Ib;
+      const c=Math.cos(ar)-2*v.Xc*Ib/(Math.SQRT2*v.U);
+      if(c<-1) fail("Commutation cannot complete — the overlap would exceed the available angle. Reduce I<sub>d</sub> or X<sub>c</sub>, or lower α.");
+      const mu=Math.acos(c)-ar, mud=mu*180/Math.PI, m=ser?n:1, Udi0=m*Udi0b, Ud=m*(Udi0b*Math.cos(ar)-dUx), Pd=Ud*v.Id;
+      const hl=[]; if(p===2){ for(let h=3;h<=49;h+=2) hl.push(h); } else { for(let k=1;k*p-1<=49;k++){ hl.push(k*p-1); if(k*p+1<=49) hl.push(k*p+1); } }
+      const thd=Math.sqrt(hl.reduce((s,h)=>s+1/(h*h),0)), g=1/Math.sqrt(1+thd*thd), cph=Math.cos(ar+mu/2);
+      const I1b=(p===2?2*Math.SQRT2/Math.PI:Math.sqrt(6)/Math.PI)*Ib, I1=n*I1b;
+      const Um=Udi0*Math.PI/(p*Math.sin(Math.PI/p)); let mx=-Infinity,mn=Infinity;
+      for(let i=0;i<=200;i++){ const y=Um*Math.cos(2*Math.PI/p*i/200-Math.PI/p+ar); mx=Math.max(mx,y); mn=Math.min(mn,y); }
+      const gam=180-a-mud;
+      const out=[{l:"Ideal no-load DC voltage U<sub>di0</sub>",v:Udi0,u:"V"},{l:"DC voltage U<sub>d</sub>",v:Ud,u:"V",b:1},{l:"Commutation voltage drop",v:m*dUx,u:"V"},{l:"DC power P<sub>d</sub>",v:Pd,u:"W",b:1},
+        {l:"Overlap angle μ",v:mud.toFixed(1)+"°"},{l:n>1?`Fundamental current per bridge winding (${n} windings)`:"Fundamental input current I<sub>1</sub>",v:I1b,u:"A",b:n===1},
+        ...(n>1?[{l:"Total fundamental current referred to U",v:I1,u:"A",b:1}]:[]),
+        {l:"Displacement factor cos φ<sub>1</sub>",v:Math.abs(cph).toFixed(3)+(cph<0?" (power to the supply)":"")},{l:"THD<sub>i</sub> (ideal, up to the 49th)",v:(thd*100).toFixed(1)+" %"},{l:"Total power factor λ",v:(g*Math.abs(cph)).toFixed(3),b:1},
+        {l:"Lowest characteristic harmonic",v:`${ORD(hl[0])} (${fmt(hl[0]*v.f,"Hz")})`},{l:"DC ripple frequency",v:p*v.f,u:"Hz"},{l:"DC voltage ripple (peak-peak, without overlap)",v:mx-mn,u:"V"}];
+      if(a>90) out.push({l:"Operating mode",v:`Inverter (U<sub>d</sub> &lt; 0): energy flows back to the supply. Extinction angle γ = ${gam.toFixed(1)}°`+(gam<15?" ✗ below about 15° — risk of commutation failure":" ✓")});
+      out.plot={p,Um,ar,Ud,Udi0:m*Udi0b*Math.cos(ar),hl,f:v.f};
+      return out;
+    }
+  },
+  ex:`<p>A three-phase diode bridge on 400 V supplies 500 A DC; the commutating reactance of supply and line reactor is 0.03 Ω per phase. The ideal DC voltage is U<sub>di0</sub> = 1.35 · 400 = <b>540 V</b>. During commutation, cos μ = 1 − 2 · 0.03 · 500 / (√2 · 400) = 0.947, so the overlap is <b>μ = 18.7°</b> and the DC voltage drops by (3/π) · 0.03 · 500 = 14.3 V to <b>U<sub>d</sub> = 526 V</b> — 263 kW.</p>
+  <p>The fundamental input current is 0.78 · 500 = <b>390 A</b> with cos φ<sub>1</sub> = cos(μ/2) = 0.987. With the ideal 6-pulse spectrum (THD<sub>i</sub> ≈ 30 %) the total power factor is <b>0.945</b>. With thyristors fired at α = 30° the DC voltage falls to 454 V and the power factor to 0.81; at α = 150° the bridge regenerates (U<sub>d</sub> = −482 V) with an extinction angle of 23°. A 12-pulse version of the same rectifier starts at the 11th harmonic and reaches a power factor of 0.98.</p>`,
+  text:`<p>A <b>rectifier</b> converts AC to DC. In a <b>diode bridge</b> each diode conducts whenever its anode is the most positive, so the DC voltage follows the tops of the supply voltages and its average is fixed by the supply: 1.35 × U for a three-phase bridge. A <b>thyristor bridge</b> delays the start of conduction by the firing angle α, which lowers the average voltage by cos α. Beyond 90° the average DC voltage becomes negative and, with a DC source such as a motor in regeneration, the bridge feeds energy back — <i>inverter operation</i> of a line-commutated converter.</p>
+  <p>The supply inductance prevents the current from moving instantly from one diode or thyristor to the next. During the <b>overlap</b> μ two devices conduct together, which costs a voltage drop proportional to I<sub>d</sub> and X<sub>c</sub> and shifts the fundamental current further behind the voltage.</p>
+  <p>The input current of a p-pulse bridge is a stepped waveform containing the <b>characteristic harmonics</b> h = kp ± 1: 5, 7, 11, 13 … for 6-pulse. Feeding several bridges from transformer windings shifted by 360°/p — e.g. a Dyn11/Dd0 transformer for 12-pulse — cancels the lower orders in the primary, so a 12-pulse rectifier starts at the 11th and an 18-pulse at the 17th harmonic.</p>
+  <table><tr><th>Bridge</th><th>U<sub>di0</sub></th><th>Lowest harmonics</th><th>Ideal THD<sub>i</sub></th></tr>
+  <tr><td>Single-phase</td><td>0.90 · U</td><td>3, 5, 7</td><td>≈ 48 %</td></tr><tr><td>6-pulse</td><td>1.35 · U</td><td>5, 7</td><td>≈ 29 %</td></tr><tr><td>12-pulse</td><td>1.35 · U (×2 in series)</td><td>11, 13</td><td>≈ 13 %</td></tr><tr><td>18-pulse</td><td>1.35 · U (×3 in series)</td><td>17, 19</td><td>≈ 8 %</td></tr></table>
+  <p>Most low-voltage drives use a diode bridge with a DC <i>capacitor</i> instead of a large DC reactor. The capacitor makes the current pulse-shaped, so the harmonic content is higher than the ideal values here (typically 30–45 % THD<sub>i</sub> with a 3–5 % choke, 80–100 % without) — see the Frequency Converters page.</p>`,
+  tips:["The ideal THD values assume a perfectly smooth DC current and no overlap; overlap lowers the higher harmonics somewhat, a capacitor DC link raises them.","Keep the extinction angle γ above about 15° in inverter operation, or a supply dip can cause commutation failure and a DC short circuit.","Multi-pulse cancellation only works if the transformer windings are balanced and the supply voltage is symmetrical — residual 5th and 7th harmonics of 1–3 % are normal."]
+},
+{
+  id:"inverter", g:"Drives", t:"Inverters (DC → AC)",
+  kw:"inverter dc ac dc-ac voltage source inverter vsi pwm sine-triangle space vector svpwm third harmonic injection modulation index six-step two-level three-level npc igbt switching frequency dc link capacitor ripple current",
+  intro:"Output voltage, currents and device stress of a three-phase PWM voltage-source inverter — two-level or three-level NPC — for sine, space-vector and six-step modulation, and the RMS ripple current in the DC-link capacitor.",
+  f:[
+    ["U<sub>1,LL</sub> = (√3 / (2√2)) · m · U<sub>dc</sub> ≈ 0.612 · m · U<sub>dc</sub>","Fundamental line-to-line rms output voltage in the linear range (m = phase peak / (U<sub>dc</sub>/2))"],
+    ["m ≤ 1 (sine PWM) &nbsp;&nbsp; m ≤ 2/√3 ≈ 1.155 (space vector / 3rd-harmonic injection)","Linear range: U<sub>1,LL</sub> up to 0.612 or 0.707 · U<sub>dc</sub>"],
+    ["U<sub>1,LL</sub> = (√6 / π) · U<sub>dc</sub> ≈ 0.780 · U<sub>dc</sub>","Six-step (square-wave) operation — the highest possible fundamental"],
+    ["P = √3 · U<sub>1,LL</sub> · I · cos φ &nbsp;&nbsp; I<sub>dc</sub> = P / (η · U<sub>dc</sub>)","Output power and DC input current"],
+    ["I<sub>C,rms</sub> = I · √(2m · [√3/(4π) + cos²φ · (√3/π − 9m/16)])","RMS current in the DC-link capacitor (carrier-based PWM)"],
+    ["f<sub>h</sub> ≈ m<sub>f</sub> · f<sub>1</sub> ± 2 · f<sub>1</sub> &nbsp;&nbsp; m<sub>f</sub> = f<sub>sw</sub> / f<sub>1</sub>","Dominant line-voltage harmonics, grouped around the switching frequency"]
+  ],
+  vars:[["U<sub>dc</sub>","DC-link voltage","V"],["m","Modulation index (fundamental phase peak divided by U<sub>dc</sub>/2)","—"],["U<sub>1,LL</sub>","Fundamental output voltage, line-to-line rms","V"],["I","Output current (rms)","A"],["cos φ","Load power factor","—"],["η","Inverter efficiency","—"],["I<sub>dc</sub>","DC input current","A"],["I<sub>C,rms</sub>","RMS ripple current in the DC-link capacitor","A"],["f<sub>1</sub>, f<sub>sw</sub>","Output and switching frequency","Hz"],["m<sub>f</sub>","Frequency modulation ratio","—"]],
+  calc:{
+    hint:"Three-phase voltage-source inverter. In the linear range the output voltage is proportional to m.",
+    inputs:[
+      {k:"topo",label:"Topology",type:"select",options:[["2L","Two-level"],["3L","Three-level NPC"]],def:"2L"},
+      {k:"mod",label:"Modulation",type:"select",options:[["spwm","Sine-triangle PWM (m ≤ 1)"],["svpwm","Space vector / 3rd-harmonic injection (m ≤ 1.155)"],["six","Six-step (square wave)"]],def:"svpwm"},
+      {k:"Udc",label:"DC-link voltage U<sub>dc</sub>",unit:"V",def:560},
+      {k:"m",label:"Modulation index m",p:false,def:1.0,hint:"Not used for six-step"},
+      {k:"f1",label:"Output frequency f<sub>1</sub>",unit:"Hz",p:false,def:50},
+      {k:"fsw",label:"Switching frequency f<sub>sw</sub>",unit:"Hz",def:"4k"},
+      {k:"I",label:"Output current I",unit:"A",def:100},
+      {k:"pf",label:"Load power factor cos φ",p:false,def:0.85},
+      {k:"eta",label:"Inverter efficiency η",p:false,def:0.98},
+      {k:"Ur",label:"Required output voltage",unit:"V",opt:1,def:400,hint:"Optional — finds the DC-link voltage needed"}
+    ],
+    compute(v){
+      if(!(v.Udc>0&&v.f1>0&&v.fsw>0&&v.I>0)) fail("Enter positive values.");
+      if(!(v.pf>0&&v.pf<=1)) fail("cos φ must be between 0 and 1.");
+      if(!(v.eta>0&&v.eta<=1)) fail("Efficiency must be between 0 and 1.");
+      const lim=v.mod==="spwm"?1:2/SQ3;
+      if(v.mod!=="six"&&!(v.m>0&&v.m<=lim+1e-9)) fail(`The modulation index must be between 0 and ${lim.toFixed(3)} for this method (linear range).`);
+      const mm=v.mod==="six"?4/Math.PI:v.m, U1=SQ3/(2*Math.SQRT2)*mm*v.Udc, S1=SQ3*U1*v.I, P=S1*v.pf, Idc=P/(v.eta*v.Udc);
+      const Ic=v.I*Math.sqrt(Math.max(0,2*Math.min(mm,2/SQ3)*(SQ3/(4*Math.PI)+v.pf**2*(SQ3/Math.PI-9*Math.min(mm,2/SQ3)/16))));
+      const L3=v.topo==="3L", ub=L3?v.Udc/2:v.Udc, rat=[600,1200,1700,3300,4500,6500].find(r=>r*0.6>=ub), mf=v.fsw/v.f1;
+      const out=[{l:"Fundamental output voltage U<sub>1,LL</sub>",v:U1,u:"V",b:1},{l:"Phase voltage (fundamental)",v:U1/SQ3,u:"V"},{l:"Maximum in the linear range",v:SQ3/(2*Math.SQRT2)*lim*v.Udc,u:"V"},
+        {l:"Apparent output power S",v:S1,u:"VA"},{l:"Active output power P",v:P,u:"W",b:1},{l:"DC input current I<sub>dc</sub>",v:Idc,u:"A",b:1},
+        {l:"DC-link capacitor ripple current I<sub>C,rms</sub>",v:v.mod==="six"?"not defined for six-step":fmt(Ic,"A")},
+        {l:"Device blocking voltage",v:ub,u:"V"},{l:"Suggested device voltage class (≤ 60 % utilisation)",v:rat?rat+" V":"devices in series needed"},
+        {l:"Device peak current",v:Math.SQRT2*v.I,u:"A"},{l:"Voltage step in the line voltage",v:ub,u:"V"},{l:"Output voltage levels (phase / line)",v:L3?"3 / 5":"2 / 3"},
+        {l:"Frequency modulation ratio m<sub>f</sub>",v:mf.toFixed(1)+(mf<21?" ⚠ below 21 — use synchronous PWM (odd multiple of 3)":"")},
+        {l:"Dominant harmonics around",v:`${fmt(v.fsw-2*v.f1,"Hz")} and ${fmt(v.fsw+2*v.f1,"Hz")}`}];
+      if(v.Ur!=null){ if(!(v.Ur>0)) fail("The required voltage must be positive."); out.push({l:"DC voltage needed — sine PWM",v:v.Ur/(SQ3/(2*Math.SQRT2)),u:"V"},{l:"DC voltage needed — space vector",v:v.Ur/(1/Math.SQRT2),u:"V",b:1}); }
+      out.plot={Udc:v.Udc,mm,U1,mod:v.mod};
+      return out;
+    }
+  },
+  ex:`<p>A two-level inverter with a 560 V DC link (400 V diode rectifier) supplies a motor drawing 100 A at cos φ = 0.85. With space-vector modulation at m = 1.0 the fundamental output voltage is 0.612 · 1.0 · 560 = <b>343 V</b>; the linear range ends at m = 1.155, i.e. <b>396 V</b>. The output power is √3 · 343 · 100 · 0.85 = <b>50.5 kW</b>, so the DC current is 50.5 kW / (0.98 · 560 V) = <b>92 A</b>.</p>
+  <p>The DC-link capacitors carry about <b>51 A</b> rms ripple current — about half the output current. The devices block 560 V, which suits the 1200 V class. To give a 400 V motor its full voltage, the DC link must be at least 566 V with space-vector modulation but 653 V with sine-triangle PWM — which a 400 V rectifier cannot provide.</p>`,
+  text:`<p>An <b>inverter</b> makes AC from a DC source. In a <b>voltage-source inverter</b> (VSI) each output phase is switched between the positive and negative DC rail (two-level), or also to the midpoint (three-level NPC — neutral-point clamped). Pulse-width modulation (PWM) varies the duty cycle sinusoidally so that the <i>average</i> output voltage over each switching period follows a sine wave of the wanted frequency and amplitude. The motor's inductance filters the current, which is close to sinusoidal.</p>
+  <table><tr><th>Modulation</th><th>Linear up to</th><th>Max. U<sub>1,LL</sub></th><th>Notes</th></tr>
+  <tr><td>Sine-triangle PWM</td><td>m = 1</td><td>0.612 · U<sub>dc</sub></td><td>Simplest; only 87 % of the possible voltage</td></tr>
+  <tr><td>Space vector / 3rd-harmonic injection</td><td>m = 1.155</td><td>0.707 · U<sub>dc</sub></td><td>Standard in drives — a 400 V motor needs ≈ 566 V DC, which a 400 V rectifier just provides</td></tr>
+  <tr><td>Overmodulation</td><td>—</td><td>up to 0.78 · U<sub>dc</sub></td><td>Non-linear; low-order harmonics appear</td></tr>
+  <tr><td>Six-step</td><td>—</td><td>0.780 · U<sub>dc</sub></td><td>Square wave; large 5th and 7th harmonics</td></tr></table>
+  <p>The <b>switching frequency</b> sets the frequency of the voltage harmonics, which lie in groups around f<sub>sw</sub> and its multiples. Higher f<sub>sw</sub> gives a smoother current and quieter motor but more switching losses, so drives derate their current above their nominal switching frequency. A <b>three-level</b> inverter halves the voltage across each device and each voltage step, which lowers losses, harmonics and dv/dt — the reason it dominates medium-voltage drives.</p>
+  <p>The DC-link capacitor carries the high-frequency part of the inverter's input current. Its RMS ripple current, together with temperature, sets the capacitor's lifetime.</p>`,
+  tips:["For a motor at rated voltage, use space-vector modulation: with sine PWM a 400 V rectifier's DC link is not enough.","Keep the frequency modulation ratio above about 21, or synchronise the carrier to the output frequency to avoid sub-harmonics — relevant for high-speed motors and MV drives with low switching frequency.","Electrolytic DC-link capacitors age with ripple current and temperature: about half the lifetime for every 10 K higher core temperature."]
+},
+{
+  id:"dc-dc-converter", g:"Drives", t:"DC–DC Converters",
+  kw:"converter dc dc dc-dc buck boost buck-boost step-down step-up chopper duty cycle inductor ripple current output voltage ripple ccm dcm switching frequency smps",
+  intro:"Duty cycle, inductor current, ripple and component stress of the three basic switching DC–DC converters — buck (step-down), boost (step-up) and inverting buck-boost — in continuous conduction.",
+  f:[
+    ["Buck: U<sub>o</sub> = D · U<sub>i</sub> &nbsp;&nbsp; ΔI<sub>L</sub> = (U<sub>i</sub> − U<sub>o</sub>) · D / (L · f<sub>sw</sub>) &nbsp;&nbsp; ΔU<sub>o</sub> = ΔI<sub>L</sub> / (8 · f<sub>sw</sub> · C)","Step-down converter"],
+    ["Boost: U<sub>o</sub> = U<sub>i</sub> / (1 − D) &nbsp;&nbsp; I<sub>L</sub> = I<sub>o</sub> / (1 − D) &nbsp;&nbsp; ΔI<sub>L</sub> = U<sub>i</sub> · D / (L · f<sub>sw</sub>) &nbsp;&nbsp; ΔU<sub>o</sub> = I<sub>o</sub> · D / (f<sub>sw</sub> · C)","Step-up converter"],
+    ["Buck-boost: |U<sub>o</sub>| = U<sub>i</sub> · D / (1 − D) &nbsp;&nbsp; I<sub>L</sub> = I<sub>o</sub> / (1 − D)","Inverting converter; ripple as for the boost"],
+    ["I<sub>L</sub> &gt; ΔI<sub>L</sub> / 2","Continuous conduction (CCM): the inductor current never reaches zero"]
+  ],
+  vars:[["U<sub>i</sub>, U<sub>o</sub>","Input and output voltage","V"],["I<sub>o</sub>","Output (load) current","A"],["D","Duty cycle of the switch","—"],["I<sub>L</sub>","Average inductor current","A"],["ΔI<sub>L</sub>","Inductor ripple current, peak-peak","A"],["ΔU<sub>o</sub>","Output voltage ripple, peak-peak (capacitive part, no ESR)","V"],["L, C","Inductance and output capacitance","H, F"],["f<sub>sw</sub>","Switching frequency","Hz"]],
+  calc:{
+    hint:"Ideal components, continuous conduction. The output ripple is the capacitive part only — add ESR · ΔI for a real capacitor.",
+    inputs:[
+      {k:"t",label:"Topology",type:"select",options:[["buck","Buck (step-down)"],["boost","Boost (step-up)"],["bb","Buck-boost (inverting)"]],def:"buck"},
+      {k:"Ui",label:"Input voltage U<sub>i</sub>",unit:"V",def:48},
+      {k:"Uo",label:"Output voltage U<sub>o</sub>",unit:"V",def:12,hint:"Magnitude for the inverting buck-boost"},
+      {k:"Io",label:"Output current I<sub>o</sub>",unit:"A",def:10},
+      {k:"fsw",label:"Switching frequency f<sub>sw</sub>",unit:"Hz",def:"100k"},
+      {k:"L",label:"Inductance L",unit:"H",def:"22µ"},
+      {k:"C",label:"Output capacitance C",unit:"F",def:"100µ"}
+    ],
+    compute(v){
+      const {Ui,Uo,Io,fsw:f,L,C}=v;
+      if(!(Ui>0&&Uo>0&&Io>0&&f>0&&L>0&&C>0)) fail("Enter positive values.");
+      let D,IL,dI,dU,Usw,Lb;
+      if(v.t==="buck"){ if(Uo>=Ui) fail("A buck converter needs U<sub>o</sub> &lt; U<sub>i</sub> — choose boost or buck-boost."); D=Uo/Ui; IL=Io; dI=(Ui-Uo)*D/(L*f); dU=dI/(8*f*C); Usw=Ui; Lb=(Ui-Uo)*D/(2*f*Io); }
+      else if(v.t==="boost"){ if(Uo<=Ui) fail("A boost converter needs U<sub>o</sub> &gt; U<sub>i</sub> — choose buck or buck-boost."); D=1-Ui/Uo; IL=Io/(1-D); dI=Ui*D/(L*f); dU=Io*D/(f*C); Usw=Uo; Lb=Ui*D/(2*f*IL); }
+      else { D=Uo/(Uo+Ui); IL=Io/(1-D); dI=Ui*D/(L*f); dU=Io*D/(f*C); Usw=Ui+Uo; Lb=Ui*D/(2*f*IL); }
+      const ccm=IL>dI/2, Ipk=IL+dI/2, Iin=Uo*Io/Ui;
+      const out=[{l:"Duty cycle D",v:(D*100).toFixed(1)+" %",b:1},{l:"Average inductor current I<sub>L</sub>",v:IL,u:"A"},{l:"Inductor ripple ΔI<sub>L</sub> (peak-peak)",v:`${fmt(dI,"A")} (${(dI/IL*100).toFixed(0)} % of I<sub>L</sub>)`,b:1},
+        {l:"Peak switch / inductor current",v:Ipk,u:"A"},{l:"Output ripple ΔU<sub>o</sub> (peak-peak)",v:`${fmt(dU,"V")} (${(dU/Uo*100).toFixed(2)} %)`,b:1},
+        {l:"Switch and diode voltage stress",v:Usw,u:"V"},{l:"Average input current (lossless)",v:Iin,u:"A"},{l:"Output power",v:Uo*Io,u:"W"},
+        {l:"Minimum L for continuous conduction",v:Lb,u:"H"},{l:"Conduction mode",v:ccm?"continuous (CCM) ✓":"✗ discontinuous (DCM) — the CCM formulas do not apply; increase L or f<sub>sw</sub>"}];
+      out.plot={D,IL,dI,T:1/f,t:v.t,ratio:Uo/Ui};
+      return out;
+    }
+  },
+  ex:`<p>A buck converter makes 12 V, 10 A from 48 V at 100 kHz with L = 22 µH and C = 100 µF. The duty cycle is 12/48 = <b>25 %</b>. The inductor ripple is (48 − 12) · 0.25 / (22 µH · 100 kHz) = <b>4.1 A</b> peak-peak, 41 % of the 10 A average, so the switch peak current is 12.0 A. The capacitive output ripple is 4.1 A / (8 · 100 kHz · 100 µF) = <b>51 mV</b>. The converter stays in continuous conduction above an inductance of 4.5 µH.</p>
+  <p>As a boost from 12 V to 48 V at 2 A, the duty cycle is 75 %, the inductor carries 8 A on average (four times the output current) and the output ripple rises to 150 mV, because the capacitor alone feeds the load for three quarters of each period.</p>`,
+  text:`<p>A switching DC–DC converter chops the input voltage with a transistor at a high frequency and smooths the result with an inductor and a capacitor. Because the components ideally store energy rather than dissipate it, efficiencies of 90–98 % are normal, far above a linear regulator.</p>
+  <p>The <b>buck</b> converter connects the inductor to the input for the fraction D of each period: the output is the average, D · U<sub>i</sub>. The <b>boost</b> converter stores energy in the inductor while the switch is on and releases it, added to the input voltage, while it is off: U<sub>o</sub> = U<sub>i</sub>/(1 − D). The <b>buck-boost</b> combines both and gives an output of opposite polarity that can be higher or lower than the input. Isolated versions (flyback, forward, full-bridge) add a transformer to the same principles.</p>
+  <p>The inductor is usually chosen for a ripple of 20–40 % of its average current: smaller ripple means a larger inductor, larger ripple means higher peak currents and more output ripple. Below a certain load the converter enters <b>discontinuous conduction</b>, where the inductor current falls to zero each cycle and the simple voltage ratios no longer hold.</p>
+  <p>In drives, the same circuits appear as the <b>brake chopper</b> (a buck switch feeding a resistor), the boost stage of a PV inverter or battery interface, and the DC/DC stage of an EV charger.</p>`,
+  tips:["Size the inductor for its peak current, not just the average — saturation makes the current rise sharply.","The boost converter's output ripple is large because the capacitor alone supplies the load while the switch is on; low-ESR capacitors are essential.","Practical boost converters are limited to D ≈ 0.8–0.85 (gain of 5–7) by losses in the switch and inductor."]
+},
+{
+  id:"frequency-converter", g:"Drives", t:"Frequency Converters (AC → DC → AC)",
+  kw:"frequency converter vfd variable frequency drive variable speed drive vsd ac dc ac converter dc link capacitor ride-through brake chopper braking resistor active front end afe 6-pulse 12-pulse 18-pulse input current power factor harmonics efficiency",
+  intro:"The power chain of a variable-frequency drive — rectifier, DC link and inverter — from motor shaft power to supply current: currents and power factor for different front ends, DC-link voltage, ride-through during a supply dip, and the braking resistor.",
+  f:[
+    ["P<sub>in</sub> = P<sub>shaft</sub> / (η<sub>motor</sub> · η<sub>inv</sub> · η<sub>rect</sub>)","Supply power from the shaft power"],
+    ["I<sub>motor</sub> = P<sub>shaft</sub> / (η<sub>motor</sub> · √3 · U<sub>out</sub> · cos φ<sub>motor</sub>) &nbsp;&nbsp; I<sub>in</sub> = P<sub>in</sub> / (√3 · U · λ)","Motor (drive output) and supply current"],
+    ["U<sub>dc</sub> ≈ 1.35 · U (diode front end) &nbsp;&nbsp; ≈ 1.5–1.6 · U (active front end)","DC-link voltage"],
+    ["t<sub>ride</sub> = C · (U<sub>dc</sub>² − U<sub>dc,min</sub>²) / (2 · P<sub>dc</sub>)","Time the DC-link capacitors can supply the inverter during a dip"],
+    ["R<sub>max</sub> = U<sub>ch</sub>² / P<sub>br</sub>","Largest braking resistor that still absorbs the peak braking power at the chopper voltage"]
+  ],
+  vars:[["P<sub>shaft</sub>","Motor shaft power","W"],["η<sub>motor</sub>, η<sub>inv</sub>, η<sub>rect</sub>","Efficiencies of motor, inverter and rectifier","—"],["U, U<sub>out</sub>","Supply and motor voltage (line-to-line rms)","V"],["λ","Total input power factor","—"],["U<sub>dc</sub>","DC-link voltage","V"],["C","DC-link capacitance","F"],["U<sub>dc,min</sub>","DC undervoltage trip level","V"],["P<sub>dc</sub>","Power drawn from the DC link","W"],["U<sub>ch</sub>","Brake chopper switch-on voltage","V"],["P<sub>br</sub>","Peak braking power","W"]],
+  calc:{
+    hint:"Typical values for the front ends are built in; adjust efficiencies and capacitance to the drive's data sheet.",
+    inputs:[
+      {k:"fe",label:"Front end",type:"select",options:[["d6n","6-pulse diode, no choke"],["d6","6-pulse diode with DC or AC choke"],["d12","12-pulse diode"],["d18","18-pulse diode"],["afe","Active front end (IGBT)"]],def:"d6"},
+      {k:"U",label:"Supply voltage U",unit:"V",def:400},
+      {k:"P",label:"Motor shaft power",unit:"W",def:"90k"},
+      {k:"em",label:"Motor efficiency η<sub>motor</sub>",p:false,def:0.95},
+      {k:"pm",label:"Motor power factor cos φ",p:false,def:0.86},
+      {k:"Uo",label:"Motor voltage U<sub>out</sub>",unit:"V",def:400},
+      {k:"ei",label:"Inverter efficiency η<sub>inv</sub>",p:false,def:0.985},
+      {k:"er",label:"Rectifier efficiency η<sub>rect</sub>",p:false,def:0.99},
+      {k:"C",label:"DC-link capacitance C",unit:"F",def:"6.6m"},
+      {k:"umin",label:"DC undervoltage trip",unit:"% of U<sub>dc</sub>",p:false,def:70},
+      {k:"Uch",label:"Brake chopper voltage U<sub>ch</sub>",unit:"V",opt:1,def:780,hint:"Typically ≈ 780 V for 400 V drives, ≈ 1150 V for 690 V. Empty = no chopper"},
+      {k:"Pbr",label:"Peak braking power P<sub>br</sub>",unit:"W",opt:1,def:"90k"}
+    ],
+    compute(v){
+      for(const k of ["U","P","em","pm","Uo","ei","er","C"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(v.em>1||v.ei>1||v.er>1||v.pm>1) fail("Efficiencies and cos φ must not exceed 1.");
+      const FE={d6n:{n:"6-pulse, no choke",thd:0.90,c:0.97,k:1.35},d6:{n:"6-pulse with choke",thd:0.40,c:0.98,k:1.35},d12:{n:"12-pulse",thd:0.12,c:0.98,k:1.35},d18:{n:"18-pulse",thd:0.05,c:0.98,k:1.35},afe:{n:"active front end",thd:0.04,c:1,k:1.55}}[v.fe];
+      const lam=FE.c/Math.sqrt(1+FE.thd**2), Udc=FE.k*v.U, Pm=v.P/v.em, Pdc=Pm/v.ei, Pin=Pdc/v.er, Im=Pm/(SQ3*v.Uo*v.pm), Iin=Pin/(SQ3*v.U*lam), Idc=Pdc/Udc;
+      const Umin=v.umin/100*Udc, tr=v.C*(Udc*Udc-Umin*Umin)/(2*Pdc), umax=Udc/Math.SQRT2;
+      const out=[{l:"Motor current (drive output)",v:Im,u:"A",b:1},{l:"Drive output apparent power",v:SQ3*v.Uo*Im,u:"VA"},{l:"DC-link voltage U<sub>dc</sub>",v:Udc,u:"V"},{l:"DC-link current",v:Idc,u:"A"},
+        {l:"Supply power P<sub>in</sub>",v:Pin,u:"W"},{l:"Supply current I<sub>in</sub>",v:Iin,u:"A",b:1},{l:`Input power factor λ (${FE.n})`,v:`${lam.toFixed(2)} (cos φ<sub>1</sub> ${FE.c.toFixed(2)}, THD<sub>i</sub> ≈ ${Math.round(FE.thd*100)} %)`},
+        {l:"Drive losses",v:Pin-Pm,u:"W"},{l:"Overall efficiency (supply → shaft)",v:(v.P/Pin*100).toFixed(1)+" %",b:1},
+        {l:"Ride-through on DC-link energy",v:tr,u:"s",b:1},{l:"Maximum output voltage (space vector)",v:umax,u:"V"}];
+      if(v.Uo>umax*1.06) out.push({l:"Check",v:`⚠ The motor voltage is well above what the DC link can supply (${fmt(umax,"V")}) — choose a higher supply voltage, an active front end or a motor wound for a lower voltage`});
+      else if(v.Uo>umax*1.001) out.push({l:"Note",v:`The drive gives ≈ ${(umax/v.Uo*100).toFixed(0)} % of motor voltage at full speed (diode front end) — normal; the motor runs slightly field-weakened near rated speed`});
+      let br=null;
+      if(v.Uch!=null&&v.Pbr!=null){ if(!(v.Uch>Udc)) fail("The chopper voltage must be above the DC-link voltage."); if(!(v.Pbr>0)) fail("Enter a positive braking power."); br=v.Uch*v.Uch/v.Pbr;
+        out.push({l:"Maximum braking resistance R<sub>max</sub>",v:br,u:"Ω",b:1},{l:"Chopper current at R<sub>max</sub>",v:v.Uch/br,u:"A"}); }
+      out.plot={rows:[["Supply",Pin],["DC link",Pdc],["Motor input",Pm],["Shaft",v.P]],Udc,Umin,C:v.C,Pdc,tr};
+      return out;
+    }
+  },
+  ex:`<p>A 90 kW motor (η = 0.95, cos φ = 0.86, 400 V) runs from a drive with a 6-pulse diode front end and DC choke on a 400 V supply. The motor draws 94.7 kW electrically, i.e. <b>159 A</b>. With inverter and rectifier efficiencies of 98.5 % and 99 % the supply delivers <b>97.2 kW</b>; the drive losses are 2.4 kW and the overall efficiency from supply to shaft is 92.6 %.</p>
+  <p>Because the input power factor is about 0.91, the supply current is <b>154 A</b> — lower than the motor current, since the motor's reactive power stays between drive and motor. Without a choke the power factor drops to about 0.72 and the supply current rises to 195 A; an 18-pulse front end gives 143 A. The 540 V DC link with 6.6 mF bridges a complete supply loss for only <b>5.1 ms</b> before the 70 % undervoltage trip. With a 780 V brake chopper, a resistor of at most <b>6.8 Ω</b> absorbs the full 90 kW of braking power.</p>`,
+  text:`<p>A <b>frequency converter</b> (variable-frequency drive, VFD) supplies a motor with voltage and frequency that can be varied, so the motor runs at any speed with rated torque. Almost all of them work in three stages: a <b>rectifier</b> makes DC, the <b>DC link</b> smooths and stores it in capacitors (sometimes with a choke), and an <b>inverter</b> builds the new three-phase output with PWM. Because the motor's reactive power circulates only between inverter and motor, the supply sees close to unity displacement factor at any speed.</p>
+  <table><tr><th>Front end</th><th>Typical THD<sub>i</sub></th><th>Typical λ</th><th>Regeneration</th></tr>
+  <tr><td>6-pulse diode, no choke</td><td>80–100 %</td><td>0.65–0.75</td><td>no — brake chopper</td></tr>
+  <tr><td>6-pulse with 3–5 % choke</td><td>30–45 %</td><td>0.90–0.93</td><td>no</td></tr>
+  <tr><td>12-pulse</td><td>10–15 %</td><td>≈ 0.97</td><td>no</td></tr>
+  <tr><td>18-pulse</td><td>4–6 %</td><td>≈ 0.98</td><td>no</td></tr>
+  <tr><td>Active front end</td><td>3–5 %</td><td>≈ 1.0 (adjustable)</td><td>yes</td></tr></table>
+  <p>The DC link decouples supply and motor: during a short supply dip the capacitors keep the inverter running until their voltage reaches the undervoltage trip. With a diode front end, energy from a braking motor cannot return to the supply, so the DC voltage rises until a <b>brake chopper</b> switches it into a resistor — or the drive trips on overvoltage. An active front end returns it to the supply instead. Kinetic buffering (controlled deceleration of the load during a dip) extends ride-through considerably for high-inertia loads.</p>`,
+  tips:["A DC or AC choke of 3–5 % costs little and roughly halves the harmonic current of a 6-pulse drive — specify it as standard.","The undervoltage trip level and the DC capacitance usually give only 5–20 ms ride-through at full load; use kinetic buffering or a UPS for longer dips.","The braking resistor must also handle the energy of each stop and the duty cycle — size its continuous rating from the braking profile, not just the peak power."]
+},
+{
+  id:"lv-drive", g:"Drives", t:"Low-Voltage Drives",
+  kw:"low voltage drive lv vfd 400 v 690 v drive sizing motor current overload normal duty heavy duty reflected wave cable length motor terminal overvoltage peak voltage dv/dt rise time insulation iec 60034-25 iec 60034-17 nema mg 1 part 31 du/dt filter sine filter bearing currents",
+  intro:"Select a low-voltage drive for a motor — continuous and overload current — and check the motor terminal voltage peaks caused by fast IGBT switching and reflections on long motor cables.",
+  f:[
+    ["I<sub>N</sub> = P / (√3 · U · η · cos φ)","Motor rated current; the drive's continuous current must be at least this"],
+    ["I<sub>ol</sub> = k<sub>ol</sub> · I<sub>N</sub> &nbsp;&nbsp; k<sub>ol</sub> ≈ 1.1 (normal duty) or 1.5 (heavy duty), 60 s every 10 min","Overload current the drive must deliver"],
+    ["ℓ<sub>c</sub> = v · t<sub>r</sub> / 2","Critical cable length: beyond it the reflected wave arrives at full height"],
+    ["Û<sub>motor</sub> ≈ U<sub>dc</sub> · (1 + Γ · min(1, ℓ / ℓ<sub>c</sub>))","Peak voltage at the motor terminals (single reflection)"],
+    ["du/dt ≈ 0.8 · U<sub>dc</sub> / t<sub>r</sub>","Rate of rise of the voltage at the drive terminals"]
+  ],
+  vars:[["P","Motor rated (shaft) power","W"],["U","Rated voltage","V"],["η, cos φ","Motor efficiency and power factor","—"],["I<sub>N</sub>","Motor rated current","A"],["k<sub>ol</sub>","Overload factor","—"],["U<sub>dc</sub>","DC-link voltage (≈ √2 · U, worst case)","V"],["t<sub>r</sub>","Rise time of the output voltage pulse","s"],["v","Propagation velocity on the cable (≈ 150–180 m/µs)","m/µs"],["ℓ, ℓ<sub>c</sub>","Cable length and critical length","m"],["Γ","Reflection coefficient at the motor (0.8–0.95; higher for small motors)","—"],["Û<sub>motor</sub>","Peak line-to-line voltage at the motor","V"]],
+  calc:{
+    hint:"The voltage peak estimate covers a single reflection. Double pulses at some switching patterns can reach up to 3 × U<sub>dc</sub> on very long cables.",
+    inputs:[
+      {k:"U",label:"Supply and motor voltage U",unit:"V",def:400},
+      {k:"P",label:"Motor rated power",unit:"W",def:"55k"},
+      {k:"eta",label:"Motor efficiency η",p:false,def:0.94},
+      {k:"pf",label:"Motor power factor cos φ",p:false,def:0.86},
+      {k:"duty",label:"Duty",type:"select",options:[["1.1","Normal duty (110 % for 60 s) — pumps, fans"],["1.5","Heavy duty (150 % for 60 s) — conveyors, crushers, hoists"]],def:"1.1"},
+      {k:"Id",label:"Drive continuous current (catalogue)",unit:"A",opt:1,hint:"Optional — checks the chosen drive"},
+      {k:"l",label:"Motor cable length ℓ",unit:"m",p:false,def:100},
+      {k:"tr",label:"Pulse rise time t<sub>r</sub>",unit:"s",def:"100n",hint:"IGBT drives: 50–200 ns; with du/dt filter ≈ 1 µs"},
+      {k:"vp",label:"Propagation velocity v",unit:"m/µs",p:false,def:150},
+      {k:"G",label:"Reflection coefficient Γ",p:false,def:0.9},
+      {k:"ins",label:"Motor insulation",type:"select",options:[["std","Standard motor (≈ 1.0 kV peak)"],["p31","Inverter-duty, NEMA MG 1 Part 31 (3.1 × U)"],["cus","Custom limit"]],def:"std"},
+      {k:"Ul",label:"Custom peak voltage limit",unit:"V",opt:1,hint:"From the motor manufacturer"}
+    ],
+    compute(v){
+      for(const k of ["U","P","eta","pf","l","tr","vp"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(!(v.G>=0&&v.G<=1)) fail("Γ must be between 0 and 1.");
+      const In=v.P/(SQ3*v.U*v.eta*v.pf), k=+v.duty, Udc=Math.SQRT2*v.U, lc=v.vp*1e6*v.tr/2, Upk=Udc*(1+v.G*Math.min(1,v.l/lc)), dvdt=0.8*Udc/v.tr;
+      const lim=v.ins==="std"?1000:v.ins==="p31"?3.1*v.U:v.Ul; if(!(lim>0)) fail("Enter the custom peak voltage limit.");
+      const ok=Upk<=lim;
+      const out=[{l:"Motor rated current I<sub>N</sub>",v:In,u:"A",b:1},{l:"Drive continuous current needed",v:`≥ ${fmt(In,"A")}`},{l:`Overload current (${Math.round(k*100)} % for 60 s)`,v:k*In,u:"A"}];
+      if(v.Id!=null) out.push({l:"Chosen drive",v:v.Id>=In?`${fmt(v.Id,"A")} ✓ (${(v.Id/In*100).toFixed(0)} % of I<sub>N</sub>)`:`${fmt(v.Id,"A")} ✗ below the motor current`});
+      out.push({l:"DC-link voltage (worst case)",v:Udc,u:"V"},{l:"Critical cable length ℓ<sub>c</sub>",v:lc,u:"m"},{l:"Peak voltage at the motor Û",v:Upk,u:"V",b:1},{l:"Insulation limit",v:lim,u:"V"},
+        {l:"Insulation check",v:ok?"✓ within the limit":"✗ exceeds the limit — fit a du/dt or sine filter, shorten the cable or use an inverter-duty motor",b:1},
+        {l:"du/dt at the drive terminals",v:fmt(dvdt/1e6,"V")+"/µs"});
+      out.push({l:"Bearing currents",v:v.P>=100e3?"⚠ ≥ 100 kW: insulated non-drive-end bearing and symmetrical shielded cable recommended":"symmetrical shielded cable and proper 360° bonding"});
+      out.plot={Udc,G:v.G,lc,l:v.l,Upk,lim};
+      return out;
+    }
+  },
+  ex:`<p>A 55 kW, 400 V motor (η = 0.94, cos φ = 0.86) has a rated current of <b>98 A</b>; for a pump (normal duty) the drive must supply at least 98 A continuously and 108 A for 60 s. The motor is 100 m from the drive. With IGBT rise times of 0.1 µs and a cable propagation velocity of 150 m/µs, the critical length is only 150 · 0.1 / 2 = <b>7.5 m</b>, so the reflected wave adds fully: Û ≈ 566 V · (1 + 0.9) = <b>1.08 kV</b> — above the ≈ 1.0 kV of a standard motor.</p>
+  <p>A du/dt filter that slows the rise to about 1 µs raises the critical length to 75 m and lowers the du/dt from 4.5 to 0.45 kV/µs. On a 690 V system the same cable gives about 1.85 kV peaks, which an inverter-duty motor to NEMA MG 1 Part 31 (2.14 kV) withstands but a standard motor does not.</p>`,
+  text:`<p>Low-voltage drives (up to 690 V AC) are almost always two-level IGBT inverters with a diode or active front end. <b>Sizing</b> starts from the motor's rated current, not its power: drives are rated by output current, with a stated overload capability. <i>Normal duty</i> (≈ 110 % for 60 s) suits variable-torque loads like pumps and fans; <i>heavy duty</i> (≈ 150 % for 60 s) is for constant-torque loads that need starting and acceleration torque. Altitude, ambient temperature above 40 °C and higher switching frequencies require derating.</p>
+  <p>IGBTs switch in 50–200 ns. The motor cable behaves as a transmission line: the voltage step travels to the motor, whose high surge impedance reflects it back with coefficient Γ ≈ 0.8–0.95. If the round trip takes longer than the rise time — the cable is longer than the <b>critical length</b> ℓ<sub>c</sub> (often only 10–20 m) — the reflected wave adds almost fully, and the motor sees close to 2 × U<sub>dc</sub>: about 1.1–1.2 kV on a 400 V system and 1.8–2 kV on 690 V.</p>
+  <table><tr><th>Mitigation</th><th>Effect</th></tr>
+  <tr><td>du/dt filter (output reactor)</td><td>Slows the rise time to ≈ 1 µs, raising ℓ<sub>c</sub>; peak typically &lt; 1.0 kV at 400 V</td></tr>
+  <tr><td>Sine filter (LC)</td><td>Nearly sinusoidal motor voltage; allows very long cables and standard motors</td></tr>
+  <tr><td>Inverter-duty motor</td><td>Reinforced winding insulation (IEC TS 60034-25 / NEMA MG 1 Part 31)</td></tr>
+  <tr><td>Shorter cable / drive near motor</td><td>Avoids the reflection altogether</td></tr></table>
+  <p>The common-mode voltage of a PWM inverter also drives <b>bearing currents</b> through the motor shaft. From about 100 kW, an insulated non-drive-end bearing, a symmetrical shielded motor cable and low-impedance bonding of motor and drive are standard practice.</p>`,
+  tips:["Size the drive on motor current: a 4-pole motor and a 2-pole motor of the same power can differ by 10 % in current, and old or special motors by more.","On 690 V systems almost every cable length exceeds what a standard motor tolerates — specify reinforced insulation or a du/dt filter by default.","The motor cable's capacitance also loads the drive: very long cables (several hundred metres) need a larger drive or a sine filter."]
+},
+{
+  id:"mv-drive", g:"Drives", t:"Medium-Voltage Drives",
+  kw:"medium voltage drive mv vfd 3.3 kv 6.6 kv 11 kv npc three-level neutral point clamped cascaded h-bridge chb multilevel mmc modular multilevel igbt igct phase-shifting transformer 12-pulse 18-pulse 24-pulse 36-pulse levels cells submodules harmonic cancellation",
+  intro:"Main dimensions of the three common medium-voltage drive topologies — three-level NPC, cascaded H-bridge and modular multilevel converter: DC voltage, device count, output levels and the input harmonics of the multi-pulse transformer.",
+  f:[
+    ["I<sub>N</sub> = P / (√3 · U · η · cos φ)","Motor current"],
+    ["U<sub>dc</sub> ≥ √2 · U / 1.155 · (1 + margin) ≈ 1.41 · U · 1.05","DC-link voltage of an NPC or MMC for full voltage with space-vector modulation"],
+    ["N<sub>cells</sub> = ⌈ √2 · U / (√3 · m · U<sub>cell</sub>) ⌉","Cascaded H-bridge: cells per phase (m ≈ 0.95)"],
+    ["Levels: NPC 3 (phase), CHB 2N + 1, MMC N + 1","Number of phase-voltage levels"],
+    ["p = 6 · n<sub>sec</sub> &nbsp;&nbsp; phase shift = 360° / p","Pulse number of the input transformer with n<sub>sec</sub> phase-shifted secondaries"],
+    ["h = k · p ± 1","Characteristic input current harmonics"]
+  ],
+  vars:[["U","Motor rated voltage (line-to-line rms)","V"],["P","Motor shaft power","W"],["U<sub>dc</sub>","DC-link voltage (NPC, MMC)","V"],["U<sub>cell</sub>","DC voltage of one H-bridge cell (CHB)","V"],["N","Cells per phase (CHB) or submodules per arm (MMC)","—"],["m","Modulation index","—"],["p","Pulse number of the input rectifier","—"],["V<sub>dev</sub>","Voltage class of the power semiconductors","V"]],
+  calc:{
+    hint:"Device utilisation is taken as 55 % of the voltage class (cosmic-ray failure rate). Values are for dimensioning and comparison, not a design.",
+    inputs:[
+      {k:"topo",label:"Topology",type:"select",options:[["npc","Three-level NPC"],["chb","Cascaded H-bridge (CHB)"],["mmc","Modular multilevel converter (MMC)"]],def:"chb"},
+      {k:"U",label:"Motor voltage U",unit:"V",def:"6.6k"},
+      {k:"P",label:"Motor shaft power",unit:"W",def:"2M"},
+      {k:"eta",label:"Motor efficiency η",p:false,def:0.96},
+      {k:"pf",label:"Motor power factor cos φ",p:false,def:0.87},
+      {k:"pn",label:"Input transformer pulse number (NPC, MMC)",type:"select",options:[["12","12-pulse"],["18","18-pulse"],["24","24-pulse"],["36","36-pulse"]],def:"24",hint:"CHB: set by the number of cells"},
+      {k:"Vd",label:"Semiconductor voltage class V<sub>dev</sub>",type:"select",options:[["1700","1.7 kV IGBT"],["3300","3.3 kV IGBT"],["4500","4.5 kV IGBT / IGCT"],["6500","6.5 kV IGBT / IGCT"]],def:"4500",hint:"NPC and MMC"},
+      {k:"Uc",label:"Cell DC voltage U<sub>cell</sub> (CHB)",unit:"V",def:1000,hint:"Cells with 1.7 kV IGBTs: ≈ 0.9–1.1 kV"},
+      {k:"fsw",label:"Device switching frequency",unit:"Hz",p:false,def:600}
+    ],
+    compute(v){
+      for(const k of ["U","P","eta","pf","Uc","fsw"]) if(!(v[k]>0)) fail("Enter positive values.");
+      const In=v.P/(SQ3*v.U*v.eta*v.pf), Uph=Math.SQRT2*v.U/SQ3, Vd=+v.Vd, use=0.55*Vd;
+      let p, lev, dv, fe, rows=[], Udc=null;
+      if(v.topo==="chb"){ const N=Math.ceil(Uph/(0.95*v.Uc)); p=6*N; lev=2*N+1; dv=v.Uc; fe=2*N*v.fsw;
+        rows=[{l:"Cells per phase N",v:N,b:1},{l:"Cells in total",v:3*N},{l:"Transformer secondaries",v:`${3*N} (${N} phase-shift groups, ${(60/N).toFixed(1)}° apart)`},{l:"Maximum output voltage (line-to-line rms)",v:SQ3*N*0.95*v.Uc/Math.SQRT2,u:"V"}];
+      } else { Udc=v.U*Math.SQRT2*1.05; p=+v.pn;
+        if(v.topo==="npc"){ const ns=Math.ceil(Udc/2/use); lev=3; dv=Udc/2; fe=2*v.fsw;
+          rows=[{l:"DC-link voltage U<sub>dc</sub>",v:Udc,u:"V",b:1},{l:"Voltage per switch position",v:Udc/2,u:"V"},{l:`Devices in series per position (${fmt(Vd,"V")} class)`,v:ns,b:1},{l:"Semiconductor switches in total",v:12*ns}];
+        } else { const Usm=use, N=Math.ceil(Udc/Usm); lev=N+1; dv=Udc/N; fe=N*v.fsw;
+          rows=[{l:"DC voltage across the arms U<sub>dc</sub>",v:Udc,u:"V",b:1},{l:`Submodule voltage (${fmt(Vd,"V")} class)`,v:Udc/N,u:"V"},{l:"Submodules per arm N",v:N,b:1},{l:"Submodules in total (6 arms)",v:6*N}]; }
+        rows.push({l:"Transformer secondaries",v:`${p/6} (${(360/p).toFixed(1)}° apart)`}); }
+      const hl=[]; for(let k=1;k*p-1<=99;k++){ hl.push(k*p-1); if(k*p+1<=99) hl.push(k*p+1); }
+      const thd=Math.sqrt(hl.reduce((s,h)=>s+1/(h*h),0));
+      const out=[{l:"Motor current",v:In,u:"A",b:1},...rows,{l:"Phase-voltage levels",v:lev,b:1},{l:"Line-voltage levels",v:2*lev-1},{l:"Voltage step (du/dt source)",v:dv,u:"V"},
+        {l:"Effective switching frequency of the output",v:fe,u:"Hz"},{l:"Input rectifier pulse number",v:p,b:1},{l:"Lowest input harmonic",v:ORD(hl[0])},{l:"Input THD<sub>i</sub> (ideal)",v:(thd*100).toFixed(1)+" %"}];
+      out.plot={lev,hl,p};
+      return out;
+    }
+  },
+  ex:`<p>A 2 MW, 6.6 kV motor (η = 0.96, cos φ = 0.87) draws <b>210 A</b>. As a <b>cascaded H-bridge</b> drive with 1 kV cells, it needs ⌈√2 · 6600 / (√3 · 0.95 · 1000)⌉ = <b>6 cells per phase</b>, 18 in total. The output has 13 phase levels and 25 line levels with 1 kV steps, and the effective switching frequency is 2 · 6 · 600 Hz = 7.2 kHz. The transformer has 18 secondaries in six groups 10° apart, so the input is <b>36-pulse</b>: the lowest harmonic is the 35th and the ideal THD<sub>i</sub> 4.4 %.</p>
+  <p>As a <b>three-level NPC</b> drive, the DC link is about 9.8 kV; each switch position must block 4.9 kV, which needs two 4.5 kV devices in series, and the line voltage has only 5 levels with 4.9 kV steps — so an output filter is usually needed for standard motors. An <b>MMC</b> with 3.3 kV devices needs 6 submodules per arm (36 in total) and gives 7 levels with 1.6 kV steps.</p>`,
+  text:`<p>Above about 1 MW, motors are usually built for 3.3–13.8 kV to keep currents manageable. Since a single semiconductor blocks at most 6.5 kV, a <b>medium-voltage drive</b> must share the voltage between many devices — which also produces a multi-level output that is close to sinusoidal.</p>
+  <table><tr><th>Topology</th><th>How it reaches medium voltage</th><th>Typical use</th></tr>
+  <tr><td><b>Three-level NPC</b></td><td>Each phase switches between +U<sub>dc</sub>/2, 0 and −U<sub>dc</sub>/2; clamping diodes hold each device at U<sub>dc</sub>/2. IGCTs or IGBTs, sometimes in series.</td><td>2.3–4.16 kV (6.6 kV with series devices); compact; 12- to 24-pulse diode or active front end</td></tr>
+  <tr><td><b>Cascaded H-bridge</b></td><td>Several low-voltage cells (each a rectifier, DC link and H-bridge) in series per phase, fed from isolated, phase-shifted transformer secondaries.</td><td>3.3–13.8 kV; many levels, very low motor stress; inherently 6N-pulse input (e.g. 36-pulse for 6 cells)</td></tr>
+  <tr><td><b>MMC</b></td><td>Arms of many series-connected submodules with their own capacitors; no transformer needed on the output side.</td><td>Large drives and HVDC; scalable to high voltage; needs an AFE or separate rectifier</td></tr></table>
+  <p>The <b>input transformer</b> of NPC and CHB drives has several secondaries phase-shifted by 360°/p. The harmonics of the individual rectifiers cancel in the primary, so the drive meets IEEE 519 without filters. With a phase-shifting transformer the drive also isolates the motor from the supply, so a standard motor without extra insulation can be used — provided the drive output is filtered or has enough levels.</p>`,
+  tips:["Ask for the drive's output voltage dv/dt and common-mode voltage when using existing motors; older motors may need a sine filter even on multilevel drives.","The phase-shifting transformer is the largest and heaviest part of a CHB drive; its losses (≈ 1 %) dominate the drive's efficiency.","N + 1 redundant cells (CHB) or submodules (MMC) let the drive keep running after a cell failure, with bypass switches."]
+},
+
 /* ---------------- LOAD FLOW (IEEE 3002.2) ---------------- */
 {
   id:"lf-two-bus", g:"Load Flow", t:"Two-Bus Power Flow & Voltage Stability",
@@ -3568,6 +3909,12 @@ const STDS={
 "cable-ampacity":[["IEC 60364-5-52","Low-voltage electrical installations – Selection and erection of electrical equipment – Wiring systems","Current-carrying capacity tables and correction factors"],["IEC 60364-4-43","Low-voltage electrical installations – Protection for safety – Protection against overcurrent","I_B ≤ I_n ≤ I_z and I₂ ≤ 1.45 · I_z"],["IEC 60287 series","Electric cables – Calculation of the current rating","Ampacity by calculation for any installation"],["IEC 60898-1 / IEC 60269-1","Circuit-breakers for household and similar installations / Low-voltage fuses – General requirements","Conventional tripping and fusing currents (I₂)"],["IEEE 835","IEEE Standard Power Cable Ampacity Tables","Ampacity tables for many installation conditions"]],
 "cable-adiabatic":[["IEC 60364-4-43","Low-voltage electrical installations – Protection against overcurrent","Requirement that faults are interrupted before conductors reach their limit temperature"],["IEC 60364-5-54","Low-voltage electrical installations – Earthing arrangements and protective conductors","k factors and sizing of protective conductors"],["IEC 60949","Calculation of thermally permissible short-circuit currents, taking into account non-adiabatic heating effects","Derivation of k and non-adiabatic corrections"],["IEC 60724","Short-circuit temperature limits of electric cables with rated voltages of 1 kV and 3 kV","Permitted final temperatures θ_f"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Thermal effects of short-circuit currents"]],
 "loop-impedance":[["IEC 60364-4-41","Low-voltage electrical installations – Protection for safety – Protection against electric shock","Automatic disconnection, Zs · Ia ≤ U0 and maximum disconnection times"],["IEC 60364-6","Low-voltage electrical installations – Verification","Measuring earth fault loop impedance at commissioning"],["IEC 60898-1","Circuit-breakers for overcurrent protection for household and similar installations","Instantaneous tripping ranges of type B, C and D"],["IEC 60269-1","Low-voltage fuses – General requirements","Time–current characteristics of fuses"],["IEC 61008 / IEC 61009","Residual current operated circuit-breakers (RCCB / RCBO)","RCD protection when loop impedance is too high"],["IEC 61557-3","Electrical safety in low voltage distribution systems – Loop impedance","Loop impedance test instruments"]],
+"rectifier":[["IEC 60146-1-1","Semiconductor converters – General requirements and line commutated converters","Definitions, U<sub>di0</sub>, commutation and the ratings of line-commutated rectifiers"],["IEEE 519","IEEE Standard for Harmonic Control in Electric Power Systems","Limits for the harmonic currents a rectifier may inject"],["IEC 61000-3-12","EMC – Limits for harmonic currents produced by equipment connected to public low-voltage systems (16–75 A)","Harmonic emission limits for equipment above 16 A"]],
+"inverter":[["IEC 60146-2","Semiconductor converters – Self-commutated semiconductor converters including direct DC converters","Ratings and tests of PWM inverters and DC/DC converters"],["IEC 61800-2","Adjustable speed electrical power drive systems – General requirements – Rating specifications for low voltage AC drives","Rated output voltage, current and overload of LV drives"],["IEC 62477-1","Safety requirements for power electronic converter systems and equipment","Insulation and protection of converters"]],
+"dc-dc-converter":[["IEC 60146-2","Semiconductor converters – Self-commutated semiconductor converters including direct DC converters","Covers direct DC converters (choppers)"],["IEC 62477-1","Safety requirements for power electronic converter systems and equipment","Insulation coordination and protection"]],
+"frequency-converter":[["IEC 61800-2","Adjustable speed electrical power drive systems – General requirements – Rating specifications for low voltage AC drives","Input/output ratings, overload and efficiency of drives"],["IEC 61800-3","Adjustable speed electrical power drive systems – EMC requirements and specific test methods","EMC categories C1–C4 and harmonic limits for drives"],["IEC 61800-5-1","Adjustable speed electrical power drive systems – Safety requirements – Electrical, thermal and energy","Safety of drives"],["IEEE 519","IEEE Standard for Harmonic Control in Electric Power Systems","Harmonic limits at the point of common coupling"]],
+"lv-drive":[["IEC 61800-2","Adjustable speed electrical power drive systems – General requirements – Rating specifications for low voltage AC drives","Drive ratings and overload classes"],["IEC 60034-25","Rotating electrical machines – AC electrical machines used in power drive systems – Application guide","Voltage stress, cables and bearing currents"],["IEC TS 60034-17","Rotating electrical machines – Cage induction motors when fed from converters – Application guide","Peak voltage and rise-time limits of standard motors"],["NEMA MG 1","Motors and Generators","Part 30 (general-purpose) and Part 31 (inverter-duty) voltage limits"],["IEC 61800-3","Adjustable speed electrical power drive systems – EMC requirements and specific test methods","Shielded cables and installation for EMC"]],
+"mv-drive":[["IEC 61800-4","Adjustable speed electrical power drive systems – General requirements – Rating specifications for AC drives above 1 000 V AC and not exceeding 35 kV","Ratings, tests and documentation of MV drives"],["IEEE 1566","IEEE Standard for Performance of Adjustable-Speed AC Drives Rated 375 kW and Larger","Specification of large drives: harmonics, output waveform, efficiency"],["IEEE 519","IEEE Standard for Harmonic Control in Electric Power Systems","Harmonic limits met by multi-pulse transformers"],["IEC 60034-25","Rotating electrical machines – AC electrical machines used in power drive systems – Application guide","Motor insulation stress from MV drives"]],
 "protection-siprotec5":[["IEC 60255-151","Measuring relays and protection equipment – Functional requirements for over/under current protection","IEC inverse-time curves used by Inverse-T 1"],["IEEE C37.112","IEEE Standard for Inverse-Time Characteristics Equations for Overcurrent Relays","ANSI/IEEE curve constants"],["IEC 61869-2","Instrument transformers – Additional requirements for current transformers","Protection-class CTs (5P, 10P), accuracy limit factor and burden"],["IEEE 242","IEEE Recommended Practice for Protection and Coordination of Industrial and Commercial Power Systems (Buff Book)","Coordination principles and margins"]],
 "protection-coordination":[["IEC 60255-151","Measuring relays and protection equipment – Functional requirements for over/under current protection","Standard inverse-time curve equations and constants"],["IEEE C37.112","IEEE Standard for Inverse-Time Characteristics Equations for Overcurrent Relays","IEEE curve equations and constants"],["IEEE 242","IEEE Recommended Practice for Protection and Coordination of Industrial and Commercial Power Systems (Buff Book)","Coordination principles and margins"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Selectivity between circuit-breakers (Annex A)"],["IEC 60269-1","Low-voltage fuses – General requirements","Fuse time–current characteristics and selectivity"]],
 "per-unit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Impedances of network feeders, transformers and lines"],["IEEE 399","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Per-unit system and system modelling"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems (Violet Book)","Per-unit and hand methods for short-circuit studies"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","Modern replacement of the Violet Book material"]],
@@ -4250,6 +4597,30 @@ const STD_INFO=[
  "Construction, dimensions and test requirements for MV power cables with extruded insulation.",
  "Insulation thicknesses and screen requirements|Routine, sample and type tests|Rated voltages U0/U (Um)",
  "The cable datasheet gives the capacitance and inductance per km needed for long-cable calculations."],
+["IEC 61800-3","IEC","Adjustable speed electrical power drive systems – Part 3: EMC requirements and specific test methods","M",
+ "EMC product standard for drives: emission and immunity limits, depending on where the drive is installed.",
+ "Categories C1 (residential) to C4 (complex industrial systems)|Conducted and radiated emission limits|Low-frequency harmonics and installation guidance",
+ "Category C3/C4 drives in industry usually need a filter or shielded cable to meet the limits of the installation."],
+["IEC 61800-4","IEC","Adjustable speed electrical power drive systems – Part 4: General requirements – Rating specifications for AC drives above 1 000 V AC and not exceeding 35 kV","M",
+ "Rating, performance and test requirements for medium-voltage AC drives, including the transformer, converter and motor as a system.",
+ "Ratings of the power drive system and its parts|Harmonics, output voltage and motor stress|Type and routine tests",
+ "Used together with IEEE 1566 to specify large drives."],
+["IEC 61800-5-1","IEC","Adjustable speed electrical power drive systems – Part 5-1: Safety requirements – Electrical, thermal and energy","M",
+ "Safety requirements for drives: protection against electric shock, fire and energy hazards.",
+ "Insulation coordination and clearances|Protective earthing and touch current|Thermal and short-circuit tests",
+ "Applies to the drive itself; the installation follows IEC 60364 or IEC 61936."],
+["IEC 60146-2","IEC","Semiconductor converters – Part 2: Self-commutated semiconductor converters including direct d.c. converters","M",
+ "Requirements for self-commutated converters such as PWM inverters, active rectifiers and DC/DC converters.",
+ "Definitions and ratings|Performance and tests|Direct DC converters (choppers)",
+ "Companion to IEC 60146-1-1, which covers line-commutated converters."],
+["IEC TS 60034-17","IEC","Rotating electrical machines – Part 17: Cage induction motors when fed from converters – Application guide","M",
+ "Guidance on running standard cage motors from converters: losses, noise, torque and voltage stress.",
+ "Additional losses and derating|Peak voltage and rise-time withstand of standard windings|Bearing currents",
+ "Gives the limit curve of peak voltage against rise time for standard motors up to 500 V."],
+["IEEE 1566","IEEE","IEEE Standard for Performance of Adjustable-Speed AC Drives Rated 375 kW and Larger","M",
+ "Specification standard for large AC drives: what the purchaser defines and what the supplier must guarantee.",
+ "Input harmonics and power factor|Output waveform and motor compatibility|Efficiency, testing and documentation",
+ "Widely used for MV drives in oil & gas and process industry."],
 ["IEC 60034-25","IEC","Rotating electrical machines – Part 25: AC electrical machines used in power drive systems – Application guide","M",
  "Guidance on the interaction of converters, cables and motors in variable-speed drives.",
  "Voltage stress at the motor terminals from fast switching and long cables|Bearing currents and their mitigation|Derating for converter supply",
@@ -5077,6 +5448,87 @@ FIGS["protection-siprotec5"]={
     return `<table class="settab"><tr><th>DIGSI 5 setting</th><th>R1 feeder</th><th>R2 incomer</th></tr>${G.map(([h,rows])=>`<tr class="sg"><td colspan="3">${h}</td></tr>`+rows.map(([l,k])=>`<tr><td>${l}</td><td>${p.rows[0][k]}</td><td>${p.rows[1][k]}</td></tr>`).join("")).join("")}</table><p class="setnote">Parameter names as in the SIPROTEC 5 manual and DIGSI 5. Thresholds in A secondary, primary value in brackets; Mode, Method of measurement, Dropout ratio and Dropout delay are shown at their recommended values.</p>`+FIGS["protection-coordination"].dfig(v,res);}
 };
 
+/* ---- Drives & power electronics figures ---- */
+const ORD=h=>h+((h%100>=11&&h%100<=13)?"th":(["th","st","nd","rd"][h%10]||"th"));
+const CONV=(x,y,a,b,s=56)=>`<rect class="w bg" x="${x-s/2}" y="${y-s/2}" width="${s}" height="${s}" rx="3"/>`+P(`M${x-s/2} ${y+s/2}L${x+s/2} ${y-s/2}`)+T(x-s/4,y-s/4+6,a,"tm")+T(x+s/4,y+s/4+4,b,"tm");
+const MOT=(x,y)=>`<circle class="w bg" cx="${x}" cy="${y}" r="22"/>`+T(x,y+2,"M","tb")+T(x,y+15,"3~","ts");
+const COIL=(x,y,n=4)=>P(`M${x} ${y}`+"q5 -10 10 0".repeat(n));
+const DIU=(x,y)=>`<path class="w bg" d="M${x-8} ${y+6}H${x+8}L${x} ${y-6}Z"/>`+P(`M${x-8} ${y-6}H${x+8}`);
+const SKETCH=(x0,x1,y,amp,fn,cls="a")=>{let d=""; for(let i=0;i<=120;i++){const t=i/120; d+=(i?"L":"M")+(x0+(x1-x0)*t).toFixed(1)+" "+(y-amp*fn(t)).toFixed(1);} return P(d,cls);};
+
+FIGS["rectifier"]={
+  fig:FIG(520,200,T(50,22,"AC","ts m")+SKETCH(22,80,45,14,t=>Math.sin(t*4*Math.PI))+ACS(50,100)+P("M68 100H172")+CONV(200,100,"~","=")+P("M228 100H262")+COIL(262,100)+P("M302 100H392V80")+RV(392,100)+P("M392 120V130")+
+    T(372,22,"DC","ts m")+SKETCH(300,450,48,10,t=>Math.cos(((t*12)%1-0.5)*Math.PI/3)*1.0-0.45)+
+    T(50,145,"supply U, f","ts m")+T(200,145,"diode / thyristor","ts m")+T(200,160,"bridge","ts m")+T(282,82,"L_d","ts")+T(420,104,"U_d, I_d","ts","start")+
+    AR(160,180,70,180,1)+T(115,196,"harmonics h = kp ± 1","ts ta"),
+    "A rectifier turns the AC supply into DC. The DC voltage follows the tops of the supply voltages (6 pulses per period for a three-phase bridge); a DC reactor L_d smooths the current."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const w=2*Math.PI/p.p, ud=th=>{const ps=((th*Math.PI/180)%w+w)%w; return p.Um*Math.cos(ps-Math.PI/p.p+p.ar);};
+    let mn=Infinity,mx=-Infinity; for(let i=0;i<=720;i++){const y=ud(i/2); mn=Math.min(mn,y); mx=Math.max(mx,y);}
+    const y0=mn>=0?0:mn-0.08*p.Um, y1=Math.max(0,mx)+0.15*p.Um;
+    return XYPLOT({x:[0,360],y:[y0,y1],xl:"supply angle (°)",yl:"DC voltage (V)",curves:[[ud,"a thick2","u_d (overlap not drawn)"],[()=>0,"m"]],hl:[[p.Udi0,"average"]]},
+      `DC output voltage of the ${p.p}-pulse bridge over one supply period, α = ${(p.ar*180/Math.PI).toFixed(0)}°.`)
+      +BARS(p.hl.slice(0,6).map((h,k)=>[`${ORD(h)} harmonic`,100/h,"%",k<2]),"Characteristic harmonic currents in % of the fundamental (ideal, smooth DC current).");}
+};
+
+FIGS["inverter"]={
+  fig:(()=>{let d="",s=""; const x0=250,x1=470,y=38,a=16, sg=t=>{const c=(t*15)%1, tri=c<0.5?4*c-1:3-4*c; return 0.85*Math.sin(2*Math.PI*t)>tri?1:-1;};
+    let prev=null; for(let i=0;i<=600;i++){const t=i/600, X=(x0+(x1-x0)*t).toFixed(1), v=sg(t); if(prev===null) d+=`M${X} ${y-a*v}`; else if(v!==prev) d+=`L${X} ${y-a*prev}L${X} ${y-a*v}`; prev=v;} d+=`L${x1} ${y-a*prev}`;
+    s=SKETCH(x0,x1,y,a*0.85,t=>Math.sin(2*Math.PI*t),"a thick2");
+    return FIG(520,200,P(d,"thin m")+s+T(360,72,"PWM pulses — their average is a sine wave","ts m")+
+      P("M40 80H172M40 120H172")+T(30,85,"+","ts","end")+T(30,125,"−","ts","end")+P("M110 80V94M98 94H122M98 102H122M110 102V120")+T(110,145,"U_dc","ts")+
+      CONV(200,100,"=","~")+P("M228 88H398M228 100H398M228 112H398")+MOT(420,100)+T(200,145,"inverter","ts m")+T(420,145,"motor","ts m")+T(310,135,"U_1, f_1","ts"),
+      "A voltage-source inverter switches each output between the DC rails. Pulse-width modulation varies the pulse widths so that the average follows a sine wave of the wanted voltage and frequency.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const k=SQ3/(2*Math.SQRT2)*p.Udc;
+    return XYPLOT({x:[0,1.35],y:[0,0.85*p.Udc],xl:"modulation index m",yl:"output voltage, line-to-line (V)",xf:z=>z.toFixed(1),curves:[[m=>m<=1?k*m:NaN,"thick2","sine PWM"],[m=>m>=1&&m<=2/SQ3?k*m:NaN,"a thick2","space vector"],[m=>m>2/SQ3&&m<=4/Math.PI?k*m:NaN,"dash","overmod."]],hl:[[Math.sqrt(6)/Math.PI*p.Udc,"six-step"]],pts:[[p.mm,p.U1,fmt(p.U1,"V")]]},
+      `Fundamental output voltage against modulation index for U_dc = ${fmt(p.Udc,"V")}. Sine PWM is linear up to m = 1, space-vector modulation up to 1.155 (+15 %); overmodulation is non-linear in reality.`);}
+};
+
+FIGS["dc-dc-converter"]={
+  fig:FIG(520,200,P("M50 60H102M138 60H260")+`<rect class="w bg" x="102" y="50" width="36" height="20" rx="3"/>`+T(120,64,"S","ts")+COIL(200,60)+P("M240 60H360")+P("M170 60V92")+DIU(170,100)+P("M170 106V150")+
+    P("M300 60V96M288 96H312M288 104H312M300 104V150")+P("M360 60V80")+RV(360,100)+P("M360 120V150")+P("M50 150H360")+
+    T(36,108,"U_i","tm","end")+P("M50 60V150","m")+T(156,104,"D","ts","end")+T(220,44,"L","ts")+T(318,104,"C","ts","start")+T(384,104,"U_o","tm","start")+T(220,180,"buck converter (step-down)","ts m")+
+    T(260,22,"U_o / U_i:   buck D  ·  boost 1/(1−D)  ·  buck-boost D/(1−D)","ts ta"),
+    "The switch S chops the input; inductor L and capacitor C smooth the result. Boost and buck-boost use the same three parts in a different arrangement."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const T=p.T*1e6, lo=p.IL-p.dI/2, iL=t=>{const x=((t%T)+T)%T; return Math.max(0,x<p.D*T?lo+p.dI*x/(p.D*T):lo+p.dI-p.dI*(x-p.D*T)/((1-p.D)*T));};
+    const r={buck:D=>D,boost:D=>1/(1-D),bb:D=>D/(1-D)};
+    return XYPLOT({x:[0,2*T],y:[0,(p.IL+p.dI/2)*1.25],xl:"time (µs)",yl:"inductor current (A)",curves:[[iL,"a thick2"]],hl:[[p.IL,"average"]]},"Inductor current over two switching periods: it rises while the switch is on (D · T) and falls while it is off.")
+      +XYPLOT({x:[0,0.95],y:[0,5],xl:"duty cycle D",yl:"U_o / U_i",xf:z=>z.toFixed(1),yf:z=>z.toFixed(1),curves:[[r.buck,"thick2","buck"],[r.boost,"a thick2","boost"],[r.bb,"dash","buck-boost"]],pts:[[p.D,p.ratio,`D = ${(p.D*100).toFixed(0)} %`]]},"Voltage conversion ratio of the three converters in continuous conduction.");}
+};
+
+FIGS["frequency-converter"]={
+  fig:FIG(520,200,ACS(40,90)+P("M58 90H112")+CONV(140,90,"~","=")+P("M168 90H252")+P("M205 90V108M193 108H217M193 116H217M205 116V132")+P("M235 90V108")+RV(235,128)+
+    CONV(280,90,"=","~")+P("M308 90H378")+MOT(400,90)+T(40,140,"supply","ts m")+T(140,140,"rectifier","ts m")+T(210,76,"DC link","ts m")+T(235,170,"brake chopper","ts m")+T(280,140,"inverter","ts m")+T(400,140,"motor","ts m")+
+    T(40,40,"U, f fixed","ts ta")+T(400,40,"U, f variable","ts ta"),
+    "A frequency converter rectifies the supply, stores the energy in the DC-link capacitors and builds a new three-phase voltage of variable frequency with the inverter."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const tm=Math.max(p.tr*1.5,0.005), u=t=>{const x=p.Udc*p.Udc-2*p.Pdc*t/p.C; return x>0?Math.sqrt(x):NaN;};
+    return BARS(p.rows.map((r,k)=>[r[0],r[1],"W",k===3]),"Power through the drive chain — each step down is the loss of rectifier, inverter and motor.")
+      +XYPLOT({x:[0,tm*1000],y:[0,p.Udc*1.1],xl:"time after loss of supply (ms)",yl:"DC-link voltage (V)",curves:[[t=>u(t/1000),"a thick2"]],hl:[[p.Umin,"undervoltage trip"]],pts:[[p.tr*1000,p.Umin,fmt(p.tr,"s")]]},
+        "DC-link voltage after a complete loss of supply at full load: the capacitors discharge until the undervoltage trip.");}
+};
+
+FIGS["lv-drive"]={
+  fig:FIG(520,200,`<rect class="w bg" x="30" y="66" width="70" height="48" rx="4"/>`+T(65,95,"VFD","tb")+P("M100 84H396M100 96H396")+MOT(420,90)+
+    AR(140,62,350,62,1)+T(245,54,"incident wave U_dc","ts ta")+AR(350,124,140,124)+T(245,142,"reflected wave Γ · U_dc","ts m")+AR(100,170,398,170,0,1)+T(250,164,"cable length ℓ","ts")+
+    T(420,130,"Û ≈ U_dc (1 + Γ)","ts ta")+T(65,130,"t_r ≈ 0.1 µs","ts m"),
+    "The fast voltage step from the drive travels along the cable and is reflected at the motor. On a cable longer than ℓ_c the two waves add to almost twice the DC voltage."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const lm=Math.max(4*p.lc,2*p.l,50), f=l=>p.Udc*(1+p.G*Math.min(1,l/p.lc));
+    return XYPLOT({x:[0,lm],y:[0,Math.max(p.lim,p.Upk)*1.2],xl:"motor cable length (m)",yl:"peak voltage at the motor (V)",curves:[[f,"a thick2"]],hl:[[p.lim,"insulation limit"],[p.Udc,"U_dc"]],pts:[[p.l,p.Upk,""]]},
+      `Motor terminal peak voltage against cable length (single reflection); your cable: ${fmt(p.Upk,"V")} at ${fmt(p.l,"m")}. The reflected wave adds fully beyond the critical length ℓ_c = ${fmt(p.lc,"m")}.`);}
+};
+
+FIGS["mv-drive"]={
+  fig:FIG(520,215,P("M8 96H30")+`<circle class="w" cx="56" cy="96" r="26"/>`+[36,66,96,126,156].map(y=>`<circle class="w" cx="94" cy="${y}" r="12"/>`).join("")+T(8,86,"MV","ts m","start")+
+    T(56,190,"phase-shifting","ts m")+T(56,204,"transformer","ts m")+
+    [36,66,96,126,156].map(y=>P(`M106 ${y}H150`)+`<rect class="w bg" x="150" y="${y-11}" width="64" height="22" rx="3"/>`+T(182,y+4,"cell","ts")+P(`M214 ${y}H240`)).join("")+
+    P("M240 36V156","thick2")+P("M240 36V22H400V74")+MOT(400,96)+P("M240 156V172")+T(240,186,"star point","ts m")+
+    T(256,92,"cells in series","ts ta","start")+T(256,106,"per phase","ts ta","start")+T(300,190,"each cell: rectifier,","ts m","start")+T(300,204,"DC link and H-bridge","ts m","start"),
+    "Cascaded H-bridge drive (one phase shown): isolated, phase-shifted secondaries feed low-voltage cells whose outputs add up in series to the motor voltage."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const n=(p.lev-1)/2, sn=th=>0.95*Math.sin(th*Math.PI/180), st=th=>Math.round(sn(th)*n)/n;
+    return XYPLOT({x:[0,360],y:[-1.2,1.2],xl:"angle (°)",yl:"phase voltage (p.u.)",yf:z=>z.toFixed(1),curves:[[st,"a thick2",`${p.lev}-level staircase`],[sn,"dash","fundamental"]]},
+      `Output phase voltage with ${p.lev} levels (nearest-level illustration): the more levels, the closer to a sine and the smaller each step.`)
+      +BARS(p.hl.slice(0,6).map((h,k)=>[`${ORD(h)} harmonic`,100/h,"%",k<2]),`Input current harmonics of the ${p.p}-pulse rectifier in % of the fundamental (ideal).`);}
+};
+
 FIGS["per-unit"]={
   fig:FIG(520,190,ACS(50,80)+T(50,124,"network","ts m")+T(50,140,"S_k","ts ta")+P("M68 80H110")+`<circle class="w" cx="125" cy="80" r="16"/><circle class="w" cx="147" cy="80" r="16"/>`+T(136,124,"transformer","ts m")+T(136,140,"S_rT, u_k","ts ta")+
     P("M163 80H230")+P("M230 55V105","bus")+P("M230 80H300")+RH(320,80)+P("M340 80H400")+T(320,124,"cable","ts m")+T(320,140,"Z_L","ts ta")+BOLT(412,80)+T(412,124,"fault","ts m")+
@@ -5465,6 +5917,7 @@ const CAT_INFO={
   "Harmonics & Power Quality":"Harmonic studies to IEEE 3002.8 (distortion, IEEE 519 limits, resonance, tuned filters), voltage unbalance, voltage changes and flicker.",
   "Grounding & Earthing":"How the system neutral is connected to earth — charging current, grounding resistors, Petersen coils — and earth electrodes with touch and step voltages.",
   "Motor Starting":"Motor-starting studies to IEEE 3002.7: voltage dip, starting methods and acceleration time.",
+  "Drives":"Power electronics for drives: rectifiers, inverters, DC–DC converters, frequency converters, and sizing of low- and medium-voltage drives.",
   "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability, radial feeders and transformer taps.",
   "Transformers":"Two- and three-winding transformer models, and transformer losses, efficiency and ageing.",
   "Generators":"Synchronous generator operating point and capability chart, voltage dip on step loads, and load sharing between generators in parallel.",
@@ -5514,7 +5967,7 @@ const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
 const ICON={"Base":"Ω","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
   "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
+  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
