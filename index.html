@@ -1293,6 +1293,175 @@ const SECTIONS = [
 },
 
 /* ---------------- PROTECTION ---------------- */
+/* ---------------- VOLTAGE DROP ---------------- */
+{
+  id:"vd-short-cable", g:"Voltage Drop", t:"Short Cables (Exact & Approximate)",
+  kw:"voltage drop short cable exact phasor approximate formula parallel conductors three-phase single-phase dc conductor temperature reactance receiving end voltage losses maximum length",
+  intro:"Voltage at the end of a short cable from the exact phasor solution, compared with the usual approximate formula — for three-phase, single-phase and DC circuits, with parallel conductors and conductor temperature.",
+  f:[
+    ["Z = (ρ<sub>θ</sub> · L / (n · A) + j x · L / n) &nbsp;&nbsp; ρ<sub>θ</sub> = ρ<sub>20</sub> · (1 + α (θ − 20))","Impedance of one conductor path (n parallel conductors per phase)"],
+    ["a = I · (R cos φ + X sin φ) &nbsp;&nbsp; b = I · (X cos φ − R sin φ)","In-phase and quadrature components of the drop (I referred to the load voltage)"],
+    ["U<sub>r</sub> = √(U<sub>s</sub><sup>2</sup> − b<sup>2</sup>) − a","Exact receiving-end voltage per phase (or per loop) for a given sending-end voltage"],
+    ["ΔU ≈ k · a &nbsp;&nbsp; (k = √3 three-phase, 2 single-phase)","Approximate line-to-line (or loop) voltage drop — neglects the quadrature component b"],
+    ["ΔU<sub>DC</sub> = 2 · I · R","DC circuit (out and return conductor)"],
+    ["P<sub>loss</sub> = m · I<sup>2</sup> · R &nbsp;&nbsp; (m = 3, 2 or 2)","Conductor losses"]
+  ],
+  vars:[["U<sub>s</sub>","Sending-end voltage (line-to-line for three-phase)","V"],["U<sub>r</sub>","Receiving-end (load) voltage","V"],["I","Load current per phase","A"],["cos φ","Load power factor (lagging; enter a negative value for leading)","—"],["L","Route length (one way)","m"],["A, n","Conductor cross-section and number of parallel conductors per phase","mm², —"],["ρ<sub>20</sub>, α","Resistivity at 20 °C and its temperature coefficient","Ω·mm²/m, 1/K"],["θ","Conductor operating temperature","°C"],["x","Reactance per conductor and length","Ω/km"],["R, X","Resistance and reactance of one conductor path","Ω"],["a, b","In-phase and quadrature voltage drop components","V"]],
+  calc:{
+    inputs:[
+      {k:"sys",label:"System",type:"select",options:[["3","Three-phase AC"],["1","Single-phase AC"],["dc","DC (two-wire)"]],def:"3"},
+      {k:"U",label:"Sending-end voltage U<sub>s</sub>",unit:"V",def:()=>S.voltage3},
+      {k:"I",label:"Load current I",unit:"A",def:250},
+      {k:"pf",label:"Power factor cos φ (− for leading)",p:false,def:0.85},
+      {k:"L",label:"Length (one way)",unit:"m",p:false,def:120},
+      {k:"A",label:"Cross-section A",unit:"mm²",p:false,def:95},
+      {k:"n",label:"Parallel conductors per phase n",p:false,def:1},
+      {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
+      {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:70},
+      {k:"x",label:"Reactance x",unit:"Ω/km",p:false,def:0.08},
+      {k:"lim",label:"Permitted voltage drop",unit:"%",p:false,def:5}
+    ],
+    compute(v){
+      if(!(v.U>0&&v.I>=0&&v.L>0&&v.A>0&&v.n>=1)) fail("Enter positive values (n ≥ 1).");
+      const lead=v.pf<0, pf=Math.abs(v.pf); if(!(pf>0&&pf<=1)) fail("Power factor must be between 0 and 1 (negative for leading).");
+      const sn=(lead?-1:1)*Math.sqrt(1-pf*pf), dc=v.sys==="dc", R=rhoT(v.m,v.th)*v.L/(v.A*v.n), X=dc?0:v.x*v.L/1000/v.n;
+      const k=v.sys==="3"?SQ3:2, Uph=v.sys==="3"?v.U/SQ3:v.U/2, cs=dc?1:pf, ss=dc?0:sn;
+      // per phase (3-ph) or per conductor (1-ph, DC: half the loop voltage)
+      const a=v.I*(R*cs+X*ss), b=v.I*(X*cs-R*ss);
+      if(b*b>=Uph*Uph) fail("The load cannot be supplied at this voltage (voltage collapse).");
+      const Urph=Math.sqrt(Uph*Uph-b*b)-a, Ur=v.sys==="3"?Urph*SQ3:Urph*2, dU=v.U-Ur, dUa=k*a;
+      const P=dc?Ur*v.I:(v.sys==="3"?SQ3*Ur*v.I*pf:Ur*v.I*pf), loss=(v.sys==="3"?3:2)*v.I*v.I*R;
+      const per=a/v.L; const Lmax=per>0?v.lim/100*v.U/(k*per):Infinity;
+      const out=[{l:"Conductor resistance R (per path)",v:R,u:"Ω"},...(dc?[]:[{l:"Reactance X (per path)",v:X,u:"Ω"}]),
+        {l:"Receiving-end voltage U<sub>r</sub> (exact)",v:Ur,u:"V",b:1},{l:"Voltage drop (exact)",v:`${fmt(dU,"V",false)} = ${fmt(dU/v.U*100,"%",false)}`,b:1},
+        {l:"Voltage drop (approximate formula)",v:`${fmt(dUa,"V",false)} = ${fmt(dUa/v.U*100,"%",false)}`},{l:"Difference exact − approximate",v:dU-dUa,u:"V"},
+        {l:"Power delivered to the load",v:P,u:"W"},{l:"Cable losses",v:loss,u:"W"},{l:"Loss as % of delivered power",v:P>0?loss/P*100:0,u:"%",e:0},
+        {l:`Maximum length for ${v.lim} % drop`,v:Lmax,u:"m",e:0},
+        {l:"Check",v:dU/v.U*100<=v.lim?`✓ within ${v.lim} %`:`✗ exceeds ${v.lim} % — larger cross-section, parallel conductors or shorter route`,b:1}];
+      if(lead&&dU<0) out.push({l:"Note",v:"Negative drop: with a leading load the voltage rises along the cable"});
+      out.plot={U:v.U,Ur,lim:v.lim,L:v.L,Lmax};
+      return out;
+    }
+  },
+  ex:`<p>400 V three-phase, 250 A at cos φ 0.85 through 120 m of 95 mm² Cu at 70 °C (x = 0.08 Ω/km): R = 0.02058 · 120/95 = 26.0 mΩ, X = 9.6 mΩ. Per phase a = 250 · (0.0260 · 0.85 + 0.0096 · 0.527) = 6.79 V and b = 250 · (0.0096 · 0.85 − 0.0260 · 0.527) = −1.38 V, so U<sub>r,ph</sub> = √(230.9² − 1.38²) − 6.79 = 224.1 V and <b>U<sub>r</sub> = 388.2 V</b>, a drop of <b>11.8 V (2.94 %)</b>. The approximate formula √3 · a gives 11.8 V too — for short cables the quadrature part changes the result by less than 0.01 V.</p>`,
+  text:`<p>A <b>short cable</b> — up to a few hundred metres at LV, or a few kilometres at MV — can be represented by its series resistance and reactance only; its capacitance draws so little current that it can be ignored. The voltage at the load then follows from a simple phasor triangle: the sending voltage equals the load voltage plus I·Z.</p>
+  <p>The familiar formula ΔU = √3 · I · (R cos φ + X sin φ) is the in-phase part of that triangle. It neglects the quadrature part b, which only matters for very large drops or low power factors. The exact solution above uses the sending-end voltage, so it also shows correctly that a leading (capacitive) load can raise the voltage along the cable.</p>
+  <p>Resistance must be taken at the operating temperature: copper at 70 °C has about 20 % higher resistance than at 20 °C. Parallel conductors divide both R and X; for single-core cables the reactance depends on the laying (trefoil or flat) — use the manufacturer's value.</p>`,
+  tips:["Use the conductor's maximum operating temperature (70 °C PVC, 90 °C XLPE) for a conservative drop at full load.","Motor starting: repeat with the starting current and starting power factor (≈ 0.3) to check the voltage at the motor terminals during the start.","The Cable Size calculator finds the smallest cross-section for a given drop; this one checks a chosen cable precisely."]
+},
+{
+  id:"vd-umbilical", g:"Voltage Drop", t:"Long Umbilical Cables",
+  kw:"voltage drop long cable umbilical subsea power umbilical distributed parameters transmission line abcd hyperbolic ferranti effect charging current capacitance resonance quarter wave vfd harmonic step-out topside subsea",
+  intro:"Voltage at the far end of a long cable or subsea umbilical from the distributed-parameter (transmission line) model — including the capacitive charging current, the voltage rise at no load and the cable's resonance frequency.",
+  f:[
+    ["z = R′ + jωL′ &nbsp;&nbsp; y = G′ + jωC′","Series impedance and shunt admittance per km"],
+    ["γ = √(z · y) &nbsp;&nbsp; Z<sub>c</sub> = √(z / y)","Propagation constant and characteristic impedance"],
+    ["U<sub>s</sub> = cosh(γℓ) · U<sub>r</sub> + Z<sub>c</sub> sinh(γℓ) · I<sub>r</sub> &nbsp;&nbsp; I<sub>s</sub> = sinh(γℓ)/Z<sub>c</sub> · U<sub>r</sub> + cosh(γℓ) · I<sub>r</sub>","Exact long-line (ABCD) equations, per phase"],
+    ["U<sub>r,0</sub> = U<sub>s</sub> / |cosh(γℓ)| &nbsp;&nbsp; I<sub>s,0</sub> = |U<sub>s</sub> · tanh(γℓ) / Z<sub>c</sub>|","Receiving voltage and charging current at no load (Ferranti rise)"],
+    ["f<sub>res</sub> ≈ 1 / (4 ℓ √(L′C′))","First resonance of the cable with the far end open (quarter wave)"]
+  ],
+  vars:[["R′, L′, C′, G′","Resistance, inductance, capacitance and conductance per km and phase (C′ = conductor to screen)","Ω/km, mH/km, µF/km, S/km"],["ℓ","Cable length","km"],["f, ω","Frequency and angular frequency","Hz, rad/s"],["γ","Propagation constant","1/km"],["Z<sub>c</sub>","Characteristic (surge) impedance","Ω"],["U<sub>s</sub>, I<sub>s</sub>","Sending-end (topside) phase voltage and current","V, A"],["U<sub>r</sub>, I<sub>r</sub>","Receiving-end (subsea) phase voltage and current","V, A"],["P, cos φ","Load power and power factor at the receiving end","W, —"],["f<sub>res</sub>","First (quarter-wave) resonance frequency","Hz"]],
+  calc:{
+    hint:"Enter the per-phase cable data from the umbilical datasheet; R′ at the operating temperature. The topside (sending-end) voltage is held, the subsea load is constant power.",
+    inputs:[
+      {k:"Us",label:"Topside voltage U<sub>s</sub> (line-line)",unit:"V",def:"22k"},
+      {k:"f",label:"Frequency",unit:"Hz",p:false,def:()=>S.freq},
+      {k:"len",label:"Length ℓ",unit:"km",p:false,def:40},
+      {k:"R",label:"Resistance R′",unit:"Ω/km",p:false,def:0.25},
+      {k:"Lp",label:"Inductance L′",unit:"mH/km",p:false,def:0.40},
+      {k:"Cp",label:"Capacitance C′",unit:"µF/km",p:false,def:0.20},
+      {k:"P",label:"Subsea load P",unit:"W",def:"3M"},
+      {k:"pf",label:"Load power factor (lagging)",p:false,def:0.9},
+      {k:"lim",label:"Permitted voltage deviation at the load",unit:"± %",p:false,def:10}
+    ],
+    compute(v){
+      if(!(v.Us>0&&v.f>0&&v.len>0&&v.R>=0&&v.Lp>0&&v.Cp>0)) fail("Enter positive cable data."); pfCheck(v.pf);
+      const C=(re,im)=>({re,im}), add=(a,b)=>C(a.re+b.re,a.im+b.im), mul=(a,b)=>C(a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re),
+        div=(a,b)=>{const d=b.re*b.re+b.im*b.im; return C((a.re*b.re+a.im*b.im)/d,(a.im*b.re-a.re*b.im)/d);}, ab=a=>Math.hypot(a.re,a.im), sc=(a,k)=>C(a.re*k,a.im*k), conj=a=>C(a.re,-a.im),
+        csqrt=a=>{const r=ab(a), t=Math.atan2(a.im,a.re)/2; return C(Math.sqrt(r)*Math.cos(t),Math.sqrt(r)*Math.sin(t));},
+        cexp=a=>C(Math.exp(a.re)*Math.cos(a.im),Math.exp(a.re)*Math.sin(a.im)), ch=a=>sc(add(cexp(a),cexp(sc(a,-1))),0.5), sh=a=>sc(add(cexp(a),sc(cexp(sc(a,-1)),-1)),0.5);
+      const w=PI2*v.f, z=C(v.R,w*v.Lp/1000), y=C(0,w*v.Cp*1e-6), g=csqrt(mul(z,y)), Zc=csqrt(div(z,y));
+      const abcd=x=>{ const gl=sc(g,x); return {A:ch(gl),B:mul(Zc,sh(gl)),Cc:div(sh(gl),Zc)}; }, M=abcd(v.len);
+      const Usph=v.Us/SQ3, Sph=C(v.P/3,v.P/3*Math.tan(Math.acos(v.pf)));
+      // Exact solution for a constant-power load with |U_s| held (U_r as reference):
+      // U_s = A·U_r + B·S*/U_r  →  |A|²x² + (2Re(A·conj(B·S*)) − U_s²)x + |B·S*|² = 0,  x = U_r²
+      const solve=(A,B)=>{ const K=mul(B,conj(Sph)), a2=ab(A)**2, b1=2*(A.re*K.re+A.im*K.im)-Usph*Usph, c0=ab(K)**2, D=b1*b1-4*a2*c0;
+        return D<0?NaN:Math.sqrt((-b1+Math.sqrt(D))/(2*a2)); };
+      const Vrm=solve(M.A,M.B);
+      if(!isFinite(Vrm)) fail("Voltage collapse: the cable cannot transfer this load at this voltage (beyond the maximum power transfer). Reduce the load, raise the voltage or use larger conductors.");
+      const Vr=C(Vrm,0), Ir=conj(div(Sph,Vr)), Vs=add(mul(M.A,Vr),mul(M.B,Ir)), Is=add(mul(M.Cc,Vr),mul(M.A,Ir));
+      const Ss=mul(sc(Vs,3),conj(Is)), loss=Ss.re-v.P, Ur=ab(Vr)*SQ3;
+      const Ur0=v.Us/ab(M.A), Is0=ab(mul(sc(C(Usph,0),1),div(M.Cc,M.A)));
+      // short-line comparison (no capacitance)
+      const Vqm=solve(C(1,0),sc(z,v.len)), Vq=C(Vqm,0);
+      const fres=1/(4*v.len*Math.sqrt(v.Lp/1000*v.Cp*1e-6)), Qc=3*w*v.Cp*1e-6*v.len*Usph*Usph;
+      const dev=(Ur/v.Us-1)*100, dev0=(Ur0/v.Us-1)*100;
+      const out=[{l:"Characteristic impedance Z<sub>c</sub>",v:`${fmt(ab(Zc),"Ω",false)} ∠ ${(Math.atan2(Zc.im,Zc.re)*180/Math.PI).toFixed(1)}°`},{l:"Electrical length |γ|·ℓ",v:ab(g)*v.len*180/Math.PI,u:"°",e:0},
+        {l:"Subsea voltage at load U<sub>r</sub>",v:Ur,u:"V",b:1},{l:"Voltage drop at load",v:`${fmt(v.Us-Ur,"V",false)} = ${fmt(-dev,"%",false)}`,b:1},
+        {l:"Subsea voltage, model without capacitance",v:isFinite(Vqm)?Vqm*SQ3:"voltage collapse",u:isFinite(Vqm)?"V":""},
+        {l:"Topside current / power factor",v:`${fmt(ab(Is),"A",false)} / ${fmt(Ss.re/ab(Ss),"",false)} ${Ss.im>=0?"lagging":"leading"}`},
+        {l:"Load current",v:ab(Ir),u:"A"},{l:"Topside power P / Q",v:`${fmt(Ss.re,"W")} / ${fmt(Ss.im,"var")}`},{l:"Cable losses",v:loss,u:"W",b:1},{l:"Transmission efficiency",v:v.P/Ss.re*100,u:"%",e:0},
+        {l:"Subsea voltage at no load (Ferranti)",v:`${fmt(Ur0,"V",false)} = ${dev0>=0?"+":""}${fmt(dev0,"%",false)}`,b:1},{l:"Charging current at no load",v:Is0,u:"A"},{l:"Cable charging power (approx. 3ωC′ℓU²)",v:Qc,u:"var"},
+        {l:"First resonance frequency (far end open)",v:`${fmt(fres,"Hz",false)} = harmonic ${(fres/v.f).toFixed(1)}`,b:1},
+        {l:"Check",v:Math.abs(dev)<=v.lim&&Math.abs(dev0)<=v.lim?`✓ load voltage within ±${v.lim} % at full and no load`:`⚠ outside ±${v.lim} % (${fmt(dev,"%",false)} at load, ${dev0>=0?"+":""}${fmt(dev0,"%",false)} at no load) — consider tap setting, reactive compensation or a higher transmission voltage`}];
+      if(fres/v.f<25) out.push({l:"VFD / harmonics warning",v:`Resonance near harmonic ${(fres/v.f).toFixed(1)}: check a VFD's output harmonics and switching frequency against the cable resonances (dV/dt and sine filters)`});
+      out.plot={prof:x=>{ const m=abcd(x); return ab(add(mul(m.A,Vr),mul(m.B,Ir)))*SQ3; },prof0:x=>{ const m=abcd(x); return ab(m.A)*Ur0; },len:v.len,Us:v.Us,lim:v.lim};
+      return out;
+    }
+  },
+  ex:`<p>40 km power umbilical at 22 kV, 50 Hz with R′ = 0.25 Ω/km, L′ = 0.40 mH/km and C′ = 0.20 µF/km, supplying 3 MW at cos φ 0.9: Z<sub>c</sub> ≈ 66.7 Ω and the electrical length is about 9.6°. The subsea voltage settles at <b>≈ 20.29 kV (−7.8 %)</b> with 95 A at the load; topside the current is only about 86 A at cos φ 0.991, because the cable's charging current supplies much of the load's reactive power. The cable loses about <b>241 kW</b> (efficiency 92.6 %). Ignoring the capacitance would give 20.15 kV. At no load the voltage <b>rises by 0.6 %</b> to 22.14 kV (Ferranti effect) with 32 A of charging current, and the first resonance lies near <b>699 Hz, the 14th harmonic</b>. The same cable at 11 kV with 0.63 Ω/km cores could not carry 1.5 MW at all — the calculator reports voltage collapse.</p>`,
+  text:`<p>For long cables the capacitance between conductor and screen can no longer be ignored. A subsea umbilical tens of kilometres long draws a large <b>charging current</b> even at no load, and its inductance and capacitance are distributed along the length. The exact model is the transmission-line (ABCD) equations with the propagation constant γ and the characteristic impedance Z<sub>c</sub>; a single π-section is a good approximation only while the electrical length is small.</p>
+  <p>Two effects matter in practice. Under load, the charging current partly supplies the load's reactive power, so the drop is smaller than a short-cable calculation suggests. At light load the far-end voltage <b>rises above</b> the sending voltage — the Ferranti effect — so the subsea equipment must tolerate both the loaded and the unloaded voltage.</p>
+  <p>The distributed L and C also make the cable resonate. With the far end open, the first resonance is at the quarter-wave frequency; on long umbilicals this can fall at low harmonic orders. When the topside supply is a VFD, its harmonics and switching frequency can excite these resonances and cause severe overvoltages at the subsea motor, so step-up transformers, sine filters and the resonance frequencies must be considered together.</p>`,
+  tips:["Use R′ at the conductor's operating temperature (subsea cables are often cooler than land cables).","C′ for screened cables is the conductor-to-screen capacitance per phase from the datasheet.","For VFD-fed subsea motors, also check the reflected-wave overvoltage at the motor terminals (dU/dt) and the motor's insulation rating."]
+},
+{
+  id:"vd-transformer", g:"Voltage Drop", t:"Transformers",
+  kw:"transformer voltage drop regulation exact secondary voltage load power factor leading lagging tap position primary voltage uk pk ur ux iec 60076-8",
+  intro:"Secondary voltage of a transformer under load — exact phasor solution at any power factor, leading or lagging — with the effect of the tap position and the actual primary voltage, compared with the IEC 60076-8 formula.",
+  f:[
+    ["u<sub>R</sub> = P<sub>k</sub> / S<sub>r</sub> · 100 % &nbsp;&nbsp; u<sub>X</sub> = √(u<sub>k</sub><sup>2</sup> − u<sub>R</sub><sup>2</sup>)","Resistive and reactive parts of the short-circuit voltage"],
+    ["E<sub>2</sub> = (U<sub>1</sub> / U<sub>r1</sub>) / (1 + t/100)","Secondary no-load voltage (p.u.) with HV tap t (nameplate convention)"],
+    ["E<sub>2</sub><sup>2</sup> = (U<sub>2</sub> + a)<sup>2</sup> + b<sup>2</sup> &nbsp;&nbsp; a = i(u<sub>R</sub> cos φ + u<sub>X</sub> sin φ)/100, b = i(u<sub>X</sub> cos φ − u<sub>R</sub> sin φ)/100","Exact phasor relation; i = load current in p.u."],
+    ["ΔU % ≈ K(u<sub>R</sub> cos φ + u<sub>X</sub> sin φ) + K<sup>2</sup>(u<sub>X</sub> cos φ − u<sub>R</sub> sin φ)<sup>2</sup>/200","IEC 60076-8 regulation formula (relative to no-load voltage)"]
+  ],
+  vars:[["S<sub>r</sub>","Rated power","VA"],["U<sub>r1</sub>, U<sub>r2</sub>","Rated primary and secondary voltage","V"],["U<sub>1</sub>","Actual primary voltage","V"],["u<sub>k</sub>, u<sub>R</sub>, u<sub>X</sub>","Short-circuit voltage and its resistive and reactive parts","%"],["P<sub>k</sub>","Load losses at rated current","W"],["t","HV tap position as on the nameplate (negative raises the secondary)","%"],["S, cos φ","Load and its power factor (negative φ for leading)","VA, —"],["K, i","Load factor S/S<sub>r</sub> and load current in p.u.","—"],["E<sub>2</sub>, U<sub>2</sub>","Secondary no-load and load voltage","p.u., V"]],
+  calc:{
+    inputs:[
+      {k:"S",label:"Rated power S<sub>r</sub>",unit:"VA",def:"1M"},
+      {k:"U1r",label:"Rated primary voltage U<sub>r1</sub>",unit:"V",def:"11k"},
+      {k:"U2r",label:"Rated secondary voltage U<sub>r2</sub>",unit:"V",def:"415"},
+      {k:"uk",label:"Short-circuit voltage u<sub>k</sub>",unit:"%",p:false,def:5},
+      {k:"Pk",label:"Load losses P<sub>k</sub>",unit:"W",def:"10.5k"},
+      {k:"U1",label:"Actual primary voltage U<sub>1</sub>",unit:"V",def:"10.8k"},
+      {k:"tap",label:"Tap position t",unit:"%",p:false,def:-2.5,hint:"Nameplate convention: −2.5 % raises the secondary by about 2.6 %"},
+      {k:"SL",label:"Load S",unit:"VA",def:"900k"},
+      {k:"pf",label:"Power factor cos φ (− for leading)",p:false,def:0.85}
+    ],
+    compute(v){
+      if(!(v.S>0&&v.U1r>0&&v.U2r>0&&v.uk>0&&v.U1>0)) fail("Enter positive ratings and voltages.");
+      const lead=v.pf<0, pf=Math.abs(v.pf); if(!(pf>0&&pf<=1)) fail("Power factor must be between 0 and 1 (negative for leading).");
+      const uR=(v.Pk||0)/v.S*100; if(uR>=v.uk) fail("P<sub>k</sub> is too large for this u<sub>k</sub>.");
+      const uX=Math.sqrt(v.uk**2-uR**2), sn=(lead?-1:1)*Math.sqrt(1-pf*pf), E2=v.U1/v.U1r/(1+(v.tap||0)/100), K=v.SL/v.S;
+      // constant-power load: i = K / U2 (p.u.)
+      let U2=E2; for(let it=0;it<100;it++){ const i=K/U2, a=i*(uR*pf+uX*sn)/100, b=i*(uX*pf-uR*sn)/100; if(b*b>=E2*E2) fail("Voltage collapse — the load is too large."); U2=Math.sqrt(E2*E2-b*b)-a; }
+      const i=K/U2, dUex=(E2-U2)/E2*100, dIEC=K*(uR*pf+uX*sn)+K*K*(uX*pf-uR*sn)**2/200;
+      const I2=v.SL/(SQ3*v.U2r*U2), loss=(i)**2*(v.Pk||0);
+      const out=[{l:"u<sub>R</sub> / u<sub>X</sub>",v:`${fmt(uR,"%",false)} / ${fmt(uX,"%",false)}`},{l:"No-load secondary voltage",v:`${fmt(E2*v.U2r,"V",false)} (${fmt(E2*100,"%",false)})`},
+        {l:"Secondary voltage at load (exact)",v:`${fmt(U2*v.U2r,"V",false)} (${fmt(U2*100,"%",false)})`,b:1},
+        {l:"Regulation, exact (constant-power load)",v:dUex,u:"%",e:0,b:1},{l:"Regulation, IEC 60076-8 formula (at K)",v:dIEC,u:"%",e:0},
+        {l:"Secondary current",v:I2,u:"A"},{l:"Load losses at this load",v:loss,u:"W"},
+        {l:"Deviation from rated secondary voltage",v:(U2-1)*100,u:"%",e:0,b:1}];
+      if(lead&&dUex<0) out.push({l:"Note",v:"Leading load: the secondary voltage rises under load"});
+      out.plot={uR,uX,K,pf:v.pf,E2};
+      return out;
+    }
+  },
+  ex:`<p>1 MVA, 11/0.415 kV, u<sub>k</sub> 5 %, P<sub>k</sub> 10.5 kW (u<sub>R</sub> = 1.05 %, u<sub>X</sub> = 4.89 %). The primary runs at 10.8 kV (98.2 %) and the tap is set to −2.5 %, so the no-load secondary is 98.2/0.975 = <b>100.7 % (418 V)</b>. With 900 kVA at cos φ 0.85 the exact secondary voltage is <b>404.4 V (97.4 %)</b>, a regulation of 3.24 %; the IEC 60076-8 formula gives 3.17 % at K = 0.9 (the exact value is slightly higher because a constant-power load draws more current as the voltage falls). With a leading load of cos φ 0.85 the secondary instead <b>rises to 423.7 V</b> (−1.39 % regulation).</p>`,
+  text:`<p>A transformer behaves like a short cable with impedance u<sub>k</sub>, mostly reactive. The voltage drop under load therefore depends strongly on the power factor: at cos φ = 1 only the small resistive part u<sub>R</sub> acts, while at cos φ 0.8 lagging most of u<sub>X</sub> appears as drop. A leading (capacitive) load — for example an over-compensated capacitor bank or a long lightly loaded cable — makes the secondary voltage <b>rise</b>.</p>
+  <p>The no-load secondary voltage is set by the actual primary voltage and the tap position. Taps are numbered by the HV winding voltage, so a negative tap raises the secondary. The exact phasor solution and the IEC 60076-8 formula agree closely at normal loads; the exact solution also handles leading loads, large loads and a constant-power load whose current rises as the voltage falls.</p>`,
+  tips:["Select the tap for light-load and full-load voltages both within limits — see the tap setting calculator for the best tap.","For the total drop to a load, add the cable drop after the transformer (Short Cables calculator) to the transformer regulation.","Large motor starts: use the starting kVA and starting power factor (≈ 0.3) to find the dip at the transformer secondary."]
+},
 {
   id:"protection-coordination", g:"Protection", t:"Overcurrent Protection Coordination",
   kw:"protection coordination selectivity discrimination grading margin inverse time overcurrent relay iec 60255-151 ieee c37.112 tms time dial standard inverse very extremely",
@@ -3259,6 +3428,9 @@ const STDS={
 "generator-capability":[["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated output, power factor and permissible voltage/frequency zones"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","Determining x_d, x_q, x′_d, x″_d"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Generator correction factor K_G and fictitious resistance R_G"],["IEEE C50.13","IEEE Standard for Cylindrical-Rotor 50 Hz and 60 Hz Synchronous Generators Rated 10 MVA and Above","Capability and reactive power requirements"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Loss-of-field, over- and under-excitation protection related to the capability chart"],["ISO 8528-3","Reciprocating internal combustion engine driven alternating current generating sets – Alternating current generators for generating sets","Generator ratings for gensets"]],
 "generator-droop":[["ISO 8528-5","Reciprocating internal combustion engine driven alternating current generating sets – Generating sets","Speed droop, frequency and voltage tolerances for parallel operation"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated operation of generators"],["IEEE 1547","IEEE Standard for Interconnection and Interoperability of Distributed Energy Resources","Frequency and voltage droop response when connected to the grid"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Parallel operation and load sharing requirements on ships"]],
 "generator-stability":[["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X_d, X_q, X′_d, X′_q, X″_d and X″_q are determined"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated values and performance of generators"],["IEC 60146-1-1","Semiconductor converters – General requirements and line commutated converters – Part 1-1: Specification of basic requirements","Commutation, overlap and converter ratings"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","Ship systems, including DC distribution"],["IEC 61000-2-4","Electromagnetic compatibility – Compatibility levels in industrial plants for low-frequency conducted disturbances","Voltage THD limits on the AC side of the rectifier"]],
+"vd-short-cable":[["IEC 60364-5-52","Low-voltage electrical installations – Wiring systems","Informative voltage drop limits (3 % lighting / 5 % other from a public LV supply)"],["IEC 60228","Conductors of insulated cables","Conductor resistance at 20 °C"],["IEC 60287 series","Electric cables – Calculation of the current rating","Conductor temperature at a given current"],["IEC 60038","IEC standard voltages","Supply voltage range at the origin of the installation"],["IEEE 141","IEEE Recommended Practice for Electric Power Distribution for Industrial Plants (Red Book)","Voltage drop calculation methods"]],
+"vd-umbilical":[["ISO 13628-5","Petroleum and natural gas industries – Design and operation of subsea production systems – Subsea umbilicals","Design and qualification of subsea umbilicals"],["IEC 60502-2","Power cables with extruded insulation for rated voltages from 6 kV up to 30 kV","MV cable construction and electrical data"],["IEC 60287 series","Electric cables – Calculation of the current rating","Conductor temperature and losses"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore power system design"],["IEC 60034-25","Rotating electrical machines – AC electrical machines used in power drive systems – Application guide","VFD-fed motors, cable resonances and voltage stress"]],
+"vd-transformer":[["IEC 60076-8","Power transformers – Application guide","Voltage regulation formula"],["IEC 60076-1","Power transformers – General","u_k, losses, tappings and tolerances"],["IEC 60038","IEC standard voltages","Voltage ranges at the supply terminals"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power, and Regulating Transformers","Regulation and impedance in North American practice"]],
 "short-circuit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
 "iec-60909":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The method used in this section"],["IEC TR 60909-1","… Factors for the calculation of short-circuit currents according to IEC 60909-0","Background to c, κ and K<sub>T</sub>"],["IEC TR 60909-2","… Data of electrical equipment for short-circuit current calculations","Typical impedance data for equipment"],["IEC 60909-3","… Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","Earth-fault currents and current through earth"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples to check calculations"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Forces on busbars and thermal effects"],["IEEE 551 / IEEE C37.010","IEEE Violet Book / Application guide for AC high-voltage circuit breakers rated on a symmetrical current basis","North American equivalent methods and breaker application"]],
 "iec-61363":[["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase a.c.","The method used in this section"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","General requirements for ship installations"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Use of short-circuit calculations for protection and selectivity"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore system design requirements"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X″<sub>d</sub>, X′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> are measured"],["IEEE 45.1","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","Shipboard design practice, including fault calculations"]],
@@ -3902,6 +4074,22 @@ const STD_INFO=[
  "—"],
 
 /* ---------- Power system studies ---------- */
+["IEEE 141","IEEE","IEEE Recommended Practice for Electric Power Distribution for Industrial Plants (Red Book)","Y",
+ "Classic guide to industrial power distribution: system planning, voltage considerations, short circuits, grounding and power factor.",
+ "Voltage drop calculation and permissible voltage ranges|Effects of voltage variation on equipment|Motor starting and voltage dips",
+ "Being replaced by the IEEE 3000 series, but its voltage drop chapter is still a widely used reference."],
+["ISO 13628-5","ISO","Petroleum and natural gas industries – Design and operation of subsea production systems – Part 5: Subsea umbilicals","O",
+ "Requirements for the design, materials, manufacture, testing and installation of subsea umbilicals, including power cores.",
+ "Electrical requirements for power and signal cores|Qualification and factory acceptance tests|Design for installation loads and service life",
+ "Also published as API 17E; the electrical data (R′, L′, C′) for voltage drop come from the umbilical supplier's datasheet."],
+["IEC 60502-2","IEC","Power cables with extruded insulation and their accessories for rated voltages from 1 kV up to 30 kV – Part 2: Cables for rated voltages from 6 kV up to 30 kV","C",
+ "Construction, dimensions and test requirements for MV power cables with extruded insulation.",
+ "Insulation thicknesses and screen requirements|Routine, sample and type tests|Rated voltages U0/U (Um)",
+ "The cable datasheet gives the capacitance and inductance per km needed for long-cable calculations."],
+["IEC 60034-25","IEC","Rotating electrical machines – Part 25: AC electrical machines used in power drive systems – Application guide","M",
+ "Guidance on the interaction of converters, cables and motors in variable-speed drives.",
+ "Voltage stress at the motor terminals from fast switching and long cables|Bearing currents and their mitigation|Derating for converter supply",
+ "Long cables between a VFD and its motor raise the terminal voltage peaks — check against the motor's insulation capability."],
 ["IEEE 3002.2","IEEE","IEEE Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems","Y",
  "How to perform load flow studies: modelling, solution methods and evaluation.",
  "Bus types (slack, PV, PQ) and solution methods (Gauss–Seidel, Newton–Raphson, sweep)|Modelling of transformers with taps, cables and loads|Voltage and loading criteria",
@@ -4912,6 +5100,43 @@ FIGS["generator-stability"]={
       hl,pts:[[0,p.S,`datasheet S = ${p.S.toFixed(3)}`]]},"How the criterion changes within the datasheet tolerances of X′_d and X′_q.");}
 };
 
+FIGS["vd-short-cable"]={
+  fig:(()=>{const O=[80,150], Ur=[300,150], a=-28*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a);
+    const IR=[Ur[0]+70*ca, Ur[1]-70*sa], b=a+Math.PI/2, US=[IR[0]+100*Math.cos(b), IR[1]-100*Math.sin(b)];
+    return FIG(520,240,T(20,24,"Phasor diagram per phase (lagging load)","ts m","start")+
+      AR(O[0],O[1],Ur[0],Ur[1],0)+T(Ur[0]-6,Ur[1]+20,"U_r","tb","end")+
+      AR(Ur[0],Ur[1],IR[0],IR[1],1)+T((Ur[0]+IR[0])/2-2,(Ur[1]+IR[1])/2+20,"I·R","ts ta","middle")+
+      AR(IR[0],IR[1],US[0],US[1],1)+T((IR[0]+US[0])/2+8,(IR[1]+US[1])/2+4,"jI·X","ts ta","start")+
+      AR(O[0],O[1],US[0],US[1],0)+T(US[0]-8,US[1]-6,"U_s","tb","end")+
+      P(`M${Ur[0]} ${Ur[1]}H${US[0]+16}`,"dash m")+P(`M${US[0]} ${US[1]}V${Ur[1]}`,"dash m")+T((Ur[0]+US[0])/2,Ur[1]-6,"a","ts")+T(US[0]+8,(US[1]+Ur[1])/2,"b","ts","start")+
+      AR(O[0],O[1],O[0]+120*ca,O[1]-120*sa,0)+T(O[0]+128*ca,O[1]-128*sa+6,"I","ts","start")+
+      `<path class="w thin" d="M${O[0]+50} ${O[1]}A50 50 0 0 1 ${O[0]+50*ca} ${O[1]-50*sa}"/>`+T(O[0]+58,O[1]+18,"φ","ts","start")+
+      T(420,40,"U_s² = (U_r + a)² + b²","tm","start")+T(420,62,"approx.: ΔU ≈ a","ts m","start")+T(420,80,"(I·R ∥ I,  jI·X ⟂ I)","ts m","start"),
+      "The sending voltage is the load voltage plus I·R (in line with the current) and jI·X (at right angles to it). The approximate formula keeps only the in-phase part a.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["Sending end",p.U,"V"],["Load (exact)",p.Ur,"V",1],[`Minimum (−${p.lim} %)`,p.U*(1-p.lim/100),"V"]],`Voltage at the load compared with the permitted minimum. Maximum length for ${p.lim} %: ${fmt(p.Lmax,"m",false)}.`);}
+};
+FIGS["vd-umbilical"]={
+  fig:FIG(520,200,`<rect class="w bg" x="20" y="60" width="70" height="60" rx="4"/>`+T(55,95,"topside","ts")+P("M90 90H110")+
+    [0,1,2,3].map(k=>{const x=110+k*80; return RH(x+20,90)+`<path class="w" d="M${x+40} 90c4-10 10-10 10 0c0-10 10-10 10 0"/>`+P(`M${x+60} 90H${x+80}`)+P(`M${x+80} 90V112M${x+72} 112H${x+88}M${x+72} 118H${x+88}M${x+80} 118V140`)+GND(x+80,140);}).join("")+
+    `<rect class="w bg" x="440" y="60" width="64" height="60" rx="4"/>`+T(472,95,"subsea","ts")+T(270,40,"R′, L′ in series · C′ to screen — distributed along ℓ","ts ta")+T(270,182,"exact model: ABCD equations with γ and Z_c","ts m"),
+    "A long cable is a chain of many small R–L sections with capacitance to the screen; the exact solution uses the transmission-line equations."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const lo=Math.min(p.prof(p.len),p.Us*(1-p.lim/100))*0.98, hi=Math.max(p.prof0(0),p.Us*(1+p.lim/100))*1.01;
+    // x measured from the topside: distance from receiving end = len − x
+    return XYPLOT({x:[0,p.len],y:[lo/1000,hi/1000],xl:"distance from topside (km)",yl:"voltage (kV, line-line)",yf:z=>z.toFixed(1),
+      curves:[[x=>p.prof(p.len-x)/1000,"a thick2","full load"],[x=>p.prof0(p.len-x)/1000,"thick2","no load"]],hl:[[p.Us*(1-p.lim/100)/1000,`−${p.lim} %`],[p.Us*(1+p.lim/100)/1000,`+${p.lim} %`]]},
+      "Voltage along the umbilical at full load and at no load (Ferranti rise).");}
+};
+FIGS["vd-transformer"]={
+  fig:FIG(520,180,`<circle class="w bg" cx="30" cy="70" r="4"/>`+T(30,52,"U_1","ts m")+P("M34 70H70")+`<circle class="w" cx="92" cy="70" r="22"/><circle class="w" cx="116" cy="70" r="22"/>`+T(104,112,"tap t","ts ta")+P("M138 70H180")+RH(200,70)+T(200,54,"u_R","ts ta")+P("M220 70H240")+`<path class="w" d="M240 70c5-12 12-12 12 0c0-12 12-12 12 0c0-12 12-12 12 0"/>`+T(258,54,"u_X","ts ta")+P("M276 70H340")+
+    `<circle class="w bg" cx="344" cy="70" r="4"/>`+T(344,52,"U_2","ts m")+P("M348 70H400V86")+`<rect class="w bg" x="388" y="86" width="24" height="40"/>`+T(424,110,"load S, cos φ","ts","start")+T(200,150,"E_2 = U_1/U_r1 /(1 + t)   →   U_2 = E_2 − drop in u_R + j u_X","ts m"),
+    "The ideal transformer with its tap sets the no-load voltage E₂; the short-circuit impedance causes the drop under load."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const reg=(K,pf)=>{const sn=(pf<0?-1:1)*Math.sqrt(1-pf*pf), c=Math.abs(pf); return K*(p.uR*c+p.uX*sn)+K*K*(p.uX*c-p.uR*sn)**2/200;};
+    const V=(K,pf)=>p.E2*(100-reg(K,pf));
+    return XYPLOT({x:[0,1.25],y:[Math.min(V(1.25,0.8),V(1.25,p.pf))-1,Math.max(V(1.25,-0.8),V(0,1))+1],xl:"load factor K = S / S_r",yl:"secondary voltage (% of rated)",xf:z=>z.toFixed(1),yf:z=>z.toFixed(0),
+      curves:[[K=>V(K,0.8),"a thick2","0.8 lagging"],[K=>V(K,1),"thick2","cos φ = 1"],[K=>V(K,-0.8),"dash","0.8 leading"]],hl:[[100,"rated"]],pts:[[p.K,V(p.K,p.pf),"your load"]]},
+      "Secondary voltage against load for lagging, unity and leading power factor (IEC 60076-8 formula, with your primary voltage and tap).");}
+};
+
 /* ---- Motor starting engine & figures ---- */
 function motorStart(v){
   const U=v.U, In=v.P/(SQ3*U*v.eta*v.pf), ILR=v.klr*In, SLR=SQ3*U*ILR;
@@ -5050,6 +5275,7 @@ const CAT_INFO={
   "AC Circuits":"Reactance, impedance, active/reactive/apparent power and power factor correction in single-phase AC.",
   "Three-Phase":"Power in balanced three-phase systems, star and delta connections, and transformer ratios.",
   "Installation & Cables":"Voltage drop, cable sizing, current-carrying capacity with derating, short-circuit withstand and automatic disconnection.",
+  "Voltage Drop":"Voltage at the load for short cables (exact and approximate), long subsea umbilicals with capacitance, and transformers at any power factor.",
   "Protection":"Overcurrent protection coordination: grading inverse-time relays so the device nearest the fault trips first.",
   "Short-Circuit Calculations":"Fault currents to IEC 60909 for utility-fed systems and IEC 61363 for ships and offshore units.",
   "Arc Flash":"Incident energy and arc flash boundaries with IEEE 1584-2018, the Lee method and the Doughty–Neal–Floyd method.",
@@ -5103,7 +5329,7 @@ const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
 const ICON={"Base":"Ω","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Installation & Cables":"mm²","Protection":"t&gt;",
   "Short-Circuit Calculations":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Load Flow":"P,Q","Equipment":"T","Generators":"G","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
+  "Load Flow":"P,Q","Voltage Drop":"ΔU","Equipment":"T","Generators":"G","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
