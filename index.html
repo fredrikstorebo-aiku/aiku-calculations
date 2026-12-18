@@ -366,6 +366,36 @@ th{color:var(--text)}
 textarea.notes{border-radius:0}
 [data-theme="dark"] textarea.notes{border-radius:8px}
 .printhead{display:none}
+/* Standards library */
+a.stdlink{font-weight:700;color:var(--text);text-decoration:none;border-bottom:2px solid var(--accent);white-space:nowrap}
+a.stdlink:hover{color:var(--accent)}
+.stats a.statlink{border-left:3px solid var(--accent);padding:0 18px 0 14px;margin-right:12px;color:var(--muted);font-size:.84rem;line-height:1.25;text-decoration:none}
+.stats a.statlink:hover b{color:var(--accent)}
+.stdtools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:18px 0 6px}
+.stdtools .inp{flex:1 1 280px}
+.stdtools input{font-family:var(--sans)}
+.stdchips{display:flex;flex-wrap:wrap;gap:6px}
+.stdchips button{border:1px solid var(--edge);background:transparent;color:var(--text);padding:5px 10px;font:600 .78rem/1 var(--sans);cursor:pointer}
+.stdchips button.on{background:var(--text);color:var(--bg)}
+[data-theme="dark"] .stdchips button{border-color:var(--line);border-radius:20px}
+[data-theme="dark"] .stdchips button.on{background:var(--soft-accent);color:var(--accent);border-color:var(--accent)}
+.stdcard{border:1px solid var(--edge);border-left:4px solid var(--accent);padding:16px 20px;margin:14px 0;background:var(--panel);scroll-margin-top:calc(var(--hh) + 16px);transition:box-shadow .3s}
+[data-theme="dark"] .stdcard{border-color:var(--line);border-left-color:var(--accent);border-radius:10px;background:rgba(17,26,44,.85)}
+.stdcard.flash{box-shadow:0 0 0 3px var(--accent)}
+.stdcard .shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.stdcard .scode{font:700 1.08rem/1.2 var(--mono);color:var(--accent)}
+.stdcard .sbody{font:700 .7rem/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line);padding:4px 7px;color:var(--muted)}
+.stdcard h3{margin:.35em 0 .5em;font-size:1rem;line-height:1.35}
+.stdcard p{margin:.4em 0}
+.stdcard .skeys b,.stdcard .sused b{display:block;font-size:.7rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+.stdcard ul{margin:0;padding-left:1.2em}
+.stdcard li{margin:2px 0}
+.stdcard .snote{background:var(--soft);padding:8px 12px;border-left:3px solid var(--line)}
+.stdcard .sused a{display:inline-block;margin:2px 6px 2px 0;padding:3px 9px;border:1px solid var(--line);font-size:.82rem;text-decoration:none;color:var(--text)}
+.stdcard .sused a:hover{border-color:var(--accent);color:var(--accent)}
+[data-theme="dark"] .stdcard .sused a{border-radius:20px}
+.stdgrp h2 .small{font-weight:400;letter-spacing:0;text-transform:none}
+nav .stdnav{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
 nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .ni>span,.ico>span{display:inline-flex;align-items:baseline;white-space:nowrap}
 .ni svg,.ico svg{display:block}
@@ -2639,7 +2669,7 @@ const STDS={
 "voltage-drop":[["IEC 60364-5-52","Low-voltage electrical installations – Selection and erection of electrical equipment – Wiring systems","Annex G gives voltage drop guidance and typical limits"],["IEC 60038","IEC standard voltages","Supply voltage tolerances that the voltage drop must stay within"],["IEC 60228","Conductors of insulated cables","Conductor resistance values"],["IEEE 3002.2","IEEE Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems","Network voltage drop and load-flow studies"]],
 "cable-size":[["IEC 60364-5-52","Low-voltage electrical installations – Wiring systems","Current-carrying capacity, derating factors and voltage drop"],["IEC 60364-4-43","Low-voltage electrical installations – Protection against overcurrent","Coordination between cable and protective device"],["IEC 60287 series","Electric cables – Calculation of the current rating","Detailed ampacity calculations"],["IEC 60949","Calculation of thermally permissible short-circuit currents, taking into account non-adiabatic heating effects","Short-circuit withstand of the cable"],["IEEE 835","IEEE Standard Power Cable Ampacity Tables","Ampacity tables for many installation conditions"]],
 "cable-ampacity":[["IEC 60364-5-52","Low-voltage electrical installations – Selection and erection of electrical equipment – Wiring systems","Current-carrying capacity tables and correction factors"],["IEC 60364-4-43","Low-voltage electrical installations – Protection for safety – Protection against overcurrent","I_B ≤ I_n ≤ I_z and I₂ ≤ 1.45 · I_z"],["IEC 60287 series","Electric cables – Calculation of the current rating","Ampacity by calculation for any installation"],["IEC 60898-1 / IEC 60269-1","Circuit-breakers for household and similar installations / Low-voltage fuses – General requirements","Conventional tripping and fusing currents (I₂)"],["IEEE 835","IEEE Standard Power Cable Ampacity Tables","Ampacity tables for many installation conditions"]],
-"cable-adiabatic":[["IEC 60364-4-43","Low-voltage electrical installations – Protection against overcurrent","Requirement that faults are interrupted before conductors reach their limit temperature"],["IEC 60364-5-54","Low-voltage electrical installations – Earthing arrangements and protective conductors","k factors and sizing of protective conductors"],["IEC 60949","Calculation of thermally permissible short-circuit currents, taking into account non-adiabatic heating effects","Derivation of k and non-adiabatic corrections"],["IEC 60724","Short-circuit temperature limits of electric cables with rated voltages up to 30 kV","Permitted final temperatures θ_f"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Thermal effects of short-circuit currents"]],
+"cable-adiabatic":[["IEC 60364-4-43","Low-voltage electrical installations – Protection against overcurrent","Requirement that faults are interrupted before conductors reach their limit temperature"],["IEC 60364-5-54","Low-voltage electrical installations – Earthing arrangements and protective conductors","k factors and sizing of protective conductors"],["IEC 60949","Calculation of thermally permissible short-circuit currents, taking into account non-adiabatic heating effects","Derivation of k and non-adiabatic corrections"],["IEC 60724","Short-circuit temperature limits of electric cables with rated voltages of 1 kV and 3 kV","Permitted final temperatures θ_f"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Thermal effects of short-circuit currents"]],
 "loop-impedance":[["IEC 60364-4-41","Low-voltage electrical installations – Protection for safety – Protection against electric shock","Automatic disconnection, Zs · Ia ≤ U0 and maximum disconnection times"],["IEC 60364-6","Low-voltage electrical installations – Verification","Measuring earth fault loop impedance at commissioning"],["IEC 60898-1","Circuit-breakers for overcurrent protection for household and similar installations","Instantaneous tripping ranges of type B, C and D"],["IEC 60269-1","Low-voltage fuses – General requirements","Time–current characteristics of fuses"],["IEC 61008 / IEC 61009","Residual current operated circuit-breakers (RCCB / RCBO)","RCD protection when loop impedance is too high"],["IEC 61557-3","Electrical safety in low voltage distribution systems – Loop impedance","Loop impedance test instruments"]],
 "protection-coordination":[["IEC 60255-151","Measuring relays and protection equipment – Functional requirements for over/under current protection","Standard inverse-time curve equations and constants"],["IEEE C37.112","IEEE Standard for Inverse-Time Characteristics Equations for Overcurrent Relays","IEEE curve equations and constants"],["IEEE 242","IEEE Recommended Practice for Protection and Coordination of Industrial and Commercial Power Systems (Buff Book)","Coordination principles and margins"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Selectivity between circuit-breakers (Annex A)"],["IEC 60269-1","Low-voltage fuses – General requirements","Fuse time–current characteristics and selectivity"]],
 "per-unit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Impedances of network feeders, transformers and lines"],["IEEE 399","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Per-unit system and system modelling"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems (Violet Book)","Per-unit and hand methods for short-circuit studies"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","Modern replacement of the Violet Book material"]],
@@ -2676,6 +2706,670 @@ const STDS={
 "battery":[["IEC 62619","Secondary lithium cells and batteries for use in industrial applications – Safety requirements","Safety of lithium battery systems"],["IEC 60896-21/-22","Stationary lead-acid batteries – Valve regulated types – Test methods / Requirements","Capacity and performance of VRLA batteries"],["IEC 61427-1","Secondary cells and batteries for renewable energy storage – Photovoltaic off-grid application","Batteries for solar and off-grid systems"],["IEEE 485","IEEE Recommended Practice for Sizing Lead-Acid Batteries for Stationary Applications","Detailed sizing with duty cycles, temperature and ageing"],["IEEE 1115","IEEE Recommended Practice for Sizing Nickel-Cadmium Batteries for Stationary Applications","Sizing NiCd batteries"]],
 "reference":[["IEC 60062","Marking codes for resistors and capacitors","The colour code and letter/number codes"],["IEC 60063","Preferred number series for resistors and capacitors","E-series values"],["IEC 80000-6","Quantities and units – Electromagnetism","SI units and symbols"],["IEC 60027-1","Letter symbols to be used in electrical technology – General","Quantity symbols"],["IEC 60617","Graphical symbols for diagrams","Circuit symbols used on this site"],["IEEE 315","Graphic Symbols for Electrical and Electronics Diagrams","North American circuit symbols"],["IEEE 260.1","IEEE Standard Letter Symbols for Units of Measurement","Unit symbols"]]
 };
+/* =====================================================================
+   STANDARDS LIBRARY — one entry per standard referenced on the site.
+   [code, body, full title, topic, scope, "key point|key point|…", practical note]
+   ===================================================================== */
+const STD_TOPICS={F:"Fundamentals, units & symbols",I:"Low-voltage installations",C:"Cables & conductors",P:"Protection & switchgear",S:"Short-circuit currents",A:"Arc flash & electrical safety",Q:"Power quality & EMC",G:"Grounding & earthing",M:"Motors, generators & drives",T:"Transformers & reactors",K:"Capacitors & harmonic filters",B:"Batteries & DC systems",R:"Renewables & EV charging",Y:"Power system studies",E:"Energy efficiency & metering",O:"Ships & offshore"};
+const STD_INFO=[
+/* ---------- Fundamentals, units & symbols ---------- */
+["IEC 60050-131","IEC","International Electrotechnical Vocabulary (IEV) – Part 131: Circuit theory","F",
+ "Defines the basic terms of electric circuit theory used across all IEC standards: voltage, current, resistance, impedance, admittance, active, reactive and apparent power, power factor and the elements of networks.",
+ "Gives one agreed meaning for each term, in several languages|Defines sign conventions for reactive power and the reference directions of voltage and current|Freely searchable online as Electropedia (electropedia.org)",
+ "Use it when a contract, specification or report needs an unambiguous definition — for example the difference between ‘power factor’ and ‘displacement factor’ (cos φ)."],
+["IEC 60027-1","IEC","Letter symbols to be used in electrical technology – Part 1: General","F",
+ "Specifies the letter symbols for quantities and units in electrical engineering and the rules for writing them: italic quantity symbols, upright units, subscripts and how complex quantities are marked.",
+ "Standard symbols such as U for voltage, I for current, Z for impedance, P/Q/S for powers|Rules for subscripts and for distinguishing rms, peak and instantaneous values|Companion to the ISO/IEC 80000 series on quantities and units",
+ "The symbols used throughout this site follow this standard and IEC 80000-6, which is why voltage is written U rather than V in the power-system sections."],
+["IEC 80000-6","ISO/IEC","Quantities and units – Part 6: Electromagnetism","F",
+ "Defines the quantities and SI units of electromagnetism — charge, current, voltage, field strength, flux, inductance, capacitance, resistance, power — with their names, symbols and defining equations.",
+ "Official definitions of the SI electrical units (ampere, volt, ohm, farad, henry, tesla…)|Recommended symbols and the equations that link the quantities|Part of the international system of quantities (ISQ)",
+ "The reference when you need to confirm a unit or a definition, e.g. that the unit of reactive power var is a special name for V·A."],
+["IEEE 260.1","IEEE","IEEE Standard Letter Symbols for Units of Measurement (SI units, customary inch-pound units and certain other units)","F",
+ "Lists the letter symbols for units of measurement used in IEEE publications, covering SI units, customary inch-pound units and some other units in common engineering use.",
+ "Symbols and spelling for SI and US customary units|Rules for prefixes, products and quotients of units|Used together with IEEE/ASTM SI 10 for metric practice",
+ "Relevant mainly when reading or writing North American documentation that mixes SI and inch-pound units."],
+["IEC 60617","IEC","Graphical symbols for diagrams","F",
+ "A database of the standard graphical symbols for electrotechnical diagrams: conductors, switches, protective devices, machines, transformers, measuring instruments and many more.",
+ "Several thousand symbols, maintained as an online database|Used for circuit diagrams, single-line diagrams and installation drawings|Equivalent European adoption as EN 60617",
+ "The diagrams on this site use simplified symbols in the IEC 60617 style; for formal drawings use the database symbols."],
+["IEEE 315","IEEE","Graphic Symbols for Electrical and Electronics Diagrams","F",
+ "The American standard for graphic symbols on electrical and electronic diagrams, including reference designations (class designation letters).",
+ "Symbols for components, devices and single-line diagrams|Common in North American drawings; differs from IEC 60617 for resistors, switches and some machines|Includes reference designation letters",
+ "If a drawing shows a zig-zag resistor and a circle-with-arc switch symbol, it is probably IEEE 315 style rather than IEC 60617."],
+["IEC 60038","IEC","IEC standard voltages","F",
+ "Lists the standard nominal voltages for AC and DC systems, from low-voltage installations up to transmission systems, together with the voltage ranges at the supply terminals.",
+ "Nominal LV system voltage 230/400 V (50 Hz) and 120/208–277/480 V (60 Hz)|Supply voltage range normally ±10 % of the nominal voltage at the supply terminals|Preferred MV and HV system voltages and the highest voltages for equipment",
+ "Use the IEC 60038 nominal voltage (e.g. 400 V, not 415 V or 380 V) as the starting point for calculations; the voltage factor c in IEC 60909 is defined relative to it."],
+["IEC 60028","IEC","International standard of resistance for copper","F",
+ "Defines the reference resistivity of annealed copper (the International Annealed Copper Standard): 1/58 Ω·mm²/m = 0.017241 Ω·mm²/m at 20 °C, with temperature coefficient 0.00393 /K.",
+ "Reference resistivity 0.017241 Ω·mm²/m at 20 °C (100 % IACS)|Temperature coefficient of resistance 0.00393 /K at 20 °C|Basis for the conductivity of copper conductors in cable standards",
+ "This site uses these values (0.0172 Ω·mm²/m, α = 0.00393 /K). Real stranded cables may have slightly higher resistance — see IEC 60228."],
+["IEC 60062","IEC","Marking codes for resistors and capacitors","F",
+ "Specifies the colour codes and letter/digit codes used to mark the value and tolerance of resistors and capacitors.",
+ "Colour bands for value, multiplier, tolerance and temperature coefficient|The RKM code, e.g. 4K7 = 4.7 kΩ, 2R2 = 2.2 Ω|Letter codes for tolerance (F = 1 %, J = 5 % …)",
+ "The input fields on this site accept the RKM style (4k7, 10µ) for convenience."],
+["IEC 60063","IEC","Preferred number series for resistors and capacitors","F",
+ "Defines the E-series of preferred values (E3, E6, E12, E24, E48, E96, E192) so that, for a given tolerance, the available values cover the range evenly.",
+ "E12: 1.0 1.2 1.5 1.8 2.2 2.7 3.3 3.9 4.7 5.6 6.8 8.2 (10 % tolerance)|E24 for 5 %, E96 for 1 % parts|Each value is about 10^(1/n) times the previous one",
+ "The voltage divider calculator can pick the nearest E-series value — use E24 for ordinary 5 % resistors."],
+["IEC 60115-1","IEC","Fixed resistors for use in electronic equipment – Part 1: Generic specification","F",
+ "The generic specification for fixed resistors: terms, preferred ratings, test methods and quality assessment procedures.",
+ "Definitions of rated power, rated voltage and limiting element voltage|Climatic and endurance tests|Temperature coefficient and stability requirements",
+ "Check both the power rating and the limiting element voltage — a small resistor can be overstressed by voltage long before it reaches its power rating."],
+["IEC 60384-1","IEC","Fixed capacitors for use in electronic equipment – Part 1: Generic specification","F",
+ "The generic specification for fixed capacitors in electronic equipment: terms, ratings, test methods and quality assessment.",
+ "Rated voltage, category voltage and temperature range|Tests for capacitance, tangent of loss angle, insulation resistance and endurance|Sectional specifications cover each dielectric type",
+ "For electrolytic capacitors the rated voltage falls at higher temperature (category voltage) — derate accordingly."],
+["IEEE 1459","IEEE","IEEE Standard Definitions for the Measurement of Electric Power Quantities Under Sinusoidal, Nonsinusoidal, Balanced, or Unbalanced Conditions","F",
+ "Gives consistent definitions of active, reactive and apparent power and power factor when voltages and currents are distorted or unbalanced, where the classic sinusoidal definitions are no longer sufficient.",
+ "Separates fundamental (P1, Q1, S1) and non-fundamental power components|Defines effective apparent power Se for three-phase unbalanced systems|Distinguishes displacement power factor (cos φ1) from true power factor P/S",
+ "With harmonics present, true power factor is lower than cos φ: a drive can have cos φ1 ≈ 0.95 but a true power factor of 0.7."],
+
+/* ---------- Low-voltage installations ---------- */
+["IEC 60364-1","IEC","Low-voltage electrical installations – Part 1: Fundamental principles, assessment of general characteristics, definitions","I",
+ "The first part of the international wiring rules for installations up to 1000 V AC / 1500 V DC. It sets out the fundamental safety principles, defines the earthing systems (TN, TT, IT) and how to assess the characteristics of an installation.",
+ "Defines the system earthing types TN-S, TN-C, TN-C-S, TT and IT|Principles of protection against shock, thermal effects, overcurrent and overvoltage|Basis for national wiring rules such as NEK 400 (Norway), BS 7671 and HD 60364",
+ "In Norway the IEC 60364 series is implemented as NEK 400, which adds national requirements — always check the national version."],
+["IEC 60364-4-41","IEC","Low-voltage electrical installations – Part 4-41: Protection for safety – Protection against electric shock","I",
+ "Specifies how to protect people against electric shock, including automatic disconnection of supply in TN, TT and IT systems, double insulation, electrical separation and SELV/PELV.",
+ "Condition for automatic disconnection in TN systems: Zs · Ia ≤ U0|Maximum disconnection times, e.g. 0.4 s for final circuits at 230 V in TN systems and 5 s for distribution circuits (check the edition for the current-rating limits)|Additional protection by 30 mA RCDs for socket-outlets and mobile equipment",
+ "Used directly by the earth fault loop calculator: the maximum Zs for a B, C or D breaker comes from Ia = 5, 10 or 20 × In."],
+["IEC 60364-4-43","IEC","Low-voltage electrical installations – Part 4-43: Protection for safety – Protection against overcurrent","I",
+ "Requires every circuit to be protected against overload and short circuit, and gives the coordination conditions between the cable and its protective device.",
+ "Overload coordination: IB ≤ In ≤ Iz and I2 ≤ 1.45 · Iz|Short-circuit protection must clear the fault before the conductor reaches its limit temperature (k²S² ≥ I²t)|Rules for where protective devices may be placed and when overload protection may be omitted",
+ "Both the ampacity and the adiabatic calculators on this site implement the checks of this part."],
+["IEC 60364-5-52","IEC","Low-voltage electrical installations – Part 5-52: Selection and erection of electrical equipment – Wiring systems","C",
+ "Covers the selection and erection of cables and wiring systems, including the tables of current-carrying capacity, correction factors and voltage drop guidance.",
+ "Reference installation methods (A1, A2, B1, B2, C, D, E, F, G)|Tables of current-carrying capacity for PVC and XLPE/EPR cables|Correction factors for ambient temperature, soil thermal resistivity and grouping|Informative voltage drop limits (e.g. 3 % lighting, 5 % other uses for installations supplied from a public LV network)",
+ "The temperature correction formula kθ = √((θmax − θamb)/(θmax − θref)) used on this site reproduces the tabulated factors of this part."],
+["IEC 60364-5-54","IEC","Low-voltage electrical installations – Part 5-54: Selection and erection of electrical equipment – Earthing arrangements and protective conductors","G",
+ "Requirements for earth electrodes, earthing conductors, protective conductors (PE), PEN conductors and protective bonding conductors.",
+ "Minimum sizes of protective conductors, by table or by the adiabatic equation S = √(I²t)/k|k values for different conductor materials and insulations (Annex A)|Types and minimum dimensions of earth electrodes",
+ "The k factors in the cable short-circuit withstand calculator come from this part and IEC 60949."],
+["IEC 60364-6","IEC","Low-voltage electrical installations – Part 6: Verification","I",
+ "Specifies the initial and periodic verification of installations: inspection and the tests to perform before an installation is put into service.",
+ "Continuity of protective conductors, insulation resistance, polarity|Measurement of earth fault loop impedance and earth electrode resistance|Testing RCDs and checking voltage drop",
+ "Measured loop impedance at commissioning should be compared with the calculated maximum Zs — remember the measured value is at ambient temperature, not the hot conductor temperature."],
+["IEC 60364-7-712","IEC","Low-voltage electrical installations – Part 7-712: Requirements for special installations or locations – Solar photovoltaic (PV) power supply systems","R",
+ "Additional installation requirements for PV systems: protection against shock and fire on the DC side, cable selection, isolation, earthing and labelling.",
+ "Protection on the DC side where conventional overcurrent protection may not operate|Requirements for DC isolators and switch-disconnectors|Signs and labels for PV installations",
+ "Use with IEC 62548-1, which covers the design of the PV array itself."],
+["IEC 60364-7-722","IEC","Low-voltage electrical installations – Part 7-722: Requirements for special installations or locations – Supplies for electric vehicles","R",
+ "Additional requirements for circuits supplying electric vehicle charging: dedicated circuits, RCD types, overcurrent protection and the demand factor to assume.",
+ "Each charging point shall be supplied by its own final circuit|RCD at least type A plus 6 mA DC detection, or type B|All charging points are assumed to be used simultaneously unless load control limits the total",
+ "This is why the EV charging calculator defaults to a demand factor of 1."],
+["IEC 61439-1","IEC","Low-voltage switchgear and controlgear assemblies – Part 1: General rules","P",
+ "The general rules for LV switchboards and distribution boards: design verification, routine verification and the ratings the assembly manufacturer must declare.",
+ "Rated short-time withstand current Icw and peak withstand current Ipk|Temperature-rise verification and rated diversity factor|Design verification by test, calculation or design rules",
+ "The busbar force calculator gives a quick check, but the assembly's verified Icw/Ipk rating from the manufacturer is what counts."],
+["IEC TR 61641","IEC","Enclosed low-voltage switchgear and controlgear assemblies – Guide for testing under conditions of arcing due to internal fault","A",
+ "Describes a test to assess how an LV assembly protects people and the assembly when an internal arc occurs.",
+ "Seven criteria for personnel protection (doors stay closed, no burning of indicators…)|Arcing classes for personnel protection and for assembly protection|Test conditions with indicators at defined distances",
+ "Arc-resistant LV switchgear tested to this guide reduces the risk with doors closed, but not during work with doors open."],
+
+/* ---------- Cables & conductors ---------- */
+["IEC 60228","IEC","Conductors of insulated cables","C",
+ "Specifies the nominal cross-sections (0.5 to 3500 mm²), classes and maximum DC resistance at 20 °C of copper and aluminium conductors in cables.",
+ "Classes 1 (solid), 2 (stranded), 5 (flexible) and 6 (extra-flexible)|Maximum resistance at 20 °C per size, e.g. 240 mm² Cu class 2: 0.0754 Ω/km|The nominal cross-section is defined electrically, not geometrically",
+ "Tabulated maximum resistances are 3–5 % higher than ρ·L/A with ideal resistivity; for precise voltage drop or loop impedance use the IEC 60228 value."],
+["IEC 60287","IEC","Electric cables – Calculation of the current rating (IEC 60287 series)","C",
+ "The method for calculating the continuous current rating of cables from their losses and the thermal resistances between conductor and surroundings. Part 1-1 covers losses and the current rating equations, Part 2-1 thermal resistances, Part 3 operating conditions.",
+ "Current rating from conductor, dielectric, sheath and armour losses|Thermal resistances of insulation, bedding, sheath and surroundings (soil, air, duct)|Covers all voltages, buried, in ducts or in air",
+ "Use when the installation does not match the reference methods of IEC 60364-5-52, e.g. long MV cable routes or unusual soil conditions."],
+["IEC 60724","IEC","Short-circuit temperature limits of electric cables with rated voltages of 1 kV and 3 kV","C",
+ "Gives the maximum conductor temperatures allowed during a short circuit for cables of 1 kV and 3 kV, depending on the insulation material.",
+ "PVC: 160 °C (≤ 300 mm²) or 140 °C (> 300 mm²)|XLPE and EPR: 250 °C|Assumes short-circuit duration up to 5 s",
+ "These final temperatures θf are the options in the cable short-circuit withstand calculator."],
+["IEC 60949","IEC","Calculation of thermally permissible short-circuit currents, taking into account non-adiabatic heating effects","C",
+ "Calculates the permissible short-circuit current of cable conductors and screens, first adiabatically and then with a correction for heat lost to the surrounding materials.",
+ "Adiabatic equation I²t = K²S² ln((θf + β)/(θi + β))|Material constants K and β for copper (226, 234.5) and aluminium (148, 228)|Non-adiabatic factor ε that increases the permissible current for long durations or thin screens",
+ "The k factor on this site is computed from these constants — e.g. 115 for copper/PVC (70 → 160 °C) and 143 for copper/XLPE (90 → 250 °C)."],
+["IEEE 835","IEEE","IEEE Standard Power Cable Ampacity Tables","C",
+ "Extensive ampacity tables for power cables in many installation conditions, based on the Neher–McGrath method.",
+ "Tables for cables in air, in duct banks and directly buried|Different conductor temperatures, ambient temperatures and soil thermal resistivities|Covers low, medium and high voltage cables",
+ "The North American counterpart to the IEC tables; values are not interchangeable because the reference conditions differ."],
+["IEC TR 61597","IEC","Overhead electrical conductors – Calculation methods for stranded bare conductors","C",
+ "Gives calculation methods for the properties of bare stranded overhead conductors: resistance, current rating and mechanical behaviour.",
+ "DC and AC resistance including skin effect|Steady-state thermal rating from solar heating, convection and radiation|Sag and tension calculations",
+ "Useful for the line parameters needed in the load flow calculators when using overhead lines."],
+
+/* ---------- Protection & switchgear ---------- */
+["IEC 60898-1","IEC","Electrical accessories – Circuit-breakers for overcurrent protection for household and similar installations – Part 1: Circuit-breakers for AC operation","P",
+ "The product standard for miniature circuit-breakers (MCBs) used by non-skilled people, up to 125 A and 25 kA.",
+ "Instantaneous tripping types B (3–5 In), C (5–10 In) and D (10–20 In)|Conventional non-tripping current 1.13 In and tripping current 1.45 In|Rated short-circuit capacity Icn (e.g. 6 kA, 10 kA)",
+ "For disconnection-time checks use the upper limit of the instantaneous range: 5, 10 or 20 × In."],
+["IEC 60269-1","IEC","Low-voltage fuses – Part 1: General requirements","P",
+ "General requirements for LV fuses: ratings, time–current characteristics, breaking capacity and the conventional fusing currents.",
+ "Utilisation categories such as gG (general purpose) and aM (motor back-up)|Conventional fusing current I2 = 1.6 In for most gG fuses|Gates for time–current characteristics and I²t values for selectivity",
+ "Because I2 = 1.6 In for gG fuses, the overload check I2 ≤ 1.45 Iz is stricter for fuses than for MCBs."],
+["IEC 61008-1","IEC","Residual current operated circuit-breakers without integral overcurrent protection for household and similar uses (RCCBs) – Part 1: General rules","P",
+ "Product standard for RCCBs — devices that trip on residual (earth leakage) current but do not provide overcurrent protection.",
+ "Rated residual operating currents such as 30 mA and 300 mA|Types AC, A, F and B depending on which residual current waveforms are detected|Maximum break times, e.g. 300 ms at IΔn for general type",
+ "In TN systems an RCD can provide fault protection where the loop impedance is too high for the MCB to disconnect in time."],
+["IEC 61009-1","IEC","Residual current operated circuit-breakers with integral overcurrent protection for household and similar uses (RCBOs) – Part 1: General rules","P",
+ "Product standard for RCBOs, which combine an RCD and an MCB in one device.",
+ "Combines residual current and overcurrent protection|Same tripping types B, C, D as IEC 60898-1|Same residual current types as IEC 61008-1",
+ "RCBOs per circuit avoid one earth fault tripping several circuits."],
+["IEC 60947-2","IEC","Low-voltage switchgear and controlgear – Part 2: Circuit-breakers","P",
+ "The product standard for industrial circuit-breakers (MCCBs and ACBs), operated by skilled persons.",
+ "Ultimate (Icu) and service (Ics) short-circuit breaking capacities|Rated short-time withstand current Icw for selectivity (category B)|Annex A: coordination and selectivity between circuit-breakers in series",
+ "Selectivity tables from the manufacturer, based on Annex A, are more reliable than comparing curves on paper."],
+["IEC 60947-4-1","IEC","Low-voltage switchgear and controlgear – Part 4-1: Contactors and motor-starters – Electromechanical contactors and motor-starters","M",
+ "Covers contactors and electromechanical motor-starters, including direct-on-line, star–delta and autotransformer starters, and overload relays.",
+ "Utilisation categories AC-3 (squirrel-cage motors) and AC-4 (inching, plugging)|Overload relay trip classes 10, 20, 30 (max trip time at 7.2 × Ie)|Type 1 and type 2 coordination with short-circuit protective devices",
+ "Choose the overload relay trip class to suit the motor's acceleration time: a 15 s start needs class 20 or higher."],
+["IEC 60947-4-2","IEC","Low-voltage switchgear and controlgear – Part 4-2: Semiconductor motor controllers, starters and soft-starters","M",
+ "Covers semiconductor (thyristor) motor controllers and soft starters for AC motors.",
+ "Ratings and utilisation categories for soft starters|Requirements for current limitation and ramp functions|EMC requirements for the controller",
+ "A soft starter lowers the voltage, so torque falls with the square of the current reduction — check that the load can still start."],
+["IEC 60255-151","IEC","Measuring relays and protection equipment – Part 151: Functional requirements for over/under current protection","P",
+ "Defines the functional behaviour of overcurrent relays, including the standard inverse-time curve equations and their constants.",
+ "Curve equation t = TMS · k / ((I/Is)^α − 1)|IEC curves: standard inverse (k = 0.14, α = 0.02), very inverse (13.5, 1), extremely inverse (80, 2), long-time inverse (120, 1)|Also includes the IEEE/ANSI curves",
+ "The protection coordination calculator uses exactly these constants."],
+["IEC 60255-149","IEC","Measuring relays and protection equipment – Part 149: Functional requirements for thermal electrical relays","P",
+ "Functional requirements for thermal protection relays that model the heating of motors, transformers and cables.",
+ "Thermal model with heating and cooling time constants|Cold and hot trip curves|Accuracy and setting requirements",
+ "Thermal relays protect a motor during repeated starts better than a simple overload setting."],
+["IEEE C37.112","IEEE","IEEE Standard for Inverse-Time Characteristics Equations for Overcurrent Relays","P",
+ "Defines the analytic equations for inverse-time overcurrent relay characteristics used in North America.",
+ "Equation t = TD · (A/(M^p − 1) + B)|Moderately inverse (A 0.0515, B 0.114, p 0.02), very inverse (19.61, 0.491, 2), extremely inverse (28.2, 0.1217, 2)|Reset characteristic equations",
+ "The IEEE curves on this site use these constants with TD as the time dial multiplier."],
+["IEEE 242","IEEE","IEEE Recommended Practice for Protection and Coordination of Industrial and Commercial Power Systems (Buff Book)","P",
+ "Practical guidance on protecting industrial and commercial systems and coordinating protective devices.",
+ "Protection of cables, transformers, motors, generators and buses|Coordination time intervals (typically 0.2–0.4 s between relays)|Ground-fault protection and selectivity",
+ "Now being replaced by the IEEE 3004 series, but still widely referenced."],
+["IEC 62271-100","IEC","High-voltage switchgear and controlgear – Part 100: Alternating-current circuit-breakers","P",
+ "Product standard for HV circuit-breakers above 1 kV, including the definition of breaking capacity and DC component.",
+ "Rated short-circuit breaking current and making current (2.5 × at 50 Hz)|Standard DC time constant 45 ms and percentage DC component|Transient recovery voltage requirements",
+ "If the fault X/R gives a DC time constant above 45 ms, the breaker's asymmetrical breaking capacity must be checked."],
+["IEC 62271-200","IEC","High-voltage switchgear and controlgear – Part 200: AC metal-enclosed switchgear and controlgear for rated voltages above 1 kV and up to and including 52 kV","A",
+ "Product standard for MV metal-enclosed switchgear, including the internal arc classification (IAC).",
+ "Internal arc classification IAC AFLR (accessible front, lateral, rear)|Loss of service continuity categories (LSC1, LSC2)|Partition classes",
+ "IAC-rated switchgear protects people standing outside it during an internal arc; it does not reduce incident energy when the doors are open."],
+["IEEE C37.20.7","IEEE","IEEE Guide for Testing Switchgear Rated Up to 52 kV for Internal Arcing Faults","A",
+ "Test guide for arc-resistant metal-enclosed switchgear in North America.",
+ "Accessibility types 1, 2, 2B, 2C and others|Indicators (cotton) placed around the switchgear|Test duration and current",
+ "Type 2B allows instrument compartment doors to be open — check the type before relying on arc-resistant equipment."],
+
+/* ---------- Short-circuit currents ---------- */
+["IEC 60909-0","IEC","Short-circuit currents in three-phase a.c. systems – Part 0: Calculation of currents","S",
+ "The international method for calculating short-circuit currents in three-phase AC systems, using an equivalent voltage source at the fault location and corrected impedances. Current edition 2016.",
+ "Equivalent voltage source c·Un/√3 with c = 1.10 (max) or 0.95 (min) at LV|Correction factors for transformers (KT), generators (KG) and power station units|Peak current ip = κ·√2·I″k, breaking current Ib, steady-state current Ik|Contributions of asynchronous motors",
+ "The IEC 60909 calculator follows this method, including KT and motor contributions."],
+["IEC TR 60909-1","IEC","Short-circuit currents in three-phase a.c. systems – Part 1: Factors for the calculation of short-circuit currents according to IEC 60909-0","S",
+ "Explains where the factors in IEC 60909-0 come from — c, κ, μ, λ, q and the impedance correction factors — with their derivation.",
+ "Derivation of the voltage factor c and the correction factor KT|Background to κ, μ (breaking current) and λ (steady state)|Accuracy of the method compared with detailed calculations",
+ "Read this when you need to justify the factors in a study report."],
+["IEC TR 60909-2","IEC","Short-circuit currents in three-phase a.c. systems – Part 2: Data of electrical equipment for short-circuit current calculations","S",
+ "Gives typical data for equipment when manufacturer data is not available: generators, transformers, cables, overhead lines, motors.",
+ "Typical reactances and resistances of machines and transformers|Cable impedances including the effect of screens and sheaths|Zero-sequence data for earth fault calculations",
+ "A good source for realistic input values in early design stages."],
+["IEC 60909-3","IEC","Short-circuit currents in three-phase a.c. systems – Part 3: Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","S",
+ "Covers double earth faults in isolated or resonant-earthed systems and the part of the fault current that returns through earth.",
+ "Double line-to-earth fault at two different locations|Reduction factors of cables and overhead earth wires|Partial currents through earth electrodes",
+ "Relevant for the ground potential rise calculation: only the current through earth (Ig) raises the electrode voltage."],
+["IEC TR 60909-4","IEC","Short-circuit currents in three-phase a.c. systems – Part 4: Examples for the calculation of short-circuit currents","S",
+ "Worked examples of IEC 60909-0 calculations, from a simple LV system to large networks with power station units.",
+ "Step-by-step LV example with transformer, cables and motors|MV and HV network examples|Results to check software against",
+ "Ideal for verifying a spreadsheet or software implementation of IEC 60909."],
+["IEC 61363-1","IEC","Electrical installations of ships and mobile and fixed offshore units – Part 1: Procedures for calculating short-circuit currents in three-phase a.c.","S",
+ "A time-dependent short-circuit method for systems dominated by generators and motors, such as ships and offshore installations, where the AC component decays during the fault.",
+ "Generator current as the sum of subtransient, transient and steady-state components with time constants|DC component decaying with Tdc = X″d/(ω·Ra)|Motor contributions and the effect of cables between generator and fault",
+ "Use instead of IEC 60909 when the fault current versus time matters for breaker selection and selectivity on generator-fed systems."],
+["IEC 61660-1","IEC","Short-circuit currents in d.c. auxiliary installations in power plants and substations – Part 1: Calculation of short-circuit currents","B",
+ "Calculation of DC short-circuit currents from batteries, rectifiers, smoothing capacitors and DC motors in auxiliary systems.",
+ "Standard approximation function with rise time constant and decay time constant|Separate models for each source type, then superposition|Peak current ip and quasi steady-state current Ik",
+ "The DC short-circuit calculator uses a simplified battery model; for complete studies with chargers and capacitors use this standard."],
+["IEC 61660-2","IEC","Short-circuit currents in d.c. auxiliary installations in power plants and substations – Part 2: Calculation of effects","B",
+ "Calculation of the mechanical and thermal effects of DC short-circuit currents on conductors and equipment.",
+ "Electromagnetic forces on rigid conductors in DC systems|Thermal equivalent short-time current|Companion to IEC 60865-1 for DC",
+ "Use together with IEC 61660-1 results for busbar design in DC switchboards."],
+["IEC 60865-1","IEC","Short-circuit currents – Calculation of effects – Part 1: Definitions and calculation methods","S",
+ "Calculates the mechanical and thermal effects of short-circuit currents on rigid and flexible conductors and their supports.",
+ "Electromagnetic force Fm3 = (μ0/2π)·(√3/2)·ip3²·l/am on the centre conductor|Bending stress with factors Vσ, Vr, β and the plasticity factor q|Forces on supports with VF and α|Thermal equivalent short-time current Ith",
+ "The busbar force calculator implements the rigid-conductor part with conservative dynamic factors."],
+["IEC TR 60865-2","IEC","Short-circuit currents – Calculation of effects – Part 2: Examples of calculation","S",
+ "Worked examples for IEC 60865-1: rigid busbars with sub-conductors, flexible conductors, thermal effects.",
+ "Examples with natural frequency calculation and reduced dynamic factors|Flexible conductor tension and drop forces|Thermal effect calculation",
+ "Shows how much lower the stresses can be when the dynamic factors are calculated instead of using the upper bounds."],
+["IEEE 551","IEEE","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems (Violet Book)","S",
+ "North American practice for short-circuit calculations, including the ANSI/IEEE method for breaker duties.",
+ "First-cycle, interrupting and time-delayed networks|Multiplying factors from X/R for breaker duty|Comparison with IEC 60909",
+ "Being superseded by IEEE 3002.3, but the method is still widely used in North America."],
+["IEEE 3002.3","IEEE","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","Y",
+ "How to perform a short-circuit study: data collection, modelling, calculation methods and reporting.",
+ "Study scope and data requirements|ANSI and IEC calculation approaches|Equipment duty evaluation and reporting",
+ "Part of the IEEE 3000 series that replaces the colour books."],
+["IEEE C37.010","IEEE","IEEE Application Guide for AC High-Voltage Circuit Breakers Rated on a Symmetrical Current Basis","P",
+ "Application guide for HV circuit-breakers, including how to calculate the required interrupting duty with the E/X method and X/R multiplying factors.",
+ "E/X method for breaker duty|Multiplying factors for local and remote sources|Effect of X/R above the standard value",
+ "Use when checking North American HV breakers against calculated fault currents."],
+
+/* ---------- Arc flash & electrical safety ---------- */
+["IEEE 1584","IEEE","IEEE Guide for Performing Arc-Flash Hazard Calculations (2018 edition)","A",
+ "The empirical method for calculating arcing current, incident energy and arc flash boundary in AC systems from 208 V to 15 kV, based on several thousand laboratory tests.",
+ "Five electrode configurations: VCB, VCCB, HCB, VOA, HOA|Intermediate equations at 600 V, 2.7 kV and 14.3 kV, interpolated to the system voltage|Arcing current variation factor and a reduced arcing current case|Enclosure size correction factor",
+ "The IEEE 1584-2018 calculator reproduces the annex examples of the standard exactly."],
+["IEEE 1584.1","IEEE","IEEE Guide for the Specification of Scope and Deliverables Requirements for an Arc-Flash Hazard Calculation Study in Accordance with IEEE Std 1584","A",
+ "Describes what an arc flash study should include and deliver, so that clients and contractors can specify it clearly.",
+ "Data collection and assumptions to document|Deliverables: report, single-line diagram, labels|Responsibilities of the parties",
+ "Useful as a checklist when ordering or reviewing an arc flash study."],
+["NFPA 70E","NFPA","Standard for Electrical Safety in the Workplace","A",
+ "US standard for safe work practices on or near energised equipment: risk assessment, energised work permits, approach boundaries and PPE selection.",
+ "Arc flash risk assessment and arc flash boundary|PPE categories 1–4 and tables for equipment where no calculation is made|Informative Annex D: incident energy methods (Lee, Doughty–Neal, DC maximum power)",
+ "Annex D is where the Lee, Doughty and DC methods on this site are summarised."],
+["CSA Z462","CSA","Workplace electrical safety (Canada)","A",
+ "Canadian standard for electrical safety in the workplace, harmonised with NFPA 70E.",
+ "Risk assessment, boundaries and PPE|Annexes for DC arc flash and battery safety|Technical content closely follows NFPA 70E",
+ "Used in Canada instead of NFPA 70E."],
+["IEC 61482-1-1","IEC","Live working – Protective clothing against the thermal hazards of an electric arc – Part 1-1: Test methods – Method 1: Determination of the arc rating (ATPV or EBT50)","A",
+ "Open-arc test method that determines the arc rating of flame-resistant fabrics and clothing in cal/cm².",
+ "ATPV: energy giving a 50 % probability of second-degree burn|EBT50: energy giving a 50 % probability of fabric break-open|Results comparable with incident energy calculations",
+ "Choose clothing with an arc rating (ATPV/EBT) at least equal to the calculated incident energy."],
+["IEC 61482-1-2","IEC","Live working – Protective clothing against the thermal hazards of an electric arc – Part 1-2: Test methods – Method 2: Determination of arc protection class of material and clothing by using a constrained and directed arc (box test)","A",
+ "Box test method that classifies arc protective clothing into class 1 (4 kA) or class 2 (7 kA).",
+ "Arc directed by a box at 30 cm distance|Arc protection classes APC 1 and APC 2|Common in Europe",
+ "Box test classes cannot be converted directly into cal/cm² — check the declared incident energy for each class."],
+["IEC 61482-2","IEC","Live working – Protective clothing against the thermal hazards of an electric arc – Part 2: Requirements","A",
+ "Requirements for arc protective clothing: materials, design, marking and the information to provide to users.",
+ "Requires testing to IEC 61482-1-1 and/or 61482-1-2|Design and marking requirements|User information",
+ "The label shows which test was used and the arc rating or class."],
+["IEC/TS 60479-1","IEC","Effects of current on human beings and livestock – Part 1: General aspects","G",
+ "Describes the effects of AC and DC current through the human body as a function of current and duration, and the body impedance.",
+ "Time–current zones AC-1 to AC-4 (no reaction to ventricular fibrillation)|Body impedance depending on touch voltage, current path and contact area|Heart current factors for different current paths",
+ "The basis for the disconnection times in IEC 60364-4-41 and the permissible touch voltages in EN 50522."],
+["IEC 60071-1","IEC","Insulation co-ordination – Part 1: Definitions, principles and rules","G",
+ "Defines how to select the insulation strength of equipment based on the overvoltages it will see.",
+ "Standard insulation levels: rated lightning and switching impulse withstand voltages|Classes of overvoltages (temporary, slow-front, fast-front)|Earth fault factor and its effect on temporary overvoltages",
+ "In isolated or resonant-earthed systems the healthy phases rise to line voltage during an earth fault — equipment must be rated for it."],
+
+/* ---------- Power quality & EMC ---------- */
+["IEEE 519","IEEE","IEEE Standard for Harmonic Control in Electric Power Systems (2022 edition)","Q",
+ "Sets limits for voltage distortion at the point of common coupling (PCC) and for harmonic currents injected by users, depending on the strength of the system.",
+ "Current limits as % of maximum demand current IL, depending on ISC/IL|Total demand distortion (TDD) instead of THD for currents|Voltage limits: e.g. 8 % THD and 5 % individual at ≤ 1 kV|Statistical evaluation (95th/99th percentile over a week)",
+ "The harmonic distortion calculator applies the current limit table of the 2022 edition."],
+["IEEE 3002.8","IEEE","IEEE Recommended Practice for Conducting Harmonic Studies and Analysis of Industrial and Commercial Power Systems","Y",
+ "How to plan and perform a harmonic study: models for sources and network, frequency scans, harmonic load flow and filter design.",
+ "Modelling of harmonic sources, cables, transformers and capacitors|Frequency scans to find parallel and series resonances|Evaluation against IEEE 519",
+ "The resonance and filter calculators follow the hand methods described here."],
+["IEEE 1531","IEEE","IEEE Guide for the Application and Specification of Harmonic Filters","K",
+ "Guidance on designing and specifying passive harmonic filters.",
+ "Tuning slightly below the harmonic (e.g. 4.7th for the 5th)|Capacitor voltage rise U·h²/(h² − 1) and component ratings|Quality factor, detuning and parallel resonances",
+ "The single-tuned filter calculator uses the design steps of this guide."],
+["IEC 61642","IEC","Industrial a.c. networks affected by harmonics – Application of filters and shunt capacitors","K",
+ "Application guide for capacitors and filters in industrial networks with harmonics.",
+ "Resonance risk with capacitor banks|Detuned and tuned filter design|Ratings of capacitors and reactors under harmonic stress",
+ "The IEC counterpart to IEEE 1531."],
+["IEC TR 61000-3-6","IEC","Electromagnetic compatibility (EMC) – Part 3-6: Limits – Assessment of emission limits for the connection of distorting installations to MV, HV and EHV power systems","Q",
+ "Method used by network operators to share the allowed harmonic voltage among customers connected to MV, HV and EHV systems.",
+ "Planning levels for harmonic voltages|Stage 1–3 assessment depending on customer size|Allocation of emission limits",
+ "Your network operator may set connection limits based on this report rather than IEEE 519."],
+["IEC 61000-2-2","IEC","Electromagnetic compatibility (EMC) – Part 2-2: Environment – Compatibility levels for low-frequency conducted disturbances and signalling in public low-voltage power supply systems","Q",
+ "Compatibility levels for disturbances in public LV networks: harmonics, unbalance, voltage fluctuations, dips and more.",
+ "Total harmonic distortion compatibility level 8 %|Voltage unbalance compatibility level 2 %|Flicker compatibility level Pst = 1",
+ "Equipment should tolerate these levels and installations should not exceed them."],
+["IEC 61000-2-4","IEC","Electromagnetic compatibility (EMC) – Part 2-4: Environment – Compatibility levels in industrial plants for low-frequency conducted disturbances","Q",
+ "Compatibility levels inside industrial plants, with three environment classes.",
+ "Class 1: sensitive equipment (5 % THD)|Class 2: industrial and public (8 % THD)|Class 3: harsh industrial environments (10 % THD)",
+ "Choose the class for each part of a plant; equipment must be immune to the levels of its class."],
+["IEC 61000-3-2","IEC","Electromagnetic compatibility (EMC) – Part 3-2: Limits – Limits for harmonic current emissions (equipment input current ≤ 16 A per phase)","Q",
+ "Harmonic current emission limits for equipment up to 16 A per phase connected to public LV networks.",
+ "Equipment classes A, B, C (lighting) and D (PCs, TVs)|Absolute limits per harmonic order|Tested on standardised conditions",
+ "Products with the CE mark for the public network must comply."],
+["IEC 61000-3-12","IEC","Electromagnetic compatibility (EMC) – Part 3-12: Limits – Limits for harmonic currents produced by equipment connected to public low-voltage systems with input current > 16 A and ≤ 75 A per phase","Q",
+ "Harmonic current emission limits for larger equipment, depending on the short-circuit ratio Rsce at the connection point.",
+ "Limits increase with the short-circuit ratio Rsce|THC/Iref and PWHC/Iref limits|May require a minimum short-circuit power at the connection point",
+ "A drive that complies only at Rsce ≥ 120 needs a strong enough connection point — ask the network operator."],
+["IEC 61000-3-3","IEC","Electromagnetic compatibility (EMC) – Part 3-3: Limits – Limitation of voltage changes, voltage fluctuations and flicker in public low-voltage supply systems, for equipment with rated current ≤ 16 A per phase","Q",
+ "Limits for the voltage changes and flicker that equipment up to 16 A may cause, assessed on a reference network impedance.",
+ "dmax ≤ 4 % (6 % or 7 % in special cases), dc ≤ 3.3 %|Pst ≤ 1.0 and Plt ≤ 0.65|Reference impedance 0.24 + j0.15 Ω phase, 0.16 + j0.10 Ω neutral",
+ "The flicker calculator compares the relative voltage change with these limits."],
+["IEC 61000-3-11","IEC","Electromagnetic compatibility (EMC) – Part 3-11: Limits – Limitation of voltage changes, voltage fluctuations and flicker in public low-voltage supply systems – Equipment with rated current ≤ 75 A and subject to conditional connection","Q",
+ "Same limits as IEC 61000-3-3 for equipment up to 75 A, with the possibility of conditional connection to a network with lower impedance.",
+ "Manufacturer declares the maximum permissible network impedance Zmax|Installer must check that the supply impedance is lower|Same dmax, dc and Pst limits",
+ "Heat pumps and large motors often come with a Zmax declaration — compare it with the measured loop impedance."],
+["IEC 61000-4-7","IEC","Electromagnetic compatibility (EMC) – Part 4-7: Testing and measurement techniques – General guide on harmonics and interharmonics measurements and instrumentation","Q",
+ "How to measure harmonics and interharmonics: window length, grouping and instrument accuracy.",
+ "10-cycle (50 Hz) or 12-cycle (60 Hz) measurement window|Harmonic subgroups and interharmonic groups|Accuracy classes for instruments",
+ "Measurements made to this method can be compared with IEEE 519 and IEC limits."],
+["IEC 61000-4-15","IEC","Electromagnetic compatibility (EMC) – Part 4-15: Testing and measurement techniques – Flickermeter – Functional and design specifications","Q",
+ "Specifies the flickermeter that converts voltage fluctuations into the short-term (Pst) and long-term (Plt) flicker severity.",
+ "Model of the lamp–eye–brain response|Pst over 10 minutes, Plt from 12 Pst values (2 hours)|Test signals for verifying flickermeters",
+ "Pst = 1 is the level where half of observers find the flicker irritating."],
+["IEC 61000-4-30","IEC","Electromagnetic compatibility (EMC) – Part 4-30: Testing and measurement techniques – Power quality measurement methods","Q",
+ "Defines how to measure power quality parameters so that results from different instruments are comparable.",
+ "Class A (reference) and class S instruments|Aggregation intervals: 10/12 cycles, 150/180 cycles, 10 minutes, 2 hours|Methods for frequency, magnitude, flicker, dips, unbalance and harmonics",
+ "Specify class A instruments when power quality results may be disputed."],
+["IEC TR 61000-3-7","IEC","Electromagnetic compatibility (EMC) – Part 3-7: Limits – Assessment of emission limits for the connection of fluctuating installations to MV, HV and EHV power systems","Q",
+ "How network operators allocate flicker emission limits to large fluctuating loads such as arc furnaces and large motors.",
+ "Planning levels for Pst and Plt in MV and HV systems|Stage 1–3 assessment|Summation of flicker from several sources",
+ "The flicker counterpart to IEC TR 61000-3-6."],
+["IEEE 1453","IEEE","IEEE Recommended Practice for the Analysis of Fluctuating Installations on Power Systems","Q",
+ "IEEE adoption of the IEC flicker approach for North American systems.",
+ "Adopts the IEC flickermeter (IEC 61000-4-15)|Planning and compatibility levels|Assessment of fluctuating installations",
+ "Replaced the older GE flicker curve in North American practice."],
+["IEEE 1159","IEEE","IEEE Recommended Practice for Monitoring Electric Power Quality","Q",
+ "Defines power quality phenomena and recommends how to monitor them.",
+ "Categories: transients, short- and long-duration variations, unbalance, waveform distortion, fluctuations|Typical magnitudes and durations|Monitoring procedures and data interpretation",
+ "Useful vocabulary when describing a power quality problem."],
+["EN 50160","CENELEC","Voltage characteristics of electricity supplied by public electricity networks","Q",
+ "Describes the main characteristics of the voltage that customers can expect at the supply terminals of public LV, MV and HV networks.",
+ "Voltage magnitude within ±10 % for 95 % of 10-minute values per week|THD ≤ 8 % and negative-sequence unbalance ≤ 2 %|Plt ≤ 1 for 95 % of the week",
+ "Describes what the network operator normally delivers; national regulations (in Norway: FoL, the Quality of Supply Regulation) may be stricter."],
+
+/* ---------- Grounding & earthing ---------- */
+["IEEE 80","IEEE","IEEE Guide for Safety in AC Substation Grounding","G",
+ "The main guide for designing substation grounding grids so that touch and step voltages stay within tolerable limits during a ground fault.",
+ "Tolerable touch and step voltages from Dalziel's body current criterion (50 kg: 0.116/√t, 70 kg: 0.157/√t)|Surface layer derating factor Cs|Grid resistance (Sverak), mesh and step voltage equations|Ground potential rise (GPR)",
+ "The earthing calculator uses the IEEE 80 equations for the tolerable voltages and grid resistance."],
+["IEEE 81","IEEE","IEEE Guide for Measuring Earth Resistivity, Ground Impedance, and Earth Surface Potentials of a Grounding System","G",
+ "How to measure soil resistivity and the resistance or impedance of grounding systems.",
+ "Wenner and Schlumberger four-pin methods for soil resistivity|Fall-of-potential method for electrode resistance|Measuring surface potentials and touch voltages",
+ "Measure the soil before designing the grid — a guessed resistivity is the largest source of error."],
+["EN 50522","CENELEC","Earthing of power installations exceeding 1 kV a.c.","G",
+ "European standard for earthing systems of HV installations, including the permissible touch voltage curve.",
+ "Permissible touch voltage UTp versus fault duration — roughly 220 V at 0.5 s and 117 V at 1 s, falling towards 80 V for long durations|Design procedure with additional measures|Global earthing systems",
+ "Used in Europe instead of IEEE 80 for touch voltage criteria; the numerical limits differ."],
+["IEC 61936-1","IEC","Power installations exceeding 1 kV AC and 1.5 kV DC – Part 1: AC","G",
+ "Common rules for the design and erection of HV power installations: clearances, equipment, protection, earthing systems.",
+ "Minimum clearances and protective barriers|Earthing system requirements and permissible touch voltage|Fire protection and access requirements",
+ "The international equivalent of EN 50522 for earthing, plus general HV installation rules."],
+["IEEE 142","IEEE","IEEE Recommended Practice for Grounding of Industrial and Commercial Power Systems (Green Book)","G",
+ "Practical guidance on system grounding and equipment grounding in industrial and commercial installations.",
+ "Ungrounded, resistance-grounded and solidly grounded systems|Equipment grounding and bonding|Static and lightning protection grounding",
+ "Being replaced by the IEEE 3003 series."],
+["IEEE 3003.1","IEEE","IEEE Recommended Practice for System Grounding of Industrial and Commercial Power Systems","G",
+ "Guidance on choosing and designing the system grounding method.",
+ "Advantages and drawbacks of each grounding method|Resistor sizing: IR ≥ IC for high-resistance grounding|Transient overvoltages in ungrounded systems",
+ "The rule IR ≥ 3·I_C0 (= total IC) used in the NGR calculator comes from this practice."],
+["IEEE C62.92","IEEE","IEEE Guide for the Application of Neutral Grounding in Electrical Utility Systems (C62.92 series)","G",
+ "Series of guides on neutral grounding: Part 1 introduction, then synchronous generators, generator auxiliary systems, distribution, and transmission systems.",
+ "Effectively grounded systems: X0/X1 ≤ 3, R0/X1 ≤ 1|Coefficient of grounding and temporary overvoltages|Grounding methods for each type of system",
+ "Use to classify a system as effectively grounded or not, which affects surge arrester ratings."],
+["IEEE C57.32","IEEE","IEEE Standard for Requirements, Terminology, and Test Procedures for Neutral Grounding Devices","G",
+ "Requirements for neutral grounding resistors, reactors and grounding transformers.",
+ "Rated time (10 s, 1 min, 10 min, extended, continuous)|Temperature limits for resistor elements|Tests for resistance and insulation",
+ "Specify the NGR's rated time; a 10 s resistor will be damaged by a sustained earth fault."],
+["IEC 61557-8","IEC","Electrical safety in low voltage distribution systems up to 1 000 V a.c. and 1 500 V d.c. – Equipment for testing, measuring or monitoring of protective measures – Part 8: Insulation monitoring devices for IT systems","G",
+ "Requirements for insulation monitoring devices (IMDs) used in IT (isolated) systems.",
+ "Measures the insulation resistance to earth continuously|Alarm at a set threshold|Required by IEC 60364 for IT systems",
+ "In an IT system the first fault gives an alarm, not a trip — the IMD is what tells you it has happened."],
+["IEC 61557-3","IEC","Electrical safety in low voltage distribution systems up to 1 000 V a.c. and 1 500 V d.c. – Equipment for testing, measuring or monitoring of protective measures – Part 3: Loop impedance","I",
+ "Requirements for instruments that measure loop impedance in LV installations.",
+ "Measurement principle and accuracy requirements|Operating uncertainty ±30 %|Safety requirements for the instrument",
+ "Allow for the instrument uncertainty and the temperature difference when comparing a measured Zs with the maximum value."],
+
+/* ---------- Motors, generators & drives ---------- */
+["IEC 60034-1","IEC","Rotating electrical machines – Part 1: Rating and performance","M",
+ "The basic standard for rotating machines: duty types, ratings, temperature limits, tolerances and voltage/frequency variations.",
+ "Duty types S1 (continuous) to S10|Thermal classes and temperature rise limits|Zones A and B for voltage ±5 % / ±10 % and frequency variations",
+ "Motors must deliver rated torque within zone A; a motor starting at 80 % voltage has only 64 % of its locked-rotor torque."],
+["IEC 60034-12","IEC","Rotating electrical machines – Part 12: Starting performance of single-speed three-phase cage induction motors","M",
+ "Defines starting design categories for cage induction motors and the minimum torques and maximum locked-rotor apparent power.",
+ "Design N (normal torque), H (high torque) and their variants NE, HE|Minimum locked-rotor, pull-up and breakdown torques|Maximum locked-rotor kVA per kW",
+ "Typical locked-rotor current 6–8 × In for design N; the motor starting calculators use it as input."],
+["IEC 60034-30-1","IEC","Rotating electrical machines – Part 30-1: Efficiency classes of line operated AC motors (IE code)","E",
+ "Defines efficiency classes IE1 to IE4 for line-operated AC motors.",
+ "IE1 standard, IE2 high, IE3 premium, IE4 super premium efficiency|Covers 0.12 kW to 1000 kW|Efficiency measured to IEC 60034-2-1",
+ "EU regulation 2019/1781 makes IE3 (and for some sizes IE4) the minimum for new motors."],
+["IEC 60034-4-1","IEC","Rotating electrical machines – Part 4-1: Methods for determining electrically excited synchronous machine quantities from tests","M",
+ "Test methods for determining synchronous machine parameters such as reactances and time constants.",
+ "Sudden short-circuit test for X″d, X′d, T″d, T′d|Determination of Xd, Xq and armature time constant|Negative- and zero-sequence reactances",
+ "The generator data used in IEC 61363 calculations (X″d, X′d, T″d, T′d, Ta) come from these tests."],
+["NEMA MG 1","NEMA","Motors and Generators","M",
+ "The main North American standard for motors and generators: ratings, performance, construction and testing.",
+ "Design letters A, B, C, D for torque and current characteristics|Voltage unbalance definition and derating curve (Part 14)|Code letters for locked-rotor kVA per hp",
+ "The voltage unbalance calculator uses the NEMA derating curve, approximated."],
+["IEEE 620","IEEE","IEEE Guide for the Presentation of Thermal Limit Curves for Squirrel Cage Induction Machines","M",
+ "How manufacturers should present the thermal limits of a motor during starting and running.",
+ "Hot and cold locked-rotor time limits|Acceleration thermal limit curves at different voltages|Running overload curves",
+ "Compare the calculated acceleration time with the hot locked-rotor limit (with margin) from these curves."],
+["IEEE 3002.7","IEEE","IEEE Recommended Practice for Conducting Motor-Starting Studies and Analysis of Industrial and Commercial Power Systems","Y",
+ "How to perform motor starting studies: voltage dip, acceleration time and the effect on other loads.",
+ "Static (snapshot) and dynamic motor starting analysis|Motor and load torque modelling|Acceptance criteria for voltage dips",
+ "The motor starting calculators follow the static method of this practice."],
+["IEC 61800-2","IEC","Adjustable speed electrical power drive systems – Part 2: General requirements – Rating specifications for low voltage adjustable speed a.c. power drive systems","M",
+ "Defines ratings and performance requirements for LV AC drive systems.",
+ "Rated input and output quantities|Overload capability and duty cycles|Operating conditions and tests",
+ "Use when specifying a VFD for a demanding load cycle."],
+["IEC 61800-9-2","IEC","Adjustable speed electrical power drive systems – Part 9-2: Ecodesign for power drive systems, motor starters, power electronics and their driven applications – Energy efficiency indicators","E",
+ "Efficiency classes and part-load loss data for drives and power drive systems.",
+ "IE0–IE2 classes for converters, IES0–IES2 for motor + converter|Losses at defined part-load operating points|Basis for EU ecodesign rules for drives",
+ "Use the part-load loss points for better VFD savings estimates than a single efficiency value."],
+["ISO 8528-5","ISO","Reciprocating internal combustion engine driven alternating current generating sets – Part 5: Generating sets","M",
+ "Performance classes and transient response requirements for generating sets.",
+ "Performance classes G1 to G4|Limits for transient frequency and voltage deviation and recovery time|Load acceptance in steps",
+ "Specify the performance class to get a generator that can accept your step loads."],
+["NFPA 110","NFPA","Standard for Emergency and Standby Power Systems","M",
+ "US requirements for emergency and standby generator systems: performance, installation, maintenance and testing.",
+ "Level 1 and Level 2 systems and their classes (time to supply)|Load acceptance and transfer time|Monthly and annual testing",
+ "Emergency systems must accept the load within the time of their class, e.g. 10 s for type 10."],
+["IEEE 446","IEEE","IEEE Recommended Practice for Emergency and Standby Power Systems for Industrial and Commercial Applications (Orange Book)","M",
+ "Guidance on emergency and standby power: generators, UPS, transfer switches and their application.",
+ "Selecting generator size for motor starting|UPS and battery systems|Transfer schemes",
+ "Contains practical advice on motor starting on generators."],
+
+/* ---------- Transformers & reactors ---------- */
+["IEC 60076-1","IEC","Power transformers – Part 1: General","T",
+ "General requirements for power transformers: ratings, tappings, connections, short-circuit impedance, losses and tolerances, tests.",
+ "Definition of rated power, tappings and principal tapping|Tolerances on uk (±7.5 % or ±10 % depending on its value) and on losses (+15 % individual, +10 % total)|Vector groups and nameplate information",
+ "Tap positions are numbered by the HV winding voltage — a negative tap raises the secondary voltage."],
+["IEC 60076-2","IEC","Power transformers – Part 2: Temperature rise for liquid-immersed transformers","T",
+ "Temperature rise limits and temperature rise tests for liquid-immersed transformers.",
+ "Top-oil rise 60 K, average winding rise 65 K (normal paper)|Cooling methods ONAN, ONAF, OFAF…|Temperature rise test methods",
+ "Ambient reference: max 40 °C, monthly average 30 °C, yearly average 20 °C."],
+["IEC 60076-6","IEC","Power transformers – Part 6: Reactors","T",
+ "Requirements for reactors: shunt reactors, current-limiting reactors, filter reactors and neutral earthing reactors.",
+ "Ratings, losses and tolerances for each reactor type|Harmonic current ratings for filter reactors|Short-circuit withstand",
+ "Filter reactors must be rated for the harmonic currents, not only the fundamental."],
+["IEC 60076-7","IEC","Power transformers – Part 7: Loading guide for mineral-oil-immersed power transformers","T",
+ "How to calculate the hot-spot temperature and ageing of oil-immersed transformers under any load, including overloads.",
+ "Hot-spot equation with exponents x and y and hot-spot factor H|Relative ageing rate V = 2^((θh − 98)/6) for normal paper|Limits for normal cyclic and emergency loading (e.g. 120 °C / 140 °C hot spot)",
+ "The transformer loading calculator uses the steady-state equations and the distribution transformer values of this guide."],
+["IEC 60076-8","IEC","Power transformers – Part 8: Application guide","T",
+ "Application guidance for power transformers, including voltage regulation and parallel operation.",
+ "Voltage drop formula with uR and uX|Parallel operation and load sharing|Effect of tap changers",
+ "The voltage regulation formula in the tap setting calculator is from this guide."],
+["IEC 60076-11","IEC","Power transformers – Part 11: Dry-type transformers","T",
+ "Requirements for dry-type transformers: insulation, temperature classes, environmental and fire behaviour classes.",
+ "Insulation thermal classes and winding temperature rise|Environmental (E0–E4), climatic (C1–C5) and fire (F0–F1) classes|Partial discharge tests",
+ "Choose fire class F1 for indoor installations with fire risk."],
+["IEC 60214-1","IEC","Tap-changers – Part 1: Performance requirements and test methods","T",
+ "Requirements for on-load and off-circuit tap-changers.",
+ "Rated through-current and step voltage|Mechanical and electrical endurance|Tests",
+ "Off-circuit tap changers must only be operated with the transformer de-energised."],
+["IEEE C57.12.00","IEEE","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power, and Regulating Transformers","T",
+ "The North American general requirements for oil-immersed transformers.",
+ "Ratings, temperature rise 65 °C average winding|Short-circuit withstand requirements|Nameplate and test requirements",
+ "The North American counterpart to IEC 60076-1/-2."],
+["IEEE C57.12.01","IEEE","IEEE Standard for General Requirements for Dry-Type Distribution and Power Transformers","T",
+ "General requirements for dry-type transformers in North America.",
+ "Temperature classes and rises|Short-circuit and insulation requirements|Nameplate data",
+ "Counterpart to IEC 60076-11."],
+["IEEE C57.91","IEEE","IEEE Guide for Loading Mineral-Oil-Immersed Transformers and Step-Voltage Regulators","T",
+ "North American loading guide: hot-spot temperature, ageing and loss of life.",
+ "Ageing acceleration factor with reference 110 °C (thermally upgraded paper)|Planned and emergency overload limits|Transient thermal model",
+ "Uses a different reference temperature than IEC 60076-7 because thermally upgraded paper is standard in North America."],
+["IEEE C57.110","IEEE","IEEE Recommended Practice for Establishing Liquid-Immersed and Dry-Type Power and Distribution Transformer Capability When Supplying Nonsinusoidal Load Currents","T",
+ "How to derate transformers that supply harmonic currents.",
+ "Harmonic loss factors FHL for winding eddy losses and other stray losses|Maximum load current with harmonics|Relation to the K-factor",
+ "The K-factor shown in the harmonics calculator indicates how much the eddy losses rise."],
+["IEEE C57.131","IEEE","IEEE Standard Requirements for Tap Changers","T",
+ "North American requirements for on-load tap changers.",
+ "Ratings and tests|Endurance requirements|Counterpart to IEC 60214-1",
+ "—"],
+["EU 548/2014","EU","Commission Regulation (EU) No 548/2014 on ecodesign requirements for small, medium and large power transformers","E",
+ "EU regulation setting maximum losses (or minimum efficiency) for transformers placed on the market in the EU/EEA.",
+ "Tier 1 (2015) and Tier 2 (2021) loss limits|Maximum load and no-load losses for distribution transformers|Minimum peak efficiency index for large transformers",
+ "Applies in Norway through the EEA agreement."],
+
+/* ---------- Capacitors & harmonic filters ---------- */
+["IEC 60831","IEC","Shunt power capacitors of the self-healing type for a.c. systems having a rated voltage up to and including 1 000 V (Part 1: General, Part 2: Ageing, self-healing and destruction tests)","K",
+ "Requirements for LV power factor correction capacitors.",
+ "Permissible overvoltage 1.10 UN (8 h per day), 1.15 UN, 1.20 UN, 1.30 UN for shorter times|Maximum current 1.3 × rated current (including harmonics)|Self-healing metallised film and internal protection",
+ "In detuned filters the capacitor voltage is higher than the bus voltage — choose a capacitor rated for it."],
+["IEC 60871-1","IEC","Shunt capacitors for a.c. power systems having a rated voltage above 1 000 V – Part 1: General","K",
+ "Requirements for MV/HV shunt capacitors.",
+ "Overvoltage and overcurrent capability|Discharge devices and safety|Tests",
+ "MV capacitor banks need discharge times and protection designed for the bank configuration."],
+["IEC 61921","IEC","Power capacitors – Low-voltage power factor correction banks","K",
+ "Requirements for complete LV power factor correction banks (capacitors, contactors, reactors, controller).",
+ "Bank ratings and temperature classes|Detuned bank requirements|Tests on the assembled bank",
+ "Specify the detuning factor (e.g. 7 % = 189 Hz at 50 Hz) when harmonics are present."],
+["IEEE 18","IEEE","IEEE Standard for Shunt Power Capacitors","K",
+ "North American standard for shunt capacitors: ratings and continuous overload capabilities.",
+ "110 % rms voltage, 120 % peak voltage, 135 % reactive power, 180 % rms current|Tolerances and tests|Discharge requirements",
+ "Use these limits to check capacitors in a harmonic filter."],
+["IEEE 1036","IEEE","IEEE Guide for the Application of Shunt Power Capacitors","K",
+ "Application guide for shunt capacitors: sizing, location, switching, protection and harmonics.",
+ "Power factor correction and voltage support|Switching transients and inrush|Bank protection and fusing",
+ "A good overview before designing a capacitor bank."],
+
+/* ---------- Batteries & DC systems ---------- */
+["IEEE 485","IEEE","IEEE Recommended Practice for Sizing Lead-Acid Batteries for Stationary Applications","B",
+ "Method for sizing lead-acid batteries from the duty cycle.",
+ "Load profile with continuous, non-continuous and momentary loads|Temperature correction, design margin and ageing factor (1.25)|Cell sizing method by sections",
+ "The simple battery runtime calculator does not include the ageing factor — add 25 % for end-of-life capacity."],
+["IEEE 1115","IEEE","IEEE Recommended Practice for Sizing Nickel-Cadmium Batteries for Stationary Applications","B",
+ "Sizing method for NiCd batteries, similar to IEEE 485.",
+ "Duty-cycle based sizing|Temperature and ageing factors|Cell characteristics of NiCd",
+ "—"],
+["IEEE 946","IEEE","IEEE Recommended Practice for the Design of DC Power Systems for Stationary Applications","B",
+ "Design of DC systems for substations and power plants: batteries, chargers, distribution and protection.",
+ "System voltage and voltage window|Battery short-circuit current and protection|Charger sizing",
+ "Use with IEC 61660-1 for DC short-circuit calculations."],
+["IEC 60896-21/-22","IEC","Stationary lead-acid batteries – Part 21: Valve regulated types – Methods of test; Part 22: Requirements","B",
+ "Test methods and requirements for valve-regulated lead-acid (VRLA) batteries in stationary use.",
+ "Capacity tests and service life|Safety requirements|Performance requirements per application",
+ "—"],
+["IEC 61427-1","IEC","Secondary cells and batteries for renewable energy storage – General requirements and methods of test – Part 1: Photovoltaic off-grid application","B",
+ "Requirements and tests for batteries in off-grid PV systems.",
+ "Cycling endurance under PV conditions|Charge retention|Capacity tests",
+ "—"],
+["IEC 62619","IEC","Secondary cells and batteries containing alkaline or other non-acid electrolytes – Safety requirements for secondary lithium cells and batteries, for use in industrial applications","B",
+ "Safety requirements for lithium-ion batteries in industrial applications, including stationary energy storage.",
+ "Tests for external short circuit, impact, thermal abuse, overcharge|Requirements for the battery management system|Propagation test",
+ "Ask for IEC 62619 compliance for home and industrial battery storage."],
+
+/* ---------- Renewables & EV charging ---------- */
+["IEC 62548-1","IEC","Photovoltaic (PV) arrays – Part 1: Design requirements","R",
+ "Design requirements for PV arrays: voltage and current ratings, protection, cable sizing and earthing.",
+ "Maximum voltage from Voc at the lowest expected cell temperature|Design current 1.25 × ISC_STC|String overcurrent protection needed when (Np − 1)·ISC_MAX > IMOD_MAX_OCPR",
+ "The PV string calculator applies these rules."],
+["IEC 61215","IEC","Terrestrial photovoltaic (PV) modules – Design qualification and type approval","R",
+ "Qualification tests for PV modules: thermal cycling, damp heat, UV, mechanical load, hail.",
+ "Defines STC (1000 W/m², 25 °C, AM 1.5)|Accelerated ageing tests|Power measurement before and after stress",
+ "The datasheet values Voc, Vmp, Isc and temperature coefficients are measured under these conditions."],
+["IEC 61730","IEC","Photovoltaic (PV) module safety qualification","R",
+ "Safety requirements and tests for PV modules: construction, insulation, fire.",
+ "Maximum system voltage (e.g. 1000 or 1500 V)|Maximum overcurrent protection rating (reverse current)|Application classes",
+ "The module's reverse current rating used in the string fuse check comes from this qualification."],
+["IEC 62109","IEC","Safety of power converters for use in photovoltaic power systems","R",
+ "Safety requirements for PV inverters and charge controllers.",
+ "Part 1 general, Part 2 inverters|Insulation, protection against shock and fire|Array insulation and residual current monitoring",
+ "—"],
+["IEEE 1547","IEEE","IEEE Standard for Interconnection and Interoperability of Distributed Energy Resources with Associated Electric Power Systems Interfaces","R",
+ "Requirements for connecting distributed generation (PV, batteries, generators) to the grid in North America.",
+ "Voltage and frequency ride-through|Reactive power and voltage regulation capability|Anti-islanding and interoperability",
+ "In Europe, EN 50549 and the network codes (RfG) cover the same ground."],
+["IEC 61851-1","IEC","Electric vehicle conductive charging system – Part 1: General requirements","R",
+ "General requirements for EV conductive charging: modes, control pilot and safety.",
+ "Charging modes 1–4 (Mode 3 = AC charging station, Mode 4 = DC)|Control pilot PWM signal setting the maximum current|Protection requirements",
+ "Load management systems adjust the control pilot to reduce each car's current."],
+["IEC 62196","IEC","Plugs, socket-outlets, vehicle connectors and vehicle inlets – Conductive charging of electric vehicles (IEC 62196 series)","R",
+ "Standardises the plugs and connectors for EV charging.",
+ "Type 2 connector (Europe) for AC up to 3-phase 32 A (and higher in some versions)|Combo 2 (CCS) for DC fast charging|Dimensional and performance requirements",
+ "—"],
+["IEC 62955","IEC","Residual direct current detecting device (RDC-DD) to be used for mode 3 charging of electric vehicles","R",
+ "Requirements for devices that detect smooth DC residual currents of 6 mA in EV charging.",
+ "Detects DC residual currents ≥ 6 mA|Used together with a type A RCD instead of a type B RCD|Often built into the charging station",
+ "—"],
+["IEC 63110","IEC","Protocol for management of electric vehicles charging and discharging infrastructures","R",
+ "Communication protocol for managing EV charging infrastructure, including load management.",
+ "Communication between charging stations and management systems|Energy management and load balancing|Similar in purpose to OCPP",
+ "—"],
+
+/* ---------- Power system studies ---------- */
+["IEEE 3002.2","IEEE","IEEE Recommended Practice for Conducting Load-Flow Studies and Analysis of Industrial and Commercial Power Systems","Y",
+ "How to perform load flow studies: modelling, solution methods and evaluation.",
+ "Bus types (slack, PV, PQ) and solution methods (Gauss–Seidel, Newton–Raphson, sweep)|Modelling of transformers with taps, cables and loads|Voltage and loading criteria",
+ "The load flow calculators use the backward/forward sweep method for radial feeders and the exact solution for two buses."],
+["IEEE 399","IEEE","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Y",
+ "Classic reference on power system analysis: per-unit system, load flow, short circuit, stability, harmonics, motor starting.",
+ "Per-unit calculations and system modelling|Overview of all common study types|Data requirements",
+ "Being replaced by the IEEE 3002 series."],
+
+/* ---------- Energy efficiency & metering ---------- */
+["ISO 50001","ISO","Energy management systems – Requirements with guidance for use","E",
+ "Framework for an energy management system: energy policy, baselines, indicators and continual improvement.",
+ "Plan–do–check–act cycle|Energy baseline and energy performance indicators|Significant energy uses",
+ "VFD savings projects fit naturally into an ISO 50001 energy plan."],
+["EU 2019/1781","EU","Commission Regulation (EU) 2019/1781 laying down ecodesign requirements for electric motors and variable speed drives","E",
+ "EU minimum efficiency requirements for electric motors and VSDs.",
+ "IE3 minimum for most 0.75–1000 kW motors, IE4 for 75–200 kW|IE2 minimum for VSDs|Information requirements",
+ "Applies in Norway through the EEA agreement."],
+["IEC 62052-11","IEC","Electricity metering equipment – General requirements, tests and test conditions – Part 11: Metering equipment","E",
+ "General requirements and tests for electricity meters.",
+ "Climatic, mechanical and electrical requirements|EMC tests|Marking",
+ "—"],
+["IEC 62053-21","IEC","Electricity metering equipment – Particular requirements – Part 21: Static meters for AC active energy (classes 0,5, 1 and 2)","E",
+ "Accuracy requirements for static active energy meters.",
+ "Accuracy classes 0.5, 1 and 2|Starting current and no-load behaviour|Influence quantities",
+ "A class 1 meter has about ±1 % error at normal load."],
+
+/* ---------- Ships & offshore ---------- */
+["IEC 60092-101","IEC","Electrical installations in ships – Part 101: Definitions and general requirements","O",
+ "General requirements and definitions for electrical installations in ships.",
+ "Design environmental conditions (ambient 45 °C, inclination)|Voltage and frequency variations|General safety requirements",
+ "—"],
+["IEC 60092-202","IEC","Electrical installations in ships – Part 202: System design – Protection","O",
+ "Requirements for the protection of ship electrical systems.",
+ "Short-circuit and overload protection|Selectivity requirements|Preferential tripping",
+ "Uses IEC 61363-1 short-circuit currents for device selection."],
+["IEC 61892-2","IEC","Mobile and fixed offshore units – Electrical installations – Part 2: System design","O",
+ "System design requirements for offshore installations: power generation, distribution and protection.",
+ "System earthing and fault protection|Generator and distribution design|Selectivity",
+ "—"],
+["IEEE 45.1","IEEE","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","O",
+ "IEEE recommended practice for shipboard electrical system design.",
+ "Power system design and protection|Short-circuit calculations for shipboard systems|Equipment selection",
+ "—"],
+
+/* ---------- Busbar / substations ---------- */
+["IEEE 605","IEEE","IEEE Guide for Bus Design in Air Insulated Substations","S",
+ "Design of rigid and strain buses in air-insulated substations: ampacity, short-circuit forces, wind and ice loads.",
+ "Electromagnetic forces with decrement and flexibility factors|Conductor stress and insulator loading|Thermal ratings",
+ "North American counterpart to IEC 60865-1 for substation buses."],
+];
+/* Map raw codes used in the per-section STDS lists to library entries */
+const STD_ALIAS={
+ "EN 50160 (related)":["EN 50160"],"EU 548/2014 (Ecodesign)":["EU 548/2014"],
+ "IEC 60287 series":["IEC 60287"],"IEC 60287-1-1":["IEC 60287"],
+ "IEC 60831-1":["IEC 60831"],"IEC 60831-1/-2":["IEC 60831"],"IEC 60871-1 / 60831-1":["IEC 60871-1","IEC 60831"],
+ "IEC 60898-1 / IEC 60269-1":["IEC 60898-1","IEC 60269-1"],
+ "IEC 61000-2-2 / 61000-2-4":["IEC 61000-2-2","IEC 61000-2-4"],"IEC 61000-3-2 / 61000-3-12":["IEC 61000-3-2","IEC 61000-3-12"],
+ "IEC 61000-3-3 / 61000-3-11":["IEC 61000-3-3","IEC 61000-3-11"],"IEC 61000-4-7 / 61000-4-30":["IEC 61000-4-7","IEC 61000-4-30"],
+ "IEC 61008 / IEC 61009":["IEC 61008-1","IEC 61009-1"],
+ "IEC 61482-1-1 / -1-2":["IEC 61482-1-1","IEC 61482-1-2"],"IEC 61482-1-1 / 61482-2":["IEC 61482-1-1","IEC 61482-2"],
+ "IEC 62196 series":["IEC 62196"],"IEEE 551 / IEEE C37.010":["IEEE 551","IEEE C37.010"],
+ "IEEE C62.92 series":["IEEE C62.92"],"IEEE C62.92.1":["IEEE C62.92"],
+ "NFPA 70E (related)":["NFPA 70E"],"NFPA 70E Annex D (related)":["NFPA 70E"]
+};
+
+const stdSlug=c=>"std-"+c.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const stdTargets=raw=>STD_ALIAS[raw]||[raw];
+const STD_BY_CODE=Object.fromEntries(STD_INFO.map(e=>[e[0],e]));
+/* Which calculators reference each library entry */
+const STD_USED={}; for(const [id,arr] of Object.entries(STDS)) for(const [c] of arr) for(const k of stdTargets(c)) (STD_USED[k]=STD_USED[k]||new Set()).add(id);
+/* Code cell of a section's standards table: link each standard to its library entry */
+function stdLinks(raw){
+  const t=stdTargets(raw).filter(k=>STD_BY_CODE[k]);
+  if(!t.length) return esc(raw);
+  if(t.length===1&&t[0]===raw) return `<a class="stdlink" href="#${stdSlug(raw)}" title="Read more about ${esc(raw)}">${esc(raw)}</a>`;
+  return t.map(k=>`<a class="stdlink" href="#${stdSlug(k)}" title="Read more about ${esc(k)}">${esc(k)}</a>`).join(" / ")+(/related/.test(raw)?` <span class="small">(related)</span>`:"");
+}
+
 
 /* =====================================================================
    NUMBER PARSING & FORMATTING
@@ -3717,7 +4411,7 @@ const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
 const ICON={"Base":"Ω","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Installation & Cables":"mm²","Protection":"t&gt;",
   "Short-Circuit Calculations":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Load Flow":"P,Q","Equipment":"T","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ"};
+  "Load Flow":"P,Q","Equipment":"T","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
@@ -3740,6 +4434,8 @@ function renderNav(){
     } else h+=catRow(t.g,t.items);
   }
   if(!list.length) h+=`<div class="empty">No sections match “${esc(q)}”.</div>`;
+  const onStd=cur==="standards"||cur.startsWith("std-");
+  h+=`<div class="grp stdnav${onStd?" cur":""}"><span class="tog"></span><a class="gn${onStd?" on":""}" href="#standards">${icon("Standards Library","ni")}<span>Standards Library</span></a><span class="cnt">${STD_INFO.length}</span></div>`;
   navEl.innerHTML=h;
 }
 navEl.addEventListener("click",e=>{
@@ -3752,9 +4448,9 @@ navEl.addEventListener("click",e=>{
 
 function renderHome(){
   const q=qEl.value.trim(), list=visible().filter(s=>matches(s,q));
-  const nStd=new Set(Object.values(STDS).flat().map(x=>x[0])).size, nCalc=visible().filter(s=>s.calc).length;
+  const nStd=STD_INFO.length, nCalc=visible().filter(s=>s.calc).length;
   let h=`<div class="page"><div class="hero"><span class="eyebrow">${nCalc} calculators · IEC &amp; IEEE</span><h1>${esc(S.title)}</h1><p class="lead">${esc(S.subtitle)}</p>
-    <div class="stats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><span><b>${nStd}</b>standards referenced</span></div></div>`;
+    <div class="stats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards referenced</a></div></div>`;
   if(q){
     // Searching: show matching sections as detailed cards
     h+=`<p class="small">${list.length} result${list.length===1?"":"s"} for “${esc(q)}”</p>`;
@@ -3769,6 +4465,7 @@ function renderHome(){
         h+=`<a class="catcard parentcard" href="#${parentSlug(t.p)}">${icon(t.p,"ico")}<h3>${esc(t.p)}</h3><p>${PARENTS[t.p].desc}</p><div class="chips">${t.cats.map(([g])=>`<span>${esc(g)}</span>`).join("")}</div><span class="go">${t.cats.length} topics · ${n} calculations →</span></a>`;
       } else h+=`<a class="catcard" href="#${catSlug(t.g)}">${icon(t.g,"ico")}<h3>${esc(t.g)}</h3><p>${CAT_INFO[t.g]||""}</p><div class="chips">${t.items.map(s=>`<span>${s.t}</span>`).join("")}</div><span class="go">${t.items.length} ${t.items.length===1?"page":"calculations"} →</span></a>`;
     }
+    h+=`<a class="catcard" href="#standards">${icon("Standards Library","ico")}<h3>Standards Library</h3><p>Detailed explanations of all ${STD_INFO.length} IEC, IEEE and other standards used on this site, with links to the calculators that use them.</p><div class="chips">${STD_BODIES.filter(b=>STD_INFO.some(e=>e[1]===b)).map(b=>`<span>${b}</span>`).join("")}</div><span class="go">${STD_INFO.length} standards →</span></a>`;
     h+=`</div>`;
   }
   if(!list.length) h+=`<p>No sections match your search. Try “power”, “cable” or “capacitor”.</p>`;
@@ -3853,7 +4550,7 @@ function renderSection(sec){
   if(sec.ex) add("example","Worked example",`<div class="ex">${sec.ex}</div>`);
   if(sec.text) add("explanation","Explanation",sec.text);
   if(sec.html) add("ref","",sec.html);
-  if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${c}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Titles are shortened. Always use the current edition of each standard.</p>`);
+  if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
   let h=`<div class="printhead"><b>${esc(S.title)} — ${sec.t}</b><span>${new Date().toLocaleDateString(S.locale)}</span></div>`;
@@ -3906,12 +4603,52 @@ function printPage(calcOnly){
   window.addEventListener("afterprint",done); window.print(); setTimeout(done,1500);
 }
 
+/* =====================================================================
+   STANDARDS LIBRARY PAGE  (#standards, #std-<code>)
+   ===================================================================== */
+const STD_BODIES=["IEC","IEEE","ISO","ISO/IEC","CENELEC","EU","NFPA","NEMA","CSA"];
+function stdCard(e){
+  const [code,body,title,topic,scope,keys,note]=e, used=[...(STD_USED[code]||[])].map(id=>SECTIONS.find(s=>s.id===id)).filter(Boolean);
+  return `<article class="stdcard" id="${stdSlug(code)}" data-body="${esc(body)}" data-q="${esc((code+" "+title+" "+scope+" "+keys).toLowerCase())}">
+    <div class="shead"><span class="scode">${esc(code)}</span><span class="sbody">${esc(body)}</span></div>
+    <h3>${esc(title)}</h3>
+    <p>${esc(scope)}</p>
+    <div class="skeys"><b>Key content</b><ul>${keys.split("|").map(k=>`<li>${esc(k)}</li>`).join("")}</ul></div>
+    ${note&&note!=="—"?`<p class="snote"><b>In practice:</b> ${esc(note)}</p>`:""}
+    ${used.length?`<div class="sused"><b>Used on this site</b>${used.map(s=>`<a href="#${s.id}">${s.t}</a>`).join("")}</div>`:""}
+  </article>`;
+}
+function renderStandards(focus){
+  const groups=Object.entries(STD_TOPICS).map(([k,name])=>[k,name,STD_INFO.filter(e=>e[3]===k).sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}))]).filter(g=>g[2].length);
+  const bodies=STD_BODIES.filter(b=>STD_INFO.some(e=>e[1]===b));
+  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Standards Library</p>
+    <h1>Standards Library</h1><p class="lead">All ${STD_INFO.length} IEC, IEEE and other standards referenced on this site — what each one covers, its key content, how it is used in practice and which calculators rely on it.</p>
+    <div class="stdtools"><div class="inp"><input id="stdq" type="search" placeholder="Filter standards… (e.g. 60909, harmonics, cable)" aria-label="Filter standards"></div>
+    <div class="stdchips"><button type="button" class="on" data-b="">All</button>${bodies.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
+    <p class="small">Summaries are written for orientation and are not a substitute for the standards themselves. Check the current edition and any national adoption (e.g. NEK, EN) before applying a requirement.</p>`;
+  h+=groups.map(([k,name,list])=>`<section class="stdgrp" data-t="${k}"><h2 id="t-${k}">${esc(name)} <span class="small">(${list.length})</span></h2>${list.map(stdCard).join("")}</section>`).join("");
+  h+=`<p class="stdnone" hidden>No standards match the filter.</p>`+footer()+`</article>`;
+  h+=`<aside class="toc"><b>Topics</b>${groups.map(([k,name])=>`<button type="button" data-to="t-${k}">${esc(name)}</button>`).join("")}</aside></div>`;
+  mainEl.innerHTML=h;
+  mainEl.querySelectorAll(".toc [data-to]").forEach(b=>b.onclick=()=>document.getElementById(b.dataset.to).scrollIntoView({behavior:"smooth",block:"start"}));
+  let body="";
+  const apply=()=>{ const q=$("#stdq").value.trim().toLowerCase(); let n=0;
+    mainEl.querySelectorAll(".stdcard").forEach(c=>{ const ok=(!q||c.dataset.q.includes(q))&&(!body||c.dataset.body===body); c.hidden=!ok; if(ok) n++; });
+    mainEl.querySelectorAll(".stdgrp").forEach(g=>g.hidden=![...g.querySelectorAll(".stdcard")].some(c=>!c.hidden));
+    mainEl.querySelector(".stdnone").hidden=n>0; };
+  $("#stdq").addEventListener("input",apply);
+  mainEl.querySelectorAll(".stdchips button").forEach(b=>b.onclick=()=>{ body=b.dataset.b; mainEl.querySelectorAll(".stdchips button").forEach(x=>x.classList.toggle("on",x===b)); apply(); });
+  if(focus){ const el=document.getElementById(focus); if(el){ requestAnimationFrame(()=>{ el.scrollIntoView({block:"start"}); el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"),2200); }); return true; } }
+  return false;
+}
+
 function route(){
   const id=currentId(), sec=SECTIONS.find(s=>s.id===id), cat=catBySlug(id), par=parentBySlug(id);
   const openUp=g=>{NAV_OPEN[g]=true; const p=parentOf(g); if(p) NAV_OPEN[p]=true; saveNav();};
   if(sec && !S.hidden.includes(id)){ openUp(sec.g); renderSection(sec); }
   else if(cat && catList().includes(cat)){ openUp(cat); renderCategory(cat); }
   else if(par){ NAV_OPEN[par]=true; saveNav(); renderParent(par); }
+  else if(id==="standards"||id.startsWith("std-")){ const scrolled=renderStandards(id.startsWith("std-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else renderHome();
   renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0);
 }
