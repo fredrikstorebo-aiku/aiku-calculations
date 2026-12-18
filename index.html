@@ -3076,19 +3076,25 @@ const SECTIONS = [
       {k:"P",label:"Motor shaft power",unit:"W",def:"2M"},
       {k:"eta",label:"Motor efficiency η",p:false,def:0.96},
       {k:"pf",label:"Motor power factor cos φ",p:false,def:0.87},
-      {k:"pn",label:"Input transformer pulse number (NPC, MMC)",type:"select",options:[["12","12-pulse"],["18","18-pulse"],["24","24-pulse"],["36","36-pulse"]],def:"24",hint:"CHB: set by the number of cells"},
+      {k:"pn",label:"Input transformer pulse number — NPC and MMC only",type:"select",options:[["12","12-pulse"],["18","18-pulse"],["24","24-pulse"],["36","36-pulse"]],def:"24",hint:"Ignored for CHB: there the pulse number is 6 × cells per phase"},
       {k:"Vd",label:"Semiconductor voltage class V<sub>dev</sub>",type:"select",options:[["1700","1.7 kV IGBT"],["3300","3.3 kV IGBT"],["4500","4.5 kV IGBT / IGCT"],["6500","6.5 kV IGBT / IGCT"]],def:"4500",hint:"NPC and MMC"},
-      {k:"Uc",label:"Cell DC voltage U<sub>cell</sub> (CHB)",unit:"V",def:1000,hint:"Cells with 1.7 kV IGBTs: ≈ 0.9–1.1 kV"},
+      {k:"Uc",label:"Cell DC voltage U<sub>cell</sub> — CHB only",unit:"V",def:1000,hint:"Cells with 1.7 kV IGBTs: ≈ 0.9–1.1 kV"},
+      {k:"Nc",label:"Cells per phase N — CHB only",p:false,opt:1,hint:"Empty = smallest number that reaches the motor voltage"},
       {k:"fsw",label:"Device switching frequency",unit:"Hz",p:false,def:600}
     ],
     compute(v){
       for(const k of ["U","P","eta","pf","Uc","fsw"]) if(!(v[k]>0)) fail("Enter positive values.");
       const In=v.P/(SQ3*v.U*v.eta*v.pf), Uph=Math.SQRT2*v.U/SQ3, Vd=+v.Vd, use=0.55*Vd;
       let p, lev, dv, fe, rows=[], Udc=null;
-      if(v.topo==="chb"){ const N=Math.ceil(Uph/(0.95*v.Uc)); p=6*N; lev=2*N+1; dv=v.Uc; fe=2*N*v.fsw;
-        rows=[{l:"Cells per phase N",v:N,b:1},{l:"Cells in total",v:3*N},{l:"Transformer secondaries",v:`${3*N} (${N} phase-shift groups, ${(60/N).toFixed(1)}° apart)`},{l:"Maximum output voltage (line-to-line rms)",v:SQ3*N*0.95*v.Uc/Math.SQRT2,u:"V"}];
+      if(v.topo==="chb"){ const Nmin=Math.ceil(Uph/(0.95*v.Uc));
+        if(v.Nc!=null&&!(Number.isInteger(v.Nc)&&v.Nc>=1&&v.Nc<=20)) fail("Cells per phase must be a whole number from 1 to 20.");
+        const N=v.Nc??Nmin, Umax=SQ3*N*0.95*v.Uc/Math.SQRT2; p=6*N; lev=2*N+1; dv=v.Uc; fe=2*N*v.fsw;
+        rows=[{l:"Cells per phase N",v:v.Nc!=null?`${N} (minimum for ${fmt(v.U,"V")}: ${Nmin})`:`${N} (minimum)`,b:1},
+          {l:"Voltage check",v:Umax>=v.U*0.999?`✓ reaches ${fmt(v.U,"V")} at m = ${(v.U/(Umax/0.95)).toFixed(2)}`:`✗ only ${fmt(Umax,"V")} — add cells or raise U<sub>cell</sub>`},
+          {l:"Cell voltage vs. 1.7 kV IGBT",v:v.Uc<=1100?"✓ suits 1.7 kV devices":"⚠ above ≈ 1.1 kV — needs 3.3 kV devices or more cells"},
+          {l:"Pulse number",v:`${p} (6 × ${N} cells — the pulse-number setting above is not used for CHB)`},{l:"Cells in total",v:3*N},{l:"Transformer secondaries",v:`${3*N} (${N} phase-shift groups, ${(60/N).toFixed(1)}° apart)`},{l:"Maximum output voltage (line-to-line rms)",v:SQ3*N*0.95*v.Uc/Math.SQRT2,u:"V"}];
       } else { Udc=v.U*Math.SQRT2*1.05; p=+v.pn;
-        if(v.topo==="npc"){ const ns=Math.ceil(Udc/2/use); lev=3; dv=Udc/2; fe=2*v.fsw;
+        if(v.topo==="npc"){ const ns=Math.ceil(Udc/2/use); lev=3; dv=Udc/2; fe=v.fsw;
           rows=[{l:"DC-link voltage U<sub>dc</sub>",v:Udc,u:"V",b:1},{l:"Voltage per switch position",v:Udc/2,u:"V"},{l:`Devices in series per position (${fmt(Vd,"V")} class)`,v:ns,b:1},{l:"Semiconductor switches in total",v:12*ns}];
         } else { const Usm=use, N=Math.ceil(Udc/Usm); lev=N+1; dv=Udc/N; fe=N*v.fsw;
           rows=[{l:"DC voltage across the arms U<sub>dc</sub>",v:Udc,u:"V",b:1},{l:`Submodule voltage (${fmt(Vd,"V")} class)`,v:Udc/N,u:"V"},{l:"Submodules per arm N",v:N,b:1},{l:"Submodules in total (6 arms)",v:6*N}]; }
@@ -3096,7 +3102,7 @@ const SECTIONS = [
       const hl=[]; for(let k=1;k*p-1<=99;k++){ hl.push(k*p-1); if(k*p+1<=99) hl.push(k*p+1); }
       const thd=Math.sqrt(hl.reduce((s,h)=>s+1/(h*h),0));
       const out=[{l:"Motor current",v:In,u:"A",b:1},...rows,{l:"Phase-voltage levels",v:lev,b:1},{l:"Line-voltage levels",v:2*lev-1},{l:"Voltage step (du/dt source)",v:dv,u:"V"},
-        {l:"Effective switching frequency of the output",v:fe,u:"Hz"},{l:"Input rectifier pulse number",v:p,b:1},{l:"Lowest input harmonic",v:ORD(hl[0])},{l:"Input THD<sub>i</sub> (ideal)",v:(thd*100).toFixed(1)+" %"}];
+        {l:"Effective switching frequency of the output (≈)",v:fe,u:"Hz"},{l:"Input rectifier pulse number",v:p,b:1},{l:"Lowest input harmonic",v:ORD(hl[0])},{l:"Input THD<sub>i</sub> (ideal)",v:(thd*100).toFixed(1)+" %"}];
       out.plot={lev,hl,p};
       return out;
     }
