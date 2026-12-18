@@ -460,6 +460,121 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
   #setBtn .bt{display:none}
   #setBtn,#menuBtn{padding:7px 10px}
 }
+
+/* =====================================================================
+   FRONT PAGE
+   ===================================================================== */
+.front{max-width:1180px}
+.fhero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:44px;align-items:center;padding:12px 0 30px;border-bottom:3px solid var(--edge)}
+[data-theme="dark"] .fhero{border-bottom:1px solid var(--line)}
+.fhero .eyebrow{display:inline-block;background:var(--accent);color:#fff;font:700 .72rem/1 var(--sans);letter-spacing:.13em;text-transform:uppercase;padding:6px 9px}
+[data-theme="dark"] .fhero .eyebrow{background:none;color:var(--accent);font-family:var(--mono);padding:0;letter-spacing:.08em}
+.fhero h1{font-size:clamp(2.3rem,4.6vw,3.7rem);text-transform:uppercase;line-height:.98;margin:.35em 0 .3em;letter-spacing:-.035em}
+[data-theme="dark"] .fhero h1{text-transform:none;background:linear-gradient(90deg,var(--text),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+.fhero .lead{font-size:1.1rem;max-width:600px;margin:0 0 22px}
+.fsearch{position:relative;display:flex;align-items:center;gap:10px;border:2px solid var(--edge);background:var(--inbg);padding:0 14px;height:56px;max-width:600px}
+[data-theme="dark"] .fsearch{border:1px solid var(--line);border-radius:12px;box-shadow:0 0 0 1px transparent}
+.fsearch:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+.fsearch svg{color:var(--muted);flex:none}
+.fsearch input{flex:1;border:0;outline:0;background:transparent;color:var(--text);font:500 1.05rem var(--sans);height:100%}
+.fsearch kbd,.sitefoot kbd{font:600 .72rem var(--mono);border:1px solid var(--line);padding:2px 6px;color:var(--muted)}
+.fres{position:absolute;left:-2px;right:-2px;top:calc(100% + 6px);background:var(--panel);border:2px solid var(--edge);z-index:20;box-shadow:8px 8px 0 color-mix(in srgb,var(--accent) 80%,transparent);max-height:60vh;overflow:auto}
+[data-theme="dark"] .fres{border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px -12px rgba(0,0,0,.6)}
+.fres a{display:flex;align-items:center;gap:10px;padding:9px 14px;text-decoration:none;color:var(--text);border-bottom:1px solid var(--line)}
+.fres a.on,.fres a:hover{background:var(--soft-accent)}
+.fres a b{display:block;font-size:.93rem}
+.fres a small{color:var(--muted);font-size:.76rem}
+.fres .ni{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;font:700 .62rem/1 var(--sans);background:var(--text);color:var(--bg)}
+.fres .ni svg{width:14px;height:14px}
+[data-theme="dark"] .fres .ni{background:var(--soft-accent);color:var(--accent);border-radius:6px}
+.fres .all{width:100%;text-align:left;border:0;background:none;padding:10px 14px;color:var(--accent);font:600 .86rem var(--sans);cursor:pointer}
+.fres .none{padding:12px 14px;color:var(--muted)}
+.fquick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:14px 0 0;font-size:.84rem}
+.fquick span{color:var(--muted);margin-right:2px}
+.fquick a{border:1px solid var(--line);padding:3px 10px;text-decoration:none;color:var(--text)}
+.fquick a:hover{border-color:var(--accent);color:var(--accent)}
+[data-theme="dark"] .fquick a{border-radius:20px}
+.fcta{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;padding:10px 18px}
+.btn.pri:hover{filter:brightness(1.08);color:#fff}
+[data-theme="dark"] .btn.pri{color:#0b1220}
+.fcta .btn{padding:10px 18px;text-decoration:none}
+.fh-art{min-width:0}
+.heroart{width:100%;height:auto;display:block;border:2px solid var(--edge)}
+[data-theme="dark"] .heroart{border:1px solid var(--line);border-radius:16px}
+.heroart .hbg{fill:var(--panel)}
+[data-theme="dark"] .heroart .hbg{fill:#0d1526}
+.heroart .hg{stroke:var(--line);stroke-width:.6;opacity:.7}
+.heroart .hl path,.heroart .hl circle,.heroart .hl rect{fill:none;stroke:var(--text);stroke-width:2}
+.heroart .hl .bus{stroke-width:5}
+.heroart .hl .ha{stroke:var(--accent);stroke-width:2.5}
+.heroart .hl .thin{stroke-width:1.5}
+.heroart .ht{fill:var(--text);font:700 12px var(--sans)}
+.heroart .c{text-anchor:middle}
+.heroart .htag rect{fill:var(--panel);stroke:var(--edge);stroke-width:1.5}
+[data-theme="dark"] .heroart .htag rect{fill:#111a2c;stroke:var(--accent);stroke-opacity:.6}
+.heroart .htag .hlk{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:3 3;fill:none}
+.heroart .hk{fill:var(--muted);font:700 9.5px var(--sans);letter-spacing:.12em}
+.heroart .hk.e{text-anchor:end}
+.heroart .hv{fill:var(--accent);font:700 15px var(--mono)}
+.heroart .hax{stroke:var(--line);stroke-width:1}
+.heroart .hwave path{fill:none;stroke-width:2.2}
+.heroart .w0{stroke:var(--accent)} .heroart .w1{stroke:var(--text);opacity:.8} .heroart .w2{stroke:var(--muted);opacity:.8}
+.heroart .hwave{animation:hwave 6s linear infinite}
+@keyframes hwave{from{transform:translateX(0)}to{transform:translateX(-472px)}}
+@media (prefers-reduced-motion:reduce){.heroart .hwave{animation:none}}
+.fstats{margin:22px 0 6px;row-gap:14px}
+.fsec{margin-top:40px}
+.fsh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:2px solid var(--edge);padding-bottom:7px;margin-bottom:14px}
+[data-theme="dark"] .fsh{border-bottom:1px solid var(--line)}
+.fsh h2{margin:0;border:0;padding:0}
+.linkbtn{border:0;background:none;color:var(--muted);cursor:pointer;font-size:.82rem;text-decoration:underline}
+.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.ptile{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"i t a";column-gap:12px;align-items:center;padding:14px 16px;border:1px solid var(--edge);text-decoration:none;color:var(--text);background:var(--panel);transition:transform .15s,box-shadow .15s}
+.ptile:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--accent)}
+[data-theme="dark"] .ptile{border-color:var(--line);border-radius:12px;background:rgba(17,26,44,.85)}
+[data-theme="dark"] .ptile:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 10px 26px -12px color-mix(in srgb,var(--accent) 60%,transparent)}
+.ptile .ico{grid-area:i;width:40px;height:40px;display:grid;place-items:center;background:var(--text);color:var(--bg);font:700 .9rem/1 var(--sans)}
+.ptile .ico svg{width:20px;height:20px}
+[data-theme="dark"] .ptile .ico{background:var(--soft-accent);color:var(--accent);border-radius:10px}
+.ptile .pt{grid-area:t;min-width:0}
+.ptile .pt b{display:block;font-size:.95rem;line-height:1.25}
+.ptile .pt small{display:block;color:var(--accent);font-size:.72rem;font-weight:600;margin-top:1px}
+.ptile .pd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:.8rem;line-height:1.35;margin-top:4px}
+.ptile .pf{grid-area:f;font-family:var(--math);font-size:.86rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.ptile .arr{grid-area:a;color:var(--accent);font-weight:700;font-size:1.1rem}
+.feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0;border:1px solid var(--edge)}
+[data-theme="dark"] .feats{border:0;gap:12px}
+.feat{padding:20px 22px;border:1px solid var(--line);margin:-.5px}
+[data-theme="dark"] .feat{border-radius:12px;background:rgba(17,26,44,.7);margin:0}
+.feat .fi{display:inline-grid;place-items:center;width:38px;height:38px;border:2px solid var(--accent);margin-bottom:10px}
+[data-theme="dark"] .feat .fi{border-radius:10px;border-width:1px;background:var(--soft-accent)}
+.feat .fi svg{width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.feat b{display:block;font-size:1rem;margin-bottom:4px}
+.feat p{margin:0;color:var(--muted);font-size:.9rem}
+.fband{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;align-items:center;margin-top:48px;padding:36px 38px;background:var(--text);color:var(--bg)}
+[data-theme="dark"] .fband{background:linear-gradient(135deg,#0d1a33,#0b1220);color:var(--text);border:1px solid var(--line);border-radius:18px}
+.fband .eyebrow{display:inline-block;font:700 .72rem/1 var(--sans);letter-spacing:.13em;text-transform:uppercase;color:var(--accent)}
+.fband h2{border:0;padding:0;margin:.5em 0 .4em;font-size:1.7rem;text-transform:none;letter-spacing:-.02em;color:inherit;font-family:var(--sans)}
+.fband h2::before{display:none}
+.fband p{opacity:.8;margin:0 0 18px}
+.fstd{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fstd a{display:block;padding:10px 12px;border:1px solid color-mix(in srgb,var(--bg) 25%,transparent);text-decoration:none;color:inherit}
+[data-theme="dark"] .fstd a{border-color:var(--line);border-radius:10px;background:rgba(17,26,44,.6)}
+.fstd a:hover{border-color:var(--accent)}
+.fstd b{display:block;font-family:var(--mono);color:var(--accent);font-size:.92rem}
+.fstd span{display:block;font-size:.76rem;opacity:.75;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sitefoot{margin-top:56px;border-top:3px solid var(--edge);padding-top:26px}
+[data-theme="dark"] .sitefoot{border-top:1px solid var(--line)}
+.fcols{display:grid;grid-template-columns:2fr 1fr 1fr;gap:30px}
+.fcols b{display:block;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.fcols a{display:block;color:var(--text);text-decoration:none;font-size:.9rem;padding:2px 0}
+.fcols a:hover{color:var(--accent)}
+.fbrand{display:flex;align-items:center;gap:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.fbrand .logo{display:inline-grid;place-items:center;width:28px;height:28px;background:var(--accent);color:#fff;font-size:.9rem}
+.fcols p{color:var(--muted);font-size:.9rem}
+@media (max-width:1100px){ .fhero{grid-template-columns:1fr} .fh-art{max-width:560px} .fband{grid-template-columns:1fr} }
+@media (max-width:860px){ .fcols{grid-template-columns:1fr 1fr} .fcols>div:first-child{grid-column:1/-1} .fband{padding:24px 20px} .fstd{grid-template-columns:1fr} .fsearch kbd{display:none} .fh-art{display:none} }
 @media print{
   :root,[data-theme="dark"]{--bg:#fff;--panel:#fff;--text:#000;--muted:#444;--line:#bbb;--soft:#f3f3f3;--edge:#000;--inbg:#fff;--accent:#c2410c}
   body{background:#fff!important;font-size:10.5pt}
@@ -4474,32 +4589,111 @@ navEl.addEventListener("click",e=>{
   saveNav(); renderNav();
 });
 
+/* =====================================================================
+   FRONT PAGE
+   ===================================================================== */
+const RKEY="elcalc-recent-v1";
+const getRecent=()=>{ try{ return JSON.parse(localStorage.getItem(RKEY)||"[]"); }catch(e){ return []; } };
+function addRecent(id){ try{ const r=[id,...getRecent().filter(x=>x!==id)].slice(0,8); localStorage.setItem(RKEY,JSON.stringify(r)); }catch(e){} }
+const POPULAR=["voltage-drop","cable-size","iec-60909","arc-flash-ieee1584","power-factor","motor-start-voltage","cable-ampacity","harmonic-distortion"];
+const FEATURED_STD=["IEC 60909-0","IEEE 1584","IEEE 519","IEC 60364-4-41","IEC 60076-7","IEEE 80"];
+const HERO_SVG=`<svg class="heroart" viewBox="0 0 520 400" role="img" aria-label="Single-line diagram with calculated results and a three-phase waveform">
+  <defs><pattern id="hgrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" class="hg"/></pattern>
+  <clipPath id="wclip"><rect x="24" y="268" width="472" height="108"/></clipPath></defs>
+  <rect x="0" y="0" width="520" height="400" class="hbg"/><rect x="0" y="0" width="520" height="400" fill="url(#hgrid)"/>
+  <g class="hl">
+    <circle cx="70" cy="70" r="22"/><path d="M58 70c4-9 8-9 12 0s8 9 12 0" class="thin"/>
+    <path d="M70 92V120"/><circle cx="70" cy="136" r="16"/><circle cx="70" cy="158" r="16"/><path d="M70 174V196"/>
+    <path d="M30 196H300" class="bus"/>
+    <path d="M120 196V222M220 196V222"/>
+    <path d="M220 222v18" /><circle cx="220" cy="252" r="12"/><text x="220" y="256" class="ht c">M</text>
+    <path d="M120 222l-8 8m8-8l8 8M120 222v26"/><path d="M104 248h32"/><path d="M110 254h20M116 260h8"/>
+    <path d="M300 196H372"/><rect x="372" y="186" width="40" height="20" rx="2"/><path d="M412 196H452"/>
+    <path d="M452 196l10-12m-10 12l10 12m-10-12l14 0" class="ha"/>
+  </g>
+  <g class="htag"><rect x="106" y="42" width="148" height="44" rx="3"/><text x="118" y="60" class="hk">SHORT CIRCUIT</text><text x="118" y="78" class="hv">I″k = 16.7 kA</text>
+    <path d="M106 64H96" class="hlk"/></g>
+  <g class="htag"><rect x="318" y="126" width="152" height="44" rx="3"/><text x="330" y="144" class="hk">VOLTAGE DROP</text><text x="330" y="162" class="hv">ΔU = 3.4 %</text>
+    <path d="M392 170V184" class="hlk"/></g>
+  <g class="htag"><rect x="264" y="218" width="166" height="44" rx="3"/><text x="276" y="236" class="hk">ARC FLASH</text><text x="276" y="254" class="hv">E = 8.4 cal/cm²</text>
+    <path d="M430 240H452V208" class="hlk"/></g>
+  <path d="M24 322H496" class="hax"/>
+  <g clip-path="url(#wclip)"><g class="hwave">${[0,1,2].map(k=>{let d=""; for(let x=0;x<=944;x+=4){ d+=(x?"L":"M")+(24+x)+" "+(322-38*Math.sin((x/236)*2*Math.PI-k*2*Math.PI/3)).toFixed(1);} return `<path d="${d}" class="w${k}"/>`;}).join("")}</g></g>
+  <text x="28" y="290" class="hk">L1 · L2 · L3</text><text x="492" y="390" class="hk e">50 Hz</text>
+</svg>`;
+const FEATURES=[
+  ["Formulas & variables","Every formula with its variables, symbols and units spelled out — no guessing what a letter means.",`<svg viewBox="0 0 24 24"><path d="M6 4h12M6 20h12M8 4l6 8-6 8"/></svg>`],
+  ["Live calculators","Change any input and see results instantly. Accepts SI prefixes like 4k7, 10µ or 2M.",`<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/></svg>`],
+  ["Live diagrams","Each calculation has an explanatory diagram plus a chart that updates with your values.",`<svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-6 4 3 6-8"/></svg>`],
+  ["Worked examples","Step-by-step examples with real numbers so you can check your own calculation.",`<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg>`],
+  ["Standards referenced","IEC, IEEE and other standards for every method, explained in the Standards Library.",`<svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h4"/></svg>`],
+  ["Share, print & customise","Share a link with your inputs, print a one-page calculation, and set your own defaults.",`<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg>`]
+];
+function tile(sec){ return `<a class="ptile" href="#${sec.id}">${icon(sec.g,"ico")}<span class="pt"><b>${sec.t}</b><small>${esc(sec.g)}</small><span class="pd">${strip(sec.intro).split(/(?<=[.:;])\s/)[0].slice(0,90)}</span></span><span class="arr">→</span></a>`; }
+function siteFooter(){
+  const cats=topItems(visible()).map(t=>t.p?[t.p,"#"+parentSlug(t.p)]:[t.g,"#"+catSlug(t.g)]);
+  return `<footer class="sitefoot"><div class="fcols">
+    <div><div class="fbrand"><span class="logo">⚡</span> ${esc(S.title)}</div><p>${esc(S.subtitle)}</p><p class="small">Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</p></div>
+    <div><b>Calculators</b>${cats.map(([n,h])=>`<a href="${h}">${esc(n)}</a>`).join("")}</div>
+    <div><b>Resources</b><a href="#standards">Standards Library</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a></div>
+  </div></footer>`;
+}
 function renderHome(){
-  const q=qEl.value.trim(), list=visible().filter(s=>matches(s,q));
-  const nStd=STD_INFO.length, nCalc=visible().filter(s=>s.calc).length;
-  let h=`<div class="page"><div class="hero"><span class="eyebrow">${nCalc} calculators · IEC &amp; IEEE</span><h1>${esc(S.title)}</h1><p class="lead">${esc(S.subtitle)}</p>
-    <div class="stats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards referenced</a></div></div>`;
+  const q=qEl.value.trim(), vis=visible(), list=vis.filter(s=>matches(s,q));
+  const nStd=STD_INFO.length, nCalc=vis.filter(s=>s.calc).length;
   if(q){
-    // Searching: show matching sections as detailed cards
-    h+=`<p class="small">${list.length} result${list.length===1?"":"s"} for “${esc(q)}”</p>`;
-    for(const [g,items] of groups(list)){
-      h+=`<h2>${esc(g)}</h2><div class="cards">`+items.map(s=>`<a class="card" href="#${s.id}"><b>${s.t}</b>${s.f?`<div class="cf">${s.f[0][0]}</div>`:""}<div class="cd">${s.intro}</div></a>`).join("")+`</div>`;
-    }
-  } else {
-    // Overview: one block per category, each opening the category page
-    h+=`<div class="catgrid">`;
-    for(const t of topItems(list)){
-      if(t.p){ const n=t.cats.reduce((a,c)=>a+c[1].length,0);
-        h+=`<a class="catcard parentcard" href="#${parentSlug(t.p)}">${icon(t.p,"ico")}<h3>${esc(t.p)}</h3><p>${PARENTS[t.p].desc}</p><div class="chips">${t.cats.map(([g])=>`<span>${esc(g)}</span>`).join("")}</div><span class="go">${t.cats.length} topics · ${n} calculations →</span></a>`;
-      } else h+=`<a class="catcard" href="#${catSlug(t.g)}">${icon(t.g,"ico")}<h3>${esc(t.g)}</h3><p>${CAT_INFO[t.g]||""}</p><div class="chips">${t.items.map(s=>`<span>${s.t}</span>`).join("")}</div><span class="go">${t.items.length} ${t.items.length===1?"page":"calculations"} →</span></a>`;
-    }
-    h+=`<a class="catcard" href="#standards">${icon("Standards Library","ico")}<h3>Standards Library</h3><p>Detailed explanations of all ${STD_INFO.length} IEC, IEEE and other standards used on this site, with links to the calculators that use them.</p><div class="chips">${STD_BODIES.filter(b=>STD_INFO.some(e=>e[1]===b)).map(b=>`<span>${b}</span>`).join("")}</div><span class="go">${STD_INFO.length} standards →</span></a>`;
-    h+=`</div>`;
+    // Searching from the header: show matching sections as detailed cards
+    let h=`<div class="page"><p class="crumb"><a href="#home" onclick="qEl.value='';">Overview</a> <span>›</span> Search</p><h1>Search results</h1><p class="lead">${list.length} result${list.length===1?"":"s"} for “${esc(q)}”</p>`;
+    for(const [g,items] of groups(list)) h+=`<h2>${esc(g)}</h2><div class="cards">`+items.map(s=>`<a class="card" href="#${s.id}"><b>${s.t}</b>${s.f?`<div class="cf">${s.f[0][0]}</div>`:""}<div class="cd">${s.intro}</div></a>`).join("")+`</div>`;
+    if(!list.length) h+=`<p>No sections match your search. Try “power”, “cable” or “capacitor”.</p>`;
+    mainEl.innerHTML=h+footer()+`</div>`; return;
   }
-  if(!visible().length) h+=`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p>`;
-  else if(!list.length) h+=`<p>No sections match your search. Try “power”, “cable” or “capacitor”.</p>`;
-  h+=footer()+`</div>`;
-  mainEl.innerHTML=h;
+  const quick=[["voltage-drop","Voltage drop"],["cable-size","Cable size"],["iec-60909","Short circuit"],["arc-flash-ieee1584","Arc flash"],["motor-start-voltage","Motor starting"],["harmonic-distortion","Harmonics"]].filter(([id])=>vis.some(s=>s.id===id));
+  let h=`<div class="front">
+  <section class="fhero"><div class="fh-text">
+    <span class="eyebrow">${nCalc} calculators · ${nStd} standards · IEC &amp; IEEE</span>
+    <h1>${esc(S.title)}</h1>
+    <p class="lead">${esc(S.subtitle)} From Ohm's law to arc flash, load flow and short-circuit studies — with the formula, the standard and a worked example for every result.</p>
+    <div class="fsearch"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="fq" type="search" placeholder="What do you want to calculate?" autocomplete="off" aria-label="Search calculators"><kbd>/</kbd>
+      <div class="fres" id="fres" hidden></div></div>
+    ${quick.length?`<div class="fquick"><span>Popular:</span>${quick.map(([id,n])=>`<a href="#${id}">${n}</a>`).join("")}</div>`:""}
+    <div class="fcta"><a class="btn pri" href="#browse" onclick="document.getElementById('browse').scrollIntoView({behavior:'smooth'});return false">Browse calculators ↓</a><a class="btn" href="#standards">Standards Library</a></div>
+  </div><div class="fh-art">${HERO_SVG}</div></section>
+  <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><span><b>100%</b>free, in your browser</span></div>`;
+  if(!vis.length){ mainEl.innerHTML=h+`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p></div>`; wireFront(); return; }
+  const recent=getRecent().map(id=>vis.find(s=>s.id===id)).filter(Boolean).slice(0,4);
+  if(recent.length) h+=`<section class="fsec"><div class="fsh"><h2>Continue where you left off</h2><button type="button" class="linkbtn" id="clrRecent">Clear</button></div><div class="ptiles">${recent.map(tile).join("")}</div></section>`;
+  const pop=POPULAR.map(id=>vis.find(s=>s.id===id)).filter(Boolean).filter(s=>!recent.includes(s)).slice(0,6);
+  if(pop.length) h+=`<section class="fsec"><div class="fsh"><h2>Popular calculators</h2></div><div class="ptiles">${pop.map(tile).join("")}</div></section>`;
+  h+=`<section class="fsec" id="browse"><div class="fsh"><h2>Browse by category</h2><span class="small">${catList().length} categories · ${vis.length} pages</span></div><div class="catgrid">`;
+  for(const t of topItems(vis)){
+    if(t.p){ const n=t.cats.reduce((a,c)=>a+c[1].length,0);
+      h+=`<a class="catcard parentcard" href="#${parentSlug(t.p)}">${icon(t.p,"ico")}<h3>${esc(t.p)}</h3><p>${PARENTS[t.p].desc}</p><div class="chips">${t.cats.map(([g])=>`<span>${esc(g)}</span>`).join("")}</div><span class="go">${t.cats.length} topics · ${n} calculations →</span></a>`;
+    } else h+=`<a class="catcard" href="#${catSlug(t.g)}">${icon(t.g,"ico")}<h3>${esc(t.g)}</h3><p>${CAT_INFO[t.g]||""}</p><div class="chips">${t.items.map(s=>`<span>${s.t}</span>`).join("")}</div><span class="go">${t.items.length} ${t.items.length===1?"page":"calculations"} →</span></a>`;
+  }
+  h+=`</div></section>`;
+  h+=`<section class="fsec"><div class="fsh"><h2>Every calculation, explained</h2></div><div class="feats">${FEATURES.map(([t,d,svg])=>`<div class="feat"><span class="fi">${svg}</span><b>${t}</b><p>${d}</p></div>`).join("")}</div></section>`;
+  h+=`<section class="fband"><div><span class="eyebrow">Standards Library</span><h2>${nStd} standards, explained in plain language</h2><p>What each IEC, IEEE, EN and NFPA standard covers, its key content, how it is used in practice — and which calculators rely on it.</p><a class="btn pri" href="#standards">Open the Standards Library →</a></div>
+    <div class="fstd">${FEATURED_STD.filter(c=>STD_BY_CODE[c]).map(c=>`<a href="#${stdSlug(c)}"><b>${c}</b><span>${esc(STD_BY_CODE[c][2].replace(/^IEEE (Standard|Guide|Recommended Practice) (for )?/,""))}</span></a>`).join("")}</div></section>`;
+  h+=siteFooter()+`</div>`;
+  mainEl.innerHTML=h; wireFront();
+}
+function wireFront(){
+  const fq=$("#fq"), fr=$("#fres"); if(!fq) return;
+  let sel=0, hits=[];
+  const draw=()=>{ const q=fq.value.trim(); hits=q?visible().filter(s=>matches(s,q)).slice(0,8):[]; sel=0;
+    if(!q){ fr.hidden=true; return; }
+    fr.hidden=false;
+    fr.innerHTML=hits.length?hits.map((s,i)=>`<a href="#${s.id}" class="${i===0?"on":""}">${icon(s.g,"ni")}<span><b>${s.t}</b><small>${esc(s.g)}</small></span></a>`).join("")+`<button type="button" class="all">See all results for “${esc(q)}” →</button>`:`<div class="none">No calculators match “${esc(q)}”.</div>`;
+    const all=fr.querySelector(".all"); if(all) all.onclick=()=>{ qEl.value=q; renderNav(); renderHome(); }; };
+  fq.addEventListener("input",draw);
+  fq.addEventListener("keydown",e=>{ const a=[...fr.querySelectorAll("a")];
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); if(!a.length) return; sel=(sel+(e.key==="ArrowDown"?1:-1)+a.length)%a.length; a.forEach((x,i)=>x.classList.toggle("on",i===sel)); }
+    if(e.key==="Enter"&&hits[sel]) location.hash=hits[sel].id;
+    if(e.key==="Escape"){ fq.value=""; draw(); } });
+  document.addEventListener("click",e=>{ if(!e.target.closest(".fsearch")) fr.hidden=true; },{once:false});
+  const c=$("#clrRecent"); if(c) c.onclick=()=>{ try{ localStorage.removeItem(RKEY); }catch(e){} renderHome(); };
 }
 
 function renderParent(p){
@@ -4568,6 +4762,7 @@ function runCalc(sec){
 }
 
 function renderSection(sec){
+  addRecent(sec.id);
   const vis=visible().filter(s=>s.g===sec.g), idx=vis.indexOf(sec), prev=vis[idx-1], next=vis[idx+1], F=FIGS[sec.id]||{}, cs=catSlug(sec.g);
   // Fixed structure: description → formulas → variables → diagram → calculator (+ live diagram) → worked example → explanation → standards → notes
   const B=[]; const add=(id,title,html,keep)=>B.push({id,title,html,keep});
@@ -4827,7 +5022,7 @@ qEl.addEventListener("keydown",e=>{
   if(e.key==="Escape"){ qEl.value=""; renderNav(); if(!SECTIONS.find(s=>s.id===currentId())) renderHome(); }
 });
 document.addEventListener("keydown",e=>{
-  if(e.key==="/" && document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA"){ e.preventDefault(); qEl.focus(); }
+  if(e.key==="/" && document.activeElement.tagName!=="INPUT" && document.activeElement.tagName!=="TEXTAREA"){ e.preventDefault(); ($("#fq")||qEl).focus(); }
   if(e.key==="Escape") closePanel();
 });
 if(window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
