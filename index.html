@@ -643,7 +643,9 @@ const DEFAULTS = {
 const KEY = "elcalc-settings-v1";
 let S = loadSettings();
 function loadSettings(){
-  try { const o=Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); if(o.accent==="#2563eb") o.accent=""; return o; }
+  try { const o=Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || "{}")); if(o.accent==="#2563eb") o.accent="";
+    o.hidden=(o.hidden||[]).map(x=>x==="short-circuit"?"sc-estimate":x); if(o.notes&&o.notes["short-circuit"]&&!o.notes["sc-estimate"]){o.notes["sc-estimate"]=o.notes["short-circuit"]; delete o.notes["short-circuit"];}
+    return o; }
   catch(e){ return Object.assign({}, DEFAULTS); }
 }
 function saveSettings(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
@@ -934,7 +936,7 @@ const SECTIONS = [
   tips:["Rules of thumb at 50 Hz: 1 mH ≈ 0.314 Ω and 1 µF ≈ 3.18 kΩ.","A series LC circuit has minimum impedance at resonance; a parallel LC circuit has maximum impedance.","Harmonics (150 Hz, 250 Hz …) see a higher X<sub>L</sub> and a lower X<sub>C</sub> than the fundamental — important for capacitor banks."]
 },
 {
-  id:"impedance", g:"AC Circuits", t:"Impedance (Series RLC)",
+  id:"impedance", g:"AC Circuits", t:"Series RLC Impedance",
   kw:"impedance z phase angle rlc ac circuit power factor lagging leading",
   intro:"Total opposition to AC current in a circuit with resistance and reactance, and the resulting phase angle.",
   f:[
@@ -967,7 +969,7 @@ const SECTIONS = [
   tips:["Impedance is a complex number, Z = R + jX. The calculator shows its magnitude |Z| and angle φ.","At resonance X<sub>L</sub> = X<sub>C</sub>, so Z = R and the current is at its maximum.","For parallel branches add admittances (Y = 1/Z) instead of impedances."]
 },
 {
-  id:"ac-power", g:"AC Circuits", t:"AC Power (P, Q, S)",
+  id:"ac-power", g:"AC Circuits", t:"Active, Reactive & Apparent Power",
   kw:"apparent reactive active real power triangle va var kva power factor",
   intro:"Active, reactive and apparent power in a single-phase AC circuit.",
   f:[
@@ -1062,7 +1064,7 @@ const SECTIONS = [
   tips:["For motors, the nameplate power is the mechanical output. Divide by efficiency to get electrical input power before calculating current."]
 },
 {
-  id:"transformer", g:"Three-Phase", t:"Transformers",
+  id:"transformer", g:"Three-Phase", t:"Transformer Ratios & Rated Currents",
   kw:"turns ratio primary secondary kva rated current winding",
   intro:"Voltage and current ratios, and rated currents from the kVA rating.",
   f:[
@@ -1091,7 +1093,7 @@ const SECTIONS = [
 
 /* ---------------- INSTALLATION & CABLES ---------------- */
 {
-  id:"voltage-drop", g:"Installation & Cables", t:"Voltage Drop",
+  id:"voltage-drop", g:"Cables", t:"Cable Voltage Drop",
   kw:"cable length drop percentage loss conductor circuit",
   intro:"Voltage lost along a cable run, as volts and as a percentage of the supply.",
   f:[
@@ -1125,7 +1127,7 @@ const SECTIONS = [
   tips:["Typical design limits are around 3–5 % depending on the standard and circuit type — always check the rules that apply where you work.","Voltage drop is only one criterion. A cable must also have adequate current-carrying capacity and short-circuit/fault protection."]
 },
 {
-  id:"cable-size", g:"Installation & Cables", t:"Cable Size from Voltage Drop",
+  id:"cable-size", g:"Cables", t:"Cable Sizing for Voltage Drop",
   kw:"minimum cross section mm2 sizing conductor selection",
   intro:"Find the smallest standard cross-section that keeps voltage drop within a limit.",
   f:[
@@ -1164,7 +1166,7 @@ const SECTIONS = [
 },
 
 {
-  id:"cable-ampacity", g:"Installation & Cables", t:"Cable Ampacity & Derating",
+  id:"cable-ampacity", g:"Cables", t:"Cable Ampacity & Derating",
   kw:"current carrying capacity ampacity derating correction factor ambient temperature grouping iz ib in overload protection 1.45 iec 60364-5-52 60364-4-43",
   intro:"Correct a cable's tabulated current-carrying capacity for ambient temperature and grouping, and check overload protection with I_B ≤ I_n ≤ I_z and I₂ ≤ 1.45 · I_z.",
   f:[
@@ -1211,7 +1213,7 @@ const SECTIONS = [
   tips:["Apply all correction factors that apply at the same time, at the worst point of the route (e.g. a hot plant room or a crowded tray).","Cable data in manufacturers' catalogues may differ from the IEC tables — use the data for the actual cable.","Also check voltage drop, short-circuit withstand and disconnection time; the largest requirement decides the size."]
 },
 {
-  id:"cable-adiabatic", g:"Installation & Cables", t:"Cable Short-Circuit Withstand",
+  id:"cable-adiabatic", g:"Cables", t:"Cable Short-Circuit Withstand",
   kw:"adiabatic short circuit withstand cable k factor 115 143 i2t let-through energy minimum cross section iec 60364-5-54 60949 60364-4-43",
   intro:"Check that a cable survives a short circuit until the protection clears it, using the adiabatic equation S ≥ √(I²t) / k.",
   f:[
@@ -1249,7 +1251,7 @@ const SECTIONS = [
   tips:["Check both ends of the range: the maximum fault current (fastest clearing, highest I²) and the minimum fault current (slowest clearing).","The same equation sizes protective earth conductors (with the k for the PE conductor's insulation and arrangement).","For faults longer than about 5 s, heat dissipation is no longer negligible — use IEC 60949 non-adiabatic methods or the continuous rating."]
 },
 {
-  id:"loop-impedance", g:"Installation & Cables", t:"Earth Fault Loop & Disconnection Time",
+  id:"loop-impedance", g:"Cables", t:"Earth Fault Loop Impedance",
   kw:"automatic disconnection of supply earth fault loop impedance zs ze r1 r2 tn system 0.4 s 5 s mcb b c d fuse maximum cable length iec 60364-4-41 nek 400",
   intro:"Check automatic disconnection in a TN system: the earth fault loop impedance must be low enough for the protective device to trip within the required time.",
   f:[
@@ -1295,7 +1297,7 @@ const SECTIONS = [
 /* ---------------- PROTECTION ---------------- */
 /* ---------------- VOLTAGE DROP ---------------- */
 {
-  id:"vd-short-cable", g:"Voltage Drop", t:"Short Cables (Exact & Approximate)",
+  id:"vd-short-cable", g:"Voltage Drop", t:"Voltage Drop – Short Cables",
   kw:"voltage drop short cable exact phasor approximate formula parallel conductors three-phase single-phase dc conductor temperature reactance receiving end voltage losses maximum length",
   intro:"Voltage at the end of a short cable from the exact phasor solution, compared with the usual approximate formula — for three-phase, single-phase and DC circuits, with parallel conductors and conductor temperature.",
   f:[
@@ -1350,7 +1352,7 @@ const SECTIONS = [
   tips:["Use the conductor's maximum operating temperature (70 °C PVC, 90 °C XLPE) for a conservative drop at full load.","Motor starting: repeat with the starting current and starting power factor (≈ 0.3) to check the voltage at the motor terminals during the start.","The Cable Size calculator finds the smallest cross-section for a given drop; this one checks a chosen cable precisely."]
 },
 {
-  id:"vd-umbilical", g:"Voltage Drop", t:"Long Umbilical Cables",
+  id:"vd-umbilical", g:"Voltage Drop", t:"Voltage Drop – Long Umbilical Cables",
   kw:"voltage drop long cable umbilical subsea power umbilical distributed parameters transmission line abcd hyperbolic ferranti effect charging current capacitance resonance quarter wave vfd harmonic step-out topside subsea",
   intro:"Voltage at the far end of a long cable or subsea umbilical from the distributed-parameter (transmission line) model — including the capacitive charging current, the voltage rise at no load and the cable's resonance frequency.",
   f:[
@@ -1416,7 +1418,7 @@ const SECTIONS = [
   tips:["Use R′ at the conductor's operating temperature (subsea cables are often cooler than land cables).","C′ for screened cables is the conductor-to-screen capacitance per phase from the datasheet.","For VFD-fed subsea motors, also check the reflected-wave overvoltage at the motor terminals (dU/dt) and the motor's insulation rating."]
 },
 {
-  id:"vd-transformer", g:"Voltage Drop", t:"Transformers",
+  id:"vd-transformer", g:"Voltage Drop", t:"Voltage Drop – Transformers",
   kw:"transformer voltage drop regulation exact secondary voltage load power factor leading lagging tap position primary voltage uk pk ur ux iec 60076-8",
   intro:"Secondary voltage of a transformer under load — exact phasor solution at any power factor, leading or lagging — with the effect of the tap position and the actual primary voltage, compared with the IEC 60076-8 formula.",
   f:[
@@ -1463,7 +1465,7 @@ const SECTIONS = [
   tips:["Select the tap for light-load and full-load voltages both within limits — see the tap setting calculator for the best tap.","For the total drop to a load, add the cable drop after the transformer (Short Cables calculator) to the transformer regulation.","Large motor starts: use the starting kVA and starting power factor (≈ 0.3) to find the dip at the transformer secondary."]
 },
 {
-  id:"protection-coordination", g:"Protection", t:"Overcurrent Protection Coordination",
+  id:"protection-coordination", g:"Protection", t:"Overcurrent Relay Coordination",
   kw:"protection coordination selectivity discrimination grading margin inverse time overcurrent relay iec 60255-151 ieee c37.112 tms time dial standard inverse very extremely",
   intro:"Grade two inverse-time overcurrent relays in series so the one nearest the fault trips first, using the IEC 60255-151 and IEEE C37.112 curves.",
   f:[
@@ -1506,7 +1508,7 @@ const SECTIONS = [
 
 /* ---------------- SHORT-CIRCUIT CALCULATIONS ---------------- */
 {
-  id:"short-circuit", g:"Short-Circuit Calculations", t:"Short-Circuit Basics",
+  id:"sc-estimate", g:"Short Circuit", t:"Short Circuit – Quick Estimate",
   kw:"fault current kA ik peak breaking capacity transformer terminal bolted fault",
   intro:"The key short-circuit quantities, and a quick estimate of the fault current at a transformer's secondary terminals.",
   f:[
@@ -1543,7 +1545,7 @@ const SECTIONS = [
   tips:["I″<sub>k</sub> is highest close to the transformer and falls quickly along cables. Use the maximum value for equipment ratings and the minimum for protection settings.","Breakers have both a breaking capacity (rms) and a making capacity (peak) — check both against I″<sub>k</sub> and i<sub>p</sub>.","Running motors add to the fault current for the first few cycles."]
 },
 {
-  id:"iec-60909", g:"Short-Circuit Calculations", t:"IEC 60909 – Three-Phase AC Systems",
+  id:"iec-60909", g:"Short Circuit", t:"Short Circuit – IEC 60909",
   kw:"iec 60909-0 equivalent voltage source c factor kt correction network feeder transformer cable kappa minimum maximum",
   intro:"Short-circuit currents in three-phase AC systems using the IEC 60909-0 equivalent voltage source method — network, transformer and cable in series.",
   f:[
@@ -1638,7 +1640,7 @@ const SECTIONS = [
   tips:["Meshed networks, multiple sources and generator-near faults need a full network calculation (software such as a dedicated power-system tool). This calculator covers one radial path.","The method is described in IEC 60909-0; IEC TR 60909-4 contains worked examples useful for checking your own calculations."]
 },
 {
-  id:"iec-61363", g:"Short-Circuit Calculations", t:"IEC 61363 – Ships & Offshore Units",
+  id:"iec-61363", g:"Short Circuit", t:"Short Circuit – IEC 61363 (Ships & Offshore)",
   kw:"iec 61363-1 marine offshore ship generator decrement subtransient transient time constant motor contribution time dependent",
   intro:"Time-dependent short-circuit current from generators and motors on ships and offshore units, following the IEC 61363-1 approach.",
   f:[
@@ -1732,7 +1734,7 @@ const SECTIONS = [
 },
 
 {
-  id:"per-unit", g:"Short-Circuit Calculations", t:"Per-Unit System & MVA Method",
+  id:"per-unit", g:"Short Circuit", t:"Per-Unit System & MVA Method",
   kw:"per unit pu base conversion mva method short circuit level fault level impedance base kva",
   intro:"Express impedances on a common base, convert per-unit values between bases, and find the fault level quickly with the per-unit and MVA methods.",
   f:[
@@ -1779,7 +1781,7 @@ const SECTIONS = [
   tips:["Pick a round base such as 10 or 100 MVA — the choice does not change the answer.","Base voltages must follow the transformer ratios; if the actual tap or nominal voltage differs, correct the impedance with the voltage ratio squared.","IEC 60909 adds the voltage factor c and the transformer correction K_T; the per-unit method here applies c only."]
 },
 {
-  id:"busbar-forces", g:"Short-Circuit Calculations", t:"Busbar Short-Circuit Forces",
+  id:"busbar-forces", g:"Short Circuit", t:"Busbar Short-Circuit Forces",
   kw:"busbar electromagnetic force short circuit stress mechanical iec 60865-1 support span bending section modulus rp0.2",
   intro:"Electromagnetic force on busbars during a short circuit, the resulting bending stress, and the force on the supports, following the IEC 60865-1 method.",
   f:[
@@ -1821,7 +1823,7 @@ const SECTIONS = [
   tips:["Use the peak current i<sub>p</sub>, not the rms value — the force follows the instantaneous current.","For several sub-conductors per phase, IEC 60865-1 adds the forces between sub-conductors and uses an effective distance a<sub>m</sub> from tables.","Also check the thermal effect of the short circuit (the busbar's short-time withstand current)."]
 },
 {
-  id:"dc-short-circuit", g:"Short-Circuit Calculations", t:"DC Short-Circuit (Battery)",
+  id:"dc-short-circuit", g:"Short Circuit", t:"Short Circuit – DC Battery Systems",
   kw:"dc short circuit battery internal resistance time constant rate of rise iec 61660-1 ups station battery dc system",
   intro:"Short-circuit current from a battery through its cables: final current, time constant and rate of rise — a simplified version of the IEC 61660-1 battery model.",
   f:[
@@ -1858,7 +1860,7 @@ const SECTIONS = [
 
 /* ---------------- ARC FLASH ---------------- */
 {
-  id:"arc-flash-ieee1584", g:"Arc Flash", t:"IEEE 1584-2018 Method",
+  id:"arc-flash-ieee1584", g:"Arc Flash", t:"Arc Flash – IEEE 1584-2018",
   kw:"arc flash incident energy cal/cm2 arcing current boundary afb ppe electrode configuration vcb vcbb hcb voa hoa nfpa 70e",
   intro:"Arcing current, incident energy and arc flash boundary using the empirical model of IEEE 1584-2018 (208 V – 15 kV).",
   f:[
@@ -1913,7 +1915,7 @@ const SECTIONS = [
   tips:["Model range: 208 V – 15 kV, I<sub>bf</sub> 500 A – 106 kA (≤ 600 V) or 200 A – 65 kA (> 600 V), gap 6.35–76.2 mm (≤ 600 V) or 19.05–254 mm (> 600 V), working distance ≥ 305 mm. The calculator refuses inputs outside this range.","Arc duration is usually capped at 2 s in studies (the assumption that a person moves away), but use engineering judgement.","Three-phase systems below 240 V fed by a transformer smaller than 125 kVA rarely sustain an arc — see the standard for the exact exemption.","This is an engineering aid. Arc flash studies and labels must be produced and checked by qualified people using the full standard and actual protection settings."]
 },
 {
-  id:"arc-flash-lee", g:"Arc Flash", t:"Lee Method",
+  id:"arc-flash-lee", g:"Arc Flash", t:"Arc Flash – Lee Method",
   kw:"ralph lee arc flash incident energy theoretical maximum power open air high voltage boundary",
   intro:"Ralph Lee's theoretical method (1982): incident energy from an arc in open air, treating the arc as a point source at maximum power.",
   f:[
@@ -1944,7 +1946,7 @@ const SECTIONS = [
   tips:["Often used for systems above 15 kV, outside the IEEE 1584 range.","Using the bolted fault current (not the arcing current) is part of what makes the method conservative.","Very conservative for low-voltage equipment — prefer IEEE 1584 there."]
 },
 {
-  id:"arc-flash-doughty", g:"Arc Flash", t:"Doughty–Neal–Floyd Method",
+  id:"arc-flash-doughty", g:"Arc Flash", t:"Arc Flash – Doughty–Neal–Floyd",
   kw:"doughty neal floyd arc flash 600 v open air arc in a box cubic box nfpa 70e annex d.3 incident energy",
   intro:"Empirical equations for three-phase arcs at 600 V and below, in open air or in a 20-inch cubic box (Doughty, Neal & Floyd, 2000).",
   f:[
@@ -1980,7 +1982,7 @@ const SECTIONS = [
 },
 
 {
-  id:"arc-flash-dc", g:"Arc Flash", t:"DC Arc Flash (Maximum Power Method)",
+  id:"arc-flash-dc", g:"Arc Flash", t:"Arc Flash – DC Systems",
   kw:"dc arc flash maximum power method doan battery pv incident energy nfpa 70e annex d.5",
   intro:"Estimate DC arc flash incident energy with the maximum power method (Doan): the arc is assumed to draw the largest possible power from the source.",
   f:[
@@ -2014,7 +2016,7 @@ const SECTIONS = [
 
 /* ---------------- HARMONICS (IEEE 3002.8 / IEEE 519) ---------------- */
 {
-  id:"harmonic-distortion", g:"Harmonics & Power Quality", t:"Harmonic Distortion & IEEE 519 Limits",
+  id:"harmonic-distortion", g:"Harmonics & Power Quality", t:"Harmonic Distortion & Limits",
   kw:"harmonics thd tdd k-factor ieee 519 3002.8 vfd drive rectifier spectrum distortion rms pcc",
   intro:"THD, TDD, true rms current and K-factor from a harmonic current spectrum, checked against the IEEE 519-2022 current limits.",
   f:[
@@ -2065,7 +2067,7 @@ const SECTIONS = [
   tips:["TDD is measured against the maximum demand current, so a lightly loaded drive with high THD can still meet the TDD limit — that is intentional in IEEE 519.","Triplen harmonics (3, 9, 15 …) from single-phase loads add up in the neutral of a four-wire system and can overload it.","Transformers feeding non-linear loads may need derating or a K-rated design; the K-factor shows the extra heating.","Spectra and phase angles matter: several drives with different phase shifts can partly cancel each other (this is how 12- and 18-pulse drives work)."]
 },
 {
-  id:"harmonic-resonance", g:"Harmonics & Power Quality", t:"Resonance & Frequency Scan",
+  id:"harmonic-resonance", g:"Harmonics & Power Quality", t:"Harmonic Resonance & Frequency Scan",
   kw:"parallel resonance capacitor bank harmonic amplification frequency scan impedance ieee 3002.8 short circuit kvar tuning",
   intro:"Find the parallel resonance between the supply and a power factor correction capacitor bank, and see the impedance a harmonic current source sees.",
   f:[
@@ -2182,7 +2184,7 @@ const SECTIONS = [
   tips:["Measure all three line voltages at the same moment — unbalance changes with the load.","LVUR is simpler to compute but is not the same as VUF; it usually gives a somewhat lower value.","Spread single-phase loads evenly between phases and check for open-delta or single-phase regulators."]
 },
 {
-  id:"flicker", g:"Harmonics & Power Quality", t:"Voltage Change & Flicker (IEC 61000-3-3)",
+  id:"flicker", g:"Harmonics & Power Quality", t:"Voltage Fluctuation & Flicker",
   kw:"flicker voltage change relative voltage change dmax dc pst iec 61000-3-3 iec 61000-3-11 motor start load step",
   intro:"Relative voltage change caused by switching a load, compared with the IEC 61000-3-3 limits for d<sub>max</sub> and d<sub>c</sub>.",
   f:[
@@ -2221,7 +2223,7 @@ const SECTIONS = [
 },
 /* ---------------- GROUNDING & EARTHING ---------------- */
 {
-  id:"grounding-methods", g:"Grounding & Earthing", t:"Grounding Methods & Charging Current",
+  id:"grounding-methods", g:"Grounding & Earthing", t:"Neutral Grounding Methods & Charging Current",
   kw:"system grounding earthing neutral isolated ungrounded it solidly grounded resistance reactance resonant charging current capacitance earth fault ieee 142",
   intro:"Compare the ways a system neutral can be connected to earth, and calculate the capacitive charging current that decides how an earth fault behaves.",
   f:[
@@ -2388,7 +2390,7 @@ const SECTIONS = [
 
 /* ---------------- MOTOR STARTING (IEEE 3002.7) ---------------- */
 {
-  id:"motor-start-voltage", g:"Motor Starting", t:"Voltage Dip During Motor Starting",
+  id:"motor-start-voltage", g:"Motor Starting", t:"Motor Starting Voltage Dip",
   kw:"motor starting study voltage drop dip sag locked rotor current kva impedance method ieee 3002.7 direct on line dol flicker",
   intro:"Voltage at the main bus and at the motor terminals while a large motor starts, using the impedance method of a motor-starting study.",
   f:[
@@ -2441,7 +2443,7 @@ const SECTIONS = [
   tips:["Pre-start voltage matters: if the bus is already at 95 % because of other loads, the motor sees correspondingly less — set the source voltage before start.","Generator-fed systems have a much lower short-circuit power, so motor starting dips are far larger than on a utility supply.","For several motors starting together, or motor re-acceleration after a dip, use a dynamic simulation as recommended in IEEE 3002.7."]
 },
 {
-  id:"motor-start-methods", g:"Motor Starting", t:"Starting Methods Compared",
+  id:"motor-start-methods", g:"Motor Starting", t:"Motor Starting Methods",
   kw:"star delta wye delta autotransformer soft starter vfd direct on line reduced voltage starting current torque comparison",
   intro:"Line current and starting torque for direct-on-line, star–delta, autotransformer, soft starter and frequency converter starting.",
   f:[
@@ -2573,7 +2575,7 @@ const SECTIONS = [
   tips:["Rotor resistance rises about 0.4 % per kelvin (copper) — a 100 K temperature rise raises R′<sub>r</sub>, and with it the slip at a given torque, by about 40 %.","Reactances are proportional to frequency: parameters given at 50 Hz must be scaled by f/50 for operation at another frequency on a VFD (and the voltage scaled to keep U/f).","Friction & windage and stray load losses are not in the circuit; enter P<sub>fw</sub> if you have it, and expect the real efficiency to be somewhat lower.","IEC 60034-28 describes how the equivalent-circuit parameters are determined from no-load, load and locked-rotor tests."]
 },
 {
-  id:"motor-accel", g:"Motor Starting", t:"Acceleration Time",
+  id:"motor-accel", g:"Motor Starting", t:"Motor Acceleration Time",
   kw:"motor acceleration starting time inertia j gd2 accelerating torque locked rotor safe stall time thermal limit",
   intro:"How long a motor takes to reach speed, from the total inertia and the average accelerating torque — and whether it stays within its thermal limit.",
   f:[
@@ -2699,7 +2701,7 @@ const SECTIONS = [
   tips:["Constant-power loads draw more current when the voltage falls, which is why an iterative solution is needed.","For meshed networks use Newton–Raphson or Gauss–Seidel (power-system software).","Check the result against the supply voltage tolerance (IEC 60038: ±10 % at the point of use for 230/400 V) and the design voltage drop."]
 },
 {
-  id:"lf-tap", g:"Load Flow", t:"Transformer Voltage Regulation & Tap Setting",
+  id:"lf-tap", g:"Load Flow", t:"Transformer Tap Selection",
   kw:"transformer voltage regulation tap changer off-circuit tap setting secondary voltage load voltage drop u_r u_x",
   intro:"Secondary voltage of a transformer from no load to full load, and which off-circuit tap keeps it within the band.",
   f:[
@@ -2744,7 +2746,7 @@ const SECTIONS = [
 
 /* ---------------- EQUIPMENT ---------------- */
 {
-  id:"transformer-2w", g:"Equipment", t:"Two-Winding Transformer",
+  id:"transformer-2w", g:"Transformers", t:"Two-Winding Transformer",
   kw:"two winding transformer equivalent circuit impedance uk ukr pk p0 i0 no-load current magnetizing short-circuit current vector group phase shift dyn11 voltage regulation efficiency per unit ohms referred kt iec 60909",
   intro:"From the nameplate and test data of a two-winding transformer: rated currents, short-circuit impedance in ohms on both sides, the magnetizing branch, phase shift, fault currents, voltage regulation and efficiency at any load.",
   f:[
@@ -2819,7 +2821,7 @@ const SECTIONS = [
   tips:["Transformers may only be paralleled with the same vector group (phase shift), the same ratio and similar u<sub>k</sub> (within about ±10 %).","Tolerances on u<sub>k</sub> are ±7.5 % or ±10 % (IEC 60076-1), so the real fault current can differ from the nameplate calculation.","The magnetizing branch is so large that it can be ignored in fault and voltage drop calculations; it matters for no-load losses, energisation and ferroresonance.","Energising inrush current can reach 8–12 × I<sub>r</sub> for large units — set the HV protection so that it does not trip on inrush."]
 },
 {
-  id:"transformer-3w", g:"Equipment", t:"Three-Winding Transformer",
+  id:"transformer-3w", g:"Transformers", t:"Three-Winding Transformer",
   kw:"three winding transformer tertiary star equivalent t equivalent uk12 uk13 uk23 pair impedance negative branch short-circuit fault current voltage regulation loading iec 60909 kt",
   intro:"Converts the three pairwise short-circuit impedances of a three-winding transformer into the star (T) equivalent, then gives impedances in ohms, fault currents at each winding, and voltages and winding loading for given loads.",
   f:[
@@ -2901,7 +2903,7 @@ const SECTIONS = [
   tips:["Check the datasheet base for each u<sub>k</sub> — mixing pair and HV bases is the most common error.","A fault on one secondary is fed through z<sub>H</sub> + z<sub>M</sub> (or z<sub>L</sub>); the other secondary's load does not change the fault current much, but its voltage dips during the fault.","Autotransformers with a tertiary can be modelled the same way with their equivalent pair impedances."]
 },
 {
-  id:"transformer-loading", g:"Equipment", t:"Transformer Losses, Efficiency & Ageing",
+  id:"transformer-loading", g:"Transformers", t:"Transformer Losses, Efficiency & Ageing",
   kw:"transformer losses efficiency no-load load losses optimum loading hot spot temperature ageing loss of life iec 60076-7 ieee c57.91 overload",
   intro:"Losses and efficiency at any load, the load with maximum efficiency, and the steady-state hot-spot temperature and relative ageing rate from IEC 60076-7.",
   f:[
@@ -2990,7 +2992,7 @@ const SECTIONS = [
   tips:["Use x″<sub>d</sub> for the very first cycles and x′<sub>d</sub> for the dip seen by contactors and lighting.","Permanent-magnet (PMG) excitation recovers faster than shunt excitation.","Stage large loads, start the biggest motor first, or use soft starters and VFDs."]
 },
 {
-  id:"generator-stability", g:"Generators", t:"Generator Stability with Diode Rectifier Load",
+  id:"generator-stability", g:"Generators", t:"Generator Stability with Rectifier Load",
   kw:"generator stability diode rectifier dc grid dc system stability criterion xq' xd' xd xq transient reactance salient pole damper winding parameter sensitivity tolerance commutation overlap dpf siemens energy psat bdpc",
   intro:"Analytical stability check for a synchronous generator feeding a diode rectifier (DC distribution), with a datasheet-tolerance sensitivity check and an estimate of the rectifier's commutation overlap and displacement power factor.",
   f:[
@@ -3051,7 +3053,7 @@ const SECTIONS = [
   tips:["This criterion is taken from the example report (Siemens Energy); it is an empirical screening rule, not a standard. Confirm “low margin” cases with dynamic simulation.","The report keeps the second generator's droop 0.2 % lower than the first in the parallel simulation so both curves are visible — use the same trick when plotting your own simulations.","Large current harmonics (5th ≈ 19–29 % in the report) raise generator losses and voltage distortion: check the generator's harmonic capability and the THD at the DC system's AC side (see the harmonics calculators)."]
 },
 {
-  id:"generator-capability", g:"Generators", t:"Synchronous Generator: Operating Point & Capability Chart",
+  id:"generator-capability", g:"Generators", t:"Generator Operating Point & Capability Chart",
   kw:"synchronous generator capability chart pq diagram reactive capability curve load angle internal emf excitation field current salient pole xd xq two reaction under-excitation limit stability stator current limit rotor heating prime mover kg iec 60909 generator short circuit",
   intro:"Internal EMF, load angle and excitation of a synchronous generator at any load, its P–Q capability chart (stator, field, prime-mover and stability limits) and the IEC 60909 short-circuit current at its terminals.",
   f:[
@@ -3120,7 +3122,7 @@ const SECTIONS = [
   tips:["Leading operation (absorbing reactive power) is limited by stability and by end-core heating — check the manufacturer's chart before running under-excited.","The field limit is usually the binding one at rated P and low power factor; the stator limit at high power factor.","IEC 61363-1 gives the decaying short-circuit current over time for generator-dominated systems (see the IEC 61363 calculator)."]
 },
 {
-  id:"generator-droop", g:"Generators", t:"Generator Load Sharing (Droop)",
+  id:"generator-droop", g:"Generators", t:"Generator Droop & Load Sharing",
   kw:"generator parallel operation load sharing droop speed droop voltage droop frequency reactive power sharing kw kvar governor avr isochronous genset paralleling",
   intro:"How active and reactive load divide between generators running in parallel with speed droop and voltage droop — and the resulting frequency and voltage.",
   f:[
@@ -3431,7 +3433,7 @@ const STDS={
 "vd-short-cable":[["IEC 60364-5-52","Low-voltage electrical installations – Wiring systems","Informative voltage drop limits (3 % lighting / 5 % other from a public LV supply)"],["IEC 60228","Conductors of insulated cables","Conductor resistance at 20 °C"],["IEC 60287 series","Electric cables – Calculation of the current rating","Conductor temperature at a given current"],["IEC 60038","IEC standard voltages","Supply voltage range at the origin of the installation"],["IEEE 141","IEEE Recommended Practice for Electric Power Distribution for Industrial Plants (Red Book)","Voltage drop calculation methods"]],
 "vd-umbilical":[["ISO 13628-5","Petroleum and natural gas industries – Design and operation of subsea production systems – Subsea umbilicals","Design and qualification of subsea umbilicals"],["IEC 60502-2","Power cables with extruded insulation for rated voltages from 6 kV up to 30 kV","MV cable construction and electrical data"],["IEC 60287 series","Electric cables – Calculation of the current rating","Conductor temperature and losses"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore power system design"],["IEC 60034-25","Rotating electrical machines – AC electrical machines used in power drive systems – Application guide","VFD-fed motors, cable resonances and voltage stress"]],
 "vd-transformer":[["IEC 60076-8","Power transformers – Application guide","Voltage regulation formula"],["IEC 60076-1","Power transformers – General","u_k, losses, tappings and tolerances"],["IEC 60038","IEC standard voltages","Voltage ranges at the supply terminals"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power, and Regulating Transformers","Regulation and impedance in North American practice"]],
-"short-circuit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
+"sc-estimate":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
 "iec-60909":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The method used in this section"],["IEC TR 60909-1","… Factors for the calculation of short-circuit currents according to IEC 60909-0","Background to c, κ and K<sub>T</sub>"],["IEC TR 60909-2","… Data of electrical equipment for short-circuit current calculations","Typical impedance data for equipment"],["IEC 60909-3","… Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","Earth-fault currents and current through earth"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples to check calculations"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Forces on busbars and thermal effects"],["IEEE 551 / IEEE C37.010","IEEE Violet Book / Application guide for AC high-voltage circuit breakers rated on a symmetrical current basis","North American equivalent methods and breaker application"]],
 "iec-61363":[["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase a.c.","The method used in this section"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","General requirements for ship installations"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Use of short-circuit calculations for protection and selectivity"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore system design requirements"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X″<sub>d</sub>, X′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> are measured"],["IEEE 45.1","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","Shipboard design practice, including fault calculations"]],
 "arc-flash-ieee1584":[["IEEE 1584","IEEE Guide for Performing Arc-Flash Hazard Calculations (2018)","The model used in this section"],["IEEE 1584.1","IEEE Guide for the Specification of Scope and Deliverables for an Arc-Flash Hazard Calculation Study","What an arc flash study should contain"],["IEEE C37.20.7","IEEE Guide for Testing Switchgear Rated Up to 52 kV for Internal Arcing Faults","Arc-resistant switchgear testing"],["IEC 62271-200","High-voltage switchgear and controlgear – AC metal-enclosed switchgear > 1 kV ≤ 52 kV","Internal arc classification (IAC) of MV switchgear"],["IEC TR 61641","Enclosed low-voltage switchgear and controlgear assemblies – Guide for testing under conditions of arcing due to internal fault","Internal arc testing of LV assemblies"],["IEC 61482-1-1 / 61482-2","Live working – Protective clothing against the thermal hazards of an electric arc","Arc rating (ATPV/ELIM) test methods and clothing requirements"],["NFPA 70E (related)","Standard for Electrical Safety in the Workplace","Risk assessment, arc flash boundary and PPE selection"]],
@@ -4364,7 +4366,7 @@ const FIGS={
   return FIG(520,180,b,`Cross-sections drawn to scale. Dashed sizes are too small — minimum required ${fmt(Amin,"mm²",0)}.`);
 }},
 
-"short-circuit":{fig:(()=>{
+"sc-estimate":{fig:(()=>{
   const Tdc=1/(PI2*50*0.15), w=PI2*50, X=t=>60+t*4300, Y=y=>118-y*52, tot=t=>Math.exp(-t/Tdc)-Math.cos(w*t);
   let tp=0,ym=0; for(let t=0;t<0.03;t+=0.0001){if(tot(t)>ym){ym=tot(t);tp=t;}}
   return FIG(520,225,P(`M60 ${Y(0)}H495`,"m")+P("M60 20V185","m")+T(495,Y(0)+18,"t","tb","end")+
@@ -4554,7 +4556,7 @@ FIGS["voltage-drop"].dfig=(v,res)=>{const du=res[0].v, pct=res[1].v, mx=Math.max
     T(X0-6,Y(0)+4,"0 %","ts m","end")+T(250,204,`${v.L} m cable — ${pct<=3?"within 3 %":pct<=5?"between 3 % and 5 %":"above 5 %"}`,"ts m");
   return FIG(520,215,b,"Voltage along the cable, as a percentage drop from the source. Dashed lines show common design limits.");};
 
-FIGS["short-circuit"].dfig=(v,res)=>WAVE(res[1].v,v.rx,S.freq,`Fault current for your transformer (R/X = ${v.rx}, ${S.freq} Hz). The first peak is the peak current i<sub>p</sub>.`);
+FIGS["sc-estimate"].dfig=(v,res)=>WAVE(res[1].v,v.rx,S.freq,`Fault current for your transformer (R/X = ${v.rx}, ${S.freq} Hz). The first peak is the peak current i<sub>p</sub>.`);
 
 FIGS["iec-60909"].dfig=(v,res)=>{const p=res.plot; if(!p) return "";
   const rows=[["Network Z_Q",p.ZQ,"Ω"]]; if(p.hasT) rows.push(["Transformer Z_T",p.ZT,"Ω"]); rows.push(["Cable Z_L",p.ZL,"Ω"],["Total Z_k",p.Z,"Ω",1]);
@@ -5274,16 +5276,16 @@ const CAT_INFO={
   "Capacitors & Inductors":"Combining capacitors and inductors, stored energy, and the time constants of RC and RL circuits.",
   "AC Circuits":"Reactance, impedance, active/reactive/apparent power and power factor correction in single-phase AC.",
   "Three-Phase":"Power in balanced three-phase systems, star and delta connections, and transformer ratios.",
-  "Installation & Cables":"Voltage drop, cable sizing, current-carrying capacity with derating, short-circuit withstand and automatic disconnection.",
+  "Cables":"Voltage drop, cable sizing, current-carrying capacity with derating, short-circuit withstand and automatic disconnection.",
   "Voltage Drop":"Voltage at the load for short cables (exact and approximate), long subsea umbilicals with capacitance, and transformers at any power factor.",
   "Protection":"Overcurrent protection coordination: grading inverse-time relays so the device nearest the fault trips first.",
-  "Short-Circuit Calculations":"Fault currents to IEC 60909 for utility-fed systems and IEC 61363 for ships and offshore units.",
+  "Short Circuit":"Fault currents to IEC 60909 for utility-fed systems and IEC 61363 for ships and offshore units.",
   "Arc Flash":"Incident energy and arc flash boundaries with IEEE 1584-2018, the Lee method and the Doughty–Neal–Floyd method.",
   "Harmonics & Power Quality":"Harmonic studies to IEEE 3002.8 (distortion, IEEE 519 limits, resonance, tuned filters), voltage unbalance, voltage changes and flicker.",
   "Grounding & Earthing":"How the system neutral is connected to earth — charging current, grounding resistors, Petersen coils — and earth electrodes with touch and step voltages.",
   "Motor Starting":"Motor-starting studies to IEEE 3002.7: voltage dip, starting methods and acceleration time.",
   "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability, radial feeders and transformer taps.",
-  "Equipment":"Two- and three-winding transformer models, and transformer losses, efficiency and ageing.",
+  "Transformers":"Two- and three-winding transformer models, and transformer losses, efficiency and ageing.",
   "Generators":"Synchronous generator operating point and capability chart, voltage dip on step loads, and load sharing between generators in parallel.",
   "Energy":"Energy use and running cost, battery runtime, and savings from speed-controlled pumps and fans.",
   "Renewables & EV":"PV string sizing for the inverter voltage window, and the load of electric vehicle charging.",
@@ -5292,8 +5294,9 @@ const CAT_INFO={
 // Parent sections that group several categories (Overview → parent → category → calculation)
 const PARENTS={
   "Base":{desc:"The basics: circuit fundamentals, capacitors and inductors, AC circuits, three-phase systems and cable installation and sizing.",
-          cats:["Fundamentals","Capacitors & Inductors","AC Circuits","Three-Phase","Installation & Cables"]}
+          cats:["Fundamentals","Capacitors & Inductors","AC Circuits","Three-Phase","Cables"]}
 };
+const short=s=>s.t.startsWith(s.g+" – ")?s.t.slice(s.g.length+3):s.t;
 const parentOf=g=>Object.keys(PARENTS).find(p=>PARENTS[p].cats.includes(g));
 const parentSlug=p=>p.toLowerCase().replace(/[^a-z0-9]+/g,"-");
 const parentBySlug=slug=>Object.keys(PARENTS).find(p=>parentSlug(p)===slug);
@@ -5319,7 +5322,8 @@ function matches(s,q){
   const hay=(s.t+" "+s.g+" "+(s.kw||"")+" "+s.intro+" "+strip((s.f||[]).map(f=>f.join(" ")).join(" "))+" "+(STDS[s.id]||[]).map(x=>x[0]).join(" ")).toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w=>hay.includes(w));
 }
-function currentId(){ return decodeURIComponent((location.hash||"").slice(1).split("?")[0]); }
+const ID_ALIAS={"short-circuit-calculations":"short-circuit","installation-cables":"cables","equipment":"transformers"};
+function currentId(){ const id=decodeURIComponent((location.hash||"").slice(1).split("?")[0]); return ID_ALIAS[id]||id; }
 function hashParams(){ const q=(location.hash||"").split("?")[1]; return q?new URLSearchParams(q):null; }
 
 /* Category icons (glyph or small SVG) */
@@ -5327,9 +5331,9 @@ const SVG_BOLT=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14
 const SVG_GND=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9M4 12h16M7 16.5h10M10 21h4"/></svg>`;
 const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3.5-4 5-3"/></svg>`;
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
-const ICON={"Base":"Ω","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Installation & Cables":"mm²","Protection":"t&gt;",
-  "Short-Circuit Calculations":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Load Flow":"P,Q","Voltage Drop":"ΔU","Equipment":"T","Generators":"G","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
+const ICON={"Base":"Ω","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
+  "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
+  "Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
@@ -5344,7 +5348,7 @@ function renderNav(){
   if(!q) h+=`<div class="tools"><button type="button" data-all="1">Expand all</button><button type="button" data-all="0">Collapse all</button></div>`;
   const catRow=(g,items)=>{const hasCur=items.some(s=>s.id===cur)||catSlug(g)===cur, open=!!q || !!NAV_OPEN[g];
     return `<div class="grp${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(g)}" aria-expanded="${open}" aria-label="Show or hide ${esc(g)}">${CHEV}</button><a class="gn" href="#${catSlug(g)}">${icon(g,"ni")}<span>${esc(g)}</span></a><span class="cnt">${items.length}</span></div>`
-      +`<div class="items"${open?"":" hidden"}>`+items.map(s=>`<a href="#${s.id}" class="${s.id===cur?"on":""}">${s.t}</a>`).join("")+`</div>`;};
+      +`<div class="items"${open?"":" hidden"}>`+items.map(s=>`<a href="#${s.id}" class="${s.id===cur?"on":""}">${short(s)}</a>`).join("")+`</div>`;};
   for(const t of topItems(list)){
     if(t.p){ const open=!!q||!!NAV_OPEN[t.p], hasCur=parentSlug(t.p)===cur||t.cats.some(([g,items])=>catSlug(g)===cur||items.some(s=>s.id===cur));
       h+=`<div class="grp parent${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(t.p)}" aria-expanded="${open}" aria-label="Show or hide ${esc(t.p)}">${CHEV}</button><a class="gn" href="#${parentSlug(t.p)}">${icon(t.p,"ni")}<span>${esc(t.p)}</span></a><span class="cnt">${t.cats.length}</span></div>`
@@ -5445,7 +5449,7 @@ function renderHome(){
   for(const t of topItems(vis)){
     if(t.p){ const n=t.cats.reduce((a,c)=>a+c[1].length,0);
       h+=`<a class="catcard parentcard" href="#${parentSlug(t.p)}">${icon(t.p,"ico")}<h3>${esc(t.p)}</h3><p>${PARENTS[t.p].desc}</p><div class="chips">${t.cats.map(([g])=>`<span>${esc(g)}</span>`).join("")}</div><span class="go">${t.cats.length} topics · ${n} calculations →</span></a>`;
-    } else h+=`<a class="catcard" href="#${catSlug(t.g)}">${icon(t.g,"ico")}<h3>${esc(t.g)}</h3><p>${CAT_INFO[t.g]||""}</p><div class="chips">${t.items.map(s=>`<span>${s.t}</span>`).join("")}</div><span class="go">${t.items.length} ${t.items.length===1?"page":"calculations"} →</span></a>`;
+    } else h+=`<a class="catcard" href="#${catSlug(t.g)}">${icon(t.g,"ico")}<h3>${esc(t.g)}</h3><p>${CAT_INFO[t.g]||""}</p><div class="chips">${t.items.map(s=>`<span>${short(s)}</span>`).join("")}</div><span class="go">${t.items.length} ${t.items.length===1?"page":"calculations"} →</span></a>`;
   }
   h+=`</div></section>`;
   h+=`<section class="fsec"><div class="fsh"><h2>Every calculation, explained</h2></div><div class="feats">${FEATURES.map(([t,d,svg])=>`<div class="feat"><span class="fi">${svg}</span><b>${t}</b><p>${d}</p></div>`).join("")}</div></section>`;
@@ -5475,7 +5479,7 @@ function renderParent(p){
   const cats=PARENTS[p].cats.filter(g=>catList().includes(g));
   let h=`<div class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${esc(p)}</p><h1>${esc(p)}</h1><p class="lead">${PARENTS[p].desc}</p>`;
   h+=`<div class="catgrid">`+cats.map(g=>{const items=visible().filter(s=>s.g===g);
-    return `<a class="catcard" href="#${catSlug(g)}">${icon(g,"ico")}<h3>${esc(g)}</h3><p>${CAT_INFO[g]||""}</p><div class="chips">${items.map(s=>`<span>${s.t}</span>`).join("")}</div><span class="go">${items.length} calculations →</span></a>`;}).join("")+`</div>`;
+    return `<a class="catcard" href="#${catSlug(g)}">${icon(g,"ico")}<h3>${esc(g)}</h3><p>${CAT_INFO[g]||""}</p><div class="chips">${items.map(s=>`<span>${short(s)}</span>`).join("")}</div><span class="go">${items.length} calculations →</span></a>`;}).join("")+`</div>`;
   h+=`<div class="pager"><a href="#home"><span>←</span>Overview</a><span></span></div>`+footer()+`</div>`;
   mainEl.innerHTML=h;
 }
@@ -5484,7 +5488,7 @@ const crumbParent=g=>{const p=parentOf(g); return p?`<a href="#${parentSlug(p)}"
 function renderCategory(g){
   const items=visible().filter(s=>s.g===g), cats=catList(), i=cats.indexOf(g), prev=cats[i-1], next=cats[i+1];
   let h=`<div class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(g)}${esc(g)}</p><h1>${esc(g)}</h1><p class="lead">${CAT_INFO[g]||""}</p>`;
-  h+=`<div class="scards">`+items.map(s=>`<a class="scard" href="#${s.id}"><b>${s.t}</b>${s.f?`<div class="cf">${s.f[0][0]}</div>`:""}<div class="cd">${s.intro}</div><span class="go">Open →</span></a>`).join("")+`</div>`;
+  h+=`<div class="scards">`+items.map(s=>`<a class="scard" href="#${s.id}"><b>${short(s)}</b>${s.f?`<div class="cf">${s.f[0][0]}</div>`:""}<div class="cd">${s.intro}</div><span class="go">Open →</span></a>`).join("")+`</div>`;
   h+=`<div class="pager">${prev?`<a href="#${catSlug(prev)}"><span>← Previous topic</span>${esc(prev)}</a>`:`<a href="#home"><span>←</span>Overview</a>`}${next?`<a class="nx" href="#${catSlug(next)}"><span>Next topic →</span>${esc(next)}</a>`:"<span></span>"}</div>`;
   h+=footer()+`</div>`;
   mainEl.innerHTML=h;
@@ -5670,7 +5674,7 @@ function allCatGroups(){
 function secList(){
   const box=(g)=>{ const items=SECTIONS.filter(s=>s.g===g);
     return `<div class="secgrp" data-cat="${esc(g)}"><label class="chk cat"><input type="checkbox" data-cat="${esc(g)}"> <b>${esc(g)}</b> <span class="cnt"></span></label>
-      <div class="secitems">${items.map(s=>`<label class="chk" data-name="${esc(strip(s.t).toLowerCase())}"><input type="checkbox" data-sec="${s.id}" ${S.hidden.includes(s.id)?"":"checked"}> ${s.t}</label>`).join("")}</div></div>`; };
+      <div class="secitems">${items.map(s=>`<label class="chk" data-name="${esc(strip(s.t).toLowerCase())}"><input type="checkbox" data-sec="${s.id}" ${S.hidden.includes(s.id)?"":"checked"}> ${short(s)}</label>`).join("")}</div></div>`; };
   return allCatGroups().map(t=>t.p?`<div class="secparent"><div class="ph">${esc(t.p)}</div>${t.cats.map(box).join("")}</div>`:box(t.cats[0])).join("");
 }
 function renderPanel(){
