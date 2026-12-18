@@ -540,6 +540,7 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .ptile .pt{grid-area:t;min-width:0}
 .ptile .pt b{display:block;font-size:.95rem;line-height:1.25}
 .ptile .pt small{display:block;color:var(--accent);font-size:.72rem;font-weight:600;margin-top:1px}
+.settab{width:100%;border-collapse:collapse;font-size:.8rem;margin:0 0 14px}.settab th,.settab td{padding:5px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}.settab td:not(:first-child){font-family:var(--mono,monospace);white-space:nowrap}.settab small{opacity:.7}.settab td:not(:first-child){white-space:normal}.settab .sg td{font-weight:700;font-family:inherit;padding-top:10px;border-bottom:1px solid var(--ink,#111)}.setnote{font-size:.75rem;opacity:.7;margin:-8px 0 12px}
 .ptile .pd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:.8rem;line-height:1.35;margin-top:4px}
 .ptile .pf{grid-area:f;font-family:var(--math);font-size:.86rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 .ptile .arr{grid-area:a;color:var(--accent);font-weight:700;font-size:1.1rem}
@@ -664,6 +665,7 @@ const MAT = [["cu","Copper"],["al","Aluminium"]];
 const RELAY={SI:{iec:1,k:0.14,a:0.02,n:"IEC standard inverse"},VI:{iec:1,k:13.5,a:1,n:"IEC very inverse"},EI:{iec:1,k:80,a:2,n:"IEC extremely inverse"},LTI:{iec:1,k:120,a:1,n:"IEC long-time inverse"},
   MI:{A:0.0515,B:0.114,p:0.02,n:"IEEE moderately inverse"},IVI:{A:19.61,B:0.491,p:2,n:"IEEE very inverse"},IEI:{A:28.2,B:0.1217,p:2,n:"IEEE extremely inverse"}};
 const RELAY_OPTS=Object.keys(RELAY).map(k=>[k,RELAY[k].n]);
+const SIP_CURVES=[["SI","IEC normal inverse"],["VI","IEC very inverse"],["EI","IEC extremely inverse"],["LTI","IEC long-time inverse"],["MI","ANSI moderately inverse (IEEE C37.112)"],["IVI","ANSI very inverse (IEEE C37.112)"],["IEI","ANSI extremely inverse (IEEE C37.112)"]];
 function relayT(c,m,M){const r=RELAY[c]; if(!(M>1)) return Infinity; return r.iec?m*r.k/(M**r.a-1):m*(r.A/(M**r.p-1)+r.B);}
 // Adiabatic k factor (IEC 60949 / IEC 60364-5-54 Annex A)
 function adiabaticK(m,ti,tf){const [Qc,b,r]=m==="al"?[2.5e-3,228,28.264e-6]:[3.45e-3,234.5,17.241e-6]; return Math.sqrt(Qc*(b+20)/r*Math.log((b+tf)/(b+ti)));}
@@ -1465,7 +1467,7 @@ const SECTIONS = [
   tips:["Select the tap for light-load and full-load voltages both within limits — see the tap setting calculator for the best tap.","For the total drop to a load, add the cable drop after the transformer (Short Cables calculator) to the transformer regulation.","Large motor starts: use the starting kVA and starting power factor (≈ 0.3) to find the dip at the transformer secondary."]
 },
 {
-  id:"protection-coordination", g:"Protection", t:"Overcurrent Relay Coordination",
+  id:"protection-coordination", g:"Protection", t:"Overcurrent Relay Coordination – Generic",
   kw:"protection coordination selectivity discrimination grading margin inverse time overcurrent relay iec 60255-151 ieee c37.112 tms time dial standard inverse very extremely 50 51 50-1 50-2 ansi instantaneous definite time high-set i> i>> ip siprotec",
   intro:"Grade two overcurrent relays in series so the one nearest the fault trips first — each with an inverse-time stage (51) and two definite-time stages (50-1, 50-2), as in SIPROTEC and other numerical relays.",
   f:[
@@ -1545,6 +1547,113 @@ const SECTIONS = [
   <p>An <b>instantaneous high-set stage</b> on the upstream relay is selective only if its pickup lies above the maximum fault current the downstream relay can see (with a safety factor, typically 1.2–1.3 × to allow for DC offset and transient overreach), or if it is delayed by at least one grading margin. A high-set stage across a transformer is usually set above the maximum through-fault at the transformer's LV side and above the inrush current.</p>
   <p>The margin covers the downstream breaker's interrupting time, relay overshoot, time errors and a safety allowance — typically 0.3–0.4 s with electromechanical relays and 0.2–0.3 s with numerical relays. Note that an "instantaneous" stage still takes the relay's own operating time (about 20–40 ms) plus the breaker opening time.</p>`,
   tips:["Set the 51 pickup above maximum load (including cold-load pickup and motor starting) and below the minimum fault current at the end of the protected zone.","Keep the upstream 50-2 (I&gt;&gt;) above the maximum fault current at the downstream relay — with a safety factor of about 1.2–1.3 — unless it is delayed by a grading margin.","Use the same 51 curve family for relays in series where possible — the curves then stay parallel and the margin holds over the whole range.","A definite-time 50-1 stage on the upstream relay gives a fixed time step and caps the trip time for high faults; check it against the downstream 51 curve where that curve is still slower than its own 50 stages."]
+},
+
+{
+  id:"protection-siprotec5", g:"Protection", t:"Overcurrent Relay Coordination – SIPROTEC 5",
+  kw:"siprotec 5 siemens 7sj82 7sj85 7sa 7ut digsi overcurrent protection phases 50 51 inverse-t definite-t threshold time multiplier additional time delay ct ratio secondary primary accuracy limit factor alf 5p20 burden saturation coordination selectivity",
+  intro:"Coordinate two SIPROTEC 5 devices with the function <i>Overcurrent protection, phases</i> — stages Inverse-T 1 (51), Definite-T 1 and Definite-T 2 (50) — with settings in secondary amperes as in DIGSI 5, the current-transformer ratio, and a check of the CT's effective accuracy limit factor.",
+  f:[
+    ["I<sub>prim</sub> = I<sub>sec</sub> · I<sub>pn</sub> / I<sub>sn</sub>","Every threshold is set in secondary amperes; the primary value follows from the CT ratio"],
+    ["t = T<sub>p</sub> · k / ((I / I<sub>p</sub>)<sup>α</sup> − 1) + t<sub>add</sub> &nbsp;&nbsp; for 1.1 · I<sub>p</sub> &lt; I","Inverse-T 1, IEC curves: starts timing above 1.1 × threshold; I/I<sub>p</sub> is limited to 20"],
+    ["t = T<sub>p</sub> · (A / ((I / I<sub>p</sub>)<sup>p</sup> − 1) + B) + t<sub>add</sub>","Inverse-T 1, ANSI curves (IEEE C37.112 constants)"],
+    ["t = T<sub>op</sub> &nbsp;&nbsp; when I ≥ I<sub>set</sub>","Definite-T 1 and Definite-T 2; operate delay 0 s = instantaneous"],
+    ["ALF′ = ALF · (R<sub>ct</sub> + R<sub>bn</sub>) / (R<sub>ct</sub> + R<sub>b</sub>) &nbsp;&nbsp; R<sub>bn</sub> = S<sub>n</sub> / I<sub>sn</sub>²","Effective accuracy limit factor of a 5P/10P CT with the actual burden (IEC 61869-2)"],
+    ["Δt(I) = t<sub>R2</sub>(I) − t<sub>R1</sub>(I) ≥ margin &nbsp; for I<sub>k,min</sub> ≤ I ≤ I<sub>k,max</sub>","Grading margin over the whole fault-current range, in primary amperes"]
+  ],
+  vars:[["I<sub>pn</sub>, I<sub>sn</sub>","CT rated primary and secondary current","A"],["I<sub>sec</sub>, I<sub>prim</sub>","Setting in secondary and primary amperes","A"],["I<sub>p</sub>","Inverse-T 1 threshold (primary)","A"],["T<sub>p</sub>","Inverse-T 1 time multiplier (0.00–15.00)","—"],["t<sub>add</sub>","Inverse-T 1 additional time delay (0–60 s)","s"],["k, α","IEC constants: NI 0.14/0.02, VI 13.5/1, EI 80/2, LTI 120/1","—"],["A, B, p","ANSI/IEEE constants: MI 0.0515/0.114/0.02, VI 19.61/0.491/2, EI 28.2/0.1217/2","—"],["I<sub>set</sub>, T<sub>op</sub>","Definite-T threshold and operate delay (0–60 s)","A, s"],["ALF, ALF′","Rated and effective accuracy limit factor","—"],["S<sub>n</sub>","CT rated burden","VA"],["R<sub>ct</sub>","CT secondary winding resistance","Ω"],["R<sub>b</sub>","Connected burden: leads (out and return) plus relay input","Ω"],["I<sub>k,max</sub>, I<sub>k,min</sub>","Maximum fault at R1 and minimum fault at the end of R1's zone (primary)","A"],["Δt","Grading margin","s"]],
+  calc:{
+    hint:"R1 = downstream device (feeder), R2 = upstream device (incomer). Thresholds in secondary amperes, as in DIGSI 5. Fault currents and results in primary amperes.",
+    inputs:[
+      {k:"I",label:"Maximum fault current at R1",unit:"A",def:"4k",hint:"Primary, three-phase, maximum generation"},
+      {k:"Imin",label:"Minimum fault current",unit:"A",opt:1,def:900,hint:"Primary, far end of R1's zone. Empty = not checked"},
+      {k:"mg",label:"Required grading margin",unit:"s",p:false,def:0.3},
+      {k:"R1ct",label:"R1 · CT primary I<sub>pn</sub>",unit:"A",def:400,hint:"Downstream feeder"},
+      {k:"R1sn",label:"R1 · CT secondary I<sub>sn</sub>",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
+      {k:"R1alf",label:"R1 · CT accuracy limit factor ALF",p:false,def:20,hint:"e.g. 20 for 5P20"},
+      {k:"R1va",label:"R1 · CT rated burden",unit:"VA",p:false,def:10},
+      {k:"R1rct",label:"R1 · CT internal resistance R<sub>ct</sub>",unit:"Ω",p:false,def:2},
+      {k:"R1rb",label:"R1 · Connected burden R<sub>b</sub>",unit:"Ω",p:false,def:0.75,hint:"Leads (both ways) + relay input"},
+      {k:"R1cv",label:"R1 · Inverse-T 1: Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
+      {k:"R1ip",label:"R1 · Inverse-T 1: Threshold",unit:"A sec",p:false,def:0.5},
+      {k:"R1tm",label:"R1 · Inverse-T 1: Time multiplier",p:false,def:0.1},
+      {k:"R1ad",label:"R1 · Inverse-T 1: Additional time delay",unit:"s",p:false,def:0},
+      {k:"R1d1",label:"R1 · Definite-T 1: Threshold",unit:"A sec",p:false,opt:1,def:3,hint:"Empty = stage off"},
+      {k:"R1t1",label:"R1 · Definite-T 1: Operate delay",unit:"s",p:false,def:0.1},
+      {k:"R1d2",label:"R1 · Definite-T 2: Threshold",unit:"A sec",p:false,opt:1,def:6.25,hint:"Empty = stage off"},
+      {k:"R1t2",label:"R1 · Definite-T 2: Operate delay",unit:"s",p:false,def:0},
+      {k:"R2ct",label:"R2 · CT primary I<sub>pn</sub>",unit:"A",def:800,hint:"Upstream incomer"},
+      {k:"R2sn",label:"R2 · CT secondary I<sub>sn</sub>",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
+      {k:"R2alf",label:"R2 · CT accuracy limit factor ALF",p:false,def:20,hint:"e.g. 20 for 5P20"},
+      {k:"R2va",label:"R2 · CT rated burden",unit:"VA",p:false,def:10},
+      {k:"R2rct",label:"R2 · CT internal resistance R<sub>ct</sub>",unit:"Ω",p:false,def:2},
+      {k:"R2rb",label:"R2 · Connected burden R<sub>b</sub>",unit:"Ω",p:false,def:0.75,hint:"Leads (both ways) + relay input"},
+      {k:"R2cv",label:"R2 · Inverse-T 1: Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
+      {k:"R2ip",label:"R2 · Inverse-T 1: Threshold",unit:"A sec",p:false,def:0.5},
+      {k:"R2tm",label:"R2 · Inverse-T 1: Time multiplier",p:false,def:0.2},
+      {k:"R2ad",label:"R2 · Inverse-T 1: Additional time delay",unit:"s",p:false,def:0},
+      {k:"R2d1",label:"R2 · Definite-T 1: Threshold",unit:"A sec",p:false,opt:1,def:2.5,hint:"Empty = stage off"},
+      {k:"R2t1",label:"R2 · Definite-T 1: Operate delay",unit:"s",p:false,def:0.4},
+      {k:"R2d2",label:"R2 · Definite-T 2: Threshold",unit:"A sec",p:false,opt:1,def:7.5,hint:"Empty = stage off"},
+      {k:"R2t2",label:"R2 · Definite-T 2: Operate delay",unit:"s",p:false,def:0}
+    ],
+    compute(v){
+      const warn=[];
+      const mk=n=>{ const ct=v[n+"ct"], sn=+v[n+"sn"], r=ct/sn, lo=0.03*sn, hi=35*sn;
+        if(!(ct>0)) fail(`${n}: enter the CT primary current.`);
+        const chk=(x,lab)=>{ if(x==null) return; if(!(x>0)) fail(`${n} ${lab}: threshold must be positive.`); if(x<lo-1e-9||x>hi+1e-9) warn.push(`${n} ${lab}: ${x.toFixed(sn===1?3:2)} A sec is outside the setting range ${lo.toFixed(sn===1?3:2)}–${hi} A`); };
+        chk(v[n+"ip"],"Inverse-T 1"); chk(v[n+"d1"],"Definite-T 1"); chk(v[n+"d2"],"Definite-T 2");
+        if(!(v[n+"ip"]>0)) fail(`${n}: enter the Inverse-T 1 threshold.`);
+        if(!(v[n+"tm"]>0&&v[n+"tm"]<=15)) fail(`${n}: time multiplier must be between 0.01 and 15.`);
+        for(const k of ["ad","t1","t2"]) if(!(v[n+k]>=0&&v[n+k]<=60)) fail(`${n}: delays must be between 0 and 60 s.`);
+        if(v[n+"d1"]!=null&&v[n+"d2"]!=null&&v[n+"d2"]<=v[n+"d1"]) warn.push(`${n}: Definite-T 2 is normally set above Definite-T 1`);
+        const Rbn=v[n+"va"]/sn/sn, alf=v[n+"alf"]*(v[n+"rct"]+Rbn)/(v[n+"rct"]+v[n+"rb"]);
+        return {n,ct,sn,r,c:v[n+"cv"],m:v[n+"tm"],add:v[n+"ad"],ip:v[n+"ip"]*r,i1:v[n+"d1"]!=null?v[n+"d1"]*r:null,t1:v[n+"t1"],i2:v[n+"d2"]!=null?v[n+"d2"]*r:null,t2:v[n+"t2"],alf,alfn:v[n+"alf"]}; };
+      const D=mk("R1"), U=mk("R2");
+      const trip=(r,I)=>{ let t=Infinity, st="—"; const M=I/r.ip;
+        if(M>1.1){ t=relayT(r.c,r.m,Math.min(M,20))+r.add; st="Inverse-T 1"; }
+        if(r.i1!=null&&I>=r.i1&&r.t1<t){t=r.t1;st="Definite-T 1";} if(r.i2!=null&&I>=r.i2&&r.t2<t){t=r.t2;st="Definite-T 2";} return {t,st}; };
+      const lo=Math.min(D.ip*1.1,D.i1??Infinity,D.i2??Infinity);
+      if(!(v.I>lo*1.0001)) fail("The maximum fault current must be above R1's lowest pickup — R1 would not trip.");
+      const Imin=v.Imin; if(Imin!=null&&!(Imin>0&&Imin<v.I)) fail("The minimum fault current must be positive and below the maximum.");
+      const from=Imin!=null?Math.max(Imin,lo):lo;
+      const pts=[]; for(const h of [D.ip*1.1,D.i1,D.i2,U.ip*1.1,U.i1,U.i2,D.ip*20,U.ip*20]) if(h!=null&&h*1.0001<=v.I&&h*1.0001>from) pts.push(h*1.0001);
+      for(let k=0;k<=600;k++) pts.push(from*(v.I/from)**(k/600));
+      let worst=null; for(const I of pts){ const a=trip(D,I), b=trip(U,I); if(!isFinite(a.t)||!isFinite(b.t)) continue; const dt=b.t-a.t; if(!worst||dt<worst.dt-1e-9) worst={I,dt,a,b}; }
+      const a=trip(D,v.I), b=trip(U,v.I), ok=x=>x>=v.mg-1e-9, tl=x=>isFinite(x.t)?`${fmt(x.t,"s")} (${x.st})`:"does not trip";
+      const sec=(x,r)=>`${(x/r.r).toFixed(r.sn===1?3:2)} A sec = ${fmt(x,"A")} prim.`;
+      const d=x=>(x).toFixed(2)+" s", A=(x,r)=>(x/r.r).toFixed(r.sn===1?3:2)+" A";
+      const ss=r=>[`${fmt(r.ct,"A",0)} / ${r.sn} A`,`${r.alfn} → ${r.alf.toFixed(0)}`,SIP_CURVES.find(c=>c[0]===r.c)[1].replace(/ \(IEEE.*\)/,""),
+        `${A(r.ip,r)} <small>(${fmt(r.ip,"A")})</small>`,r.m.toFixed(2),d(r.add),
+        r.i1!=null?`${A(r.i1,r)} <small>(${fmt(r.i1,"A")})</small>`:"off",r.i1!=null?d(r.t1):"—",
+        r.i2!=null?`${A(r.i2,r)} <small>(${fmt(r.i2,"A")})</small>`:"off",r.i2!=null?d(r.t2):"—"];
+      const out=[{l:"R1 trip time at max. fault",v:tl(a),b:1},{l:"R2 trip time at max. fault",v:tl(b),b:1},
+        {l:"Margin at max. fault",v:isFinite(b.t)?fmt(b.t-a.t,"s")+(ok(b.t-a.t)?" ✓":" ✗ too small"):"R2 does not pick up ✓"},
+        {l:Imin!=null?`Smallest margin, ${fmt(from,"A")} – ${fmt(v.I,"A")}`:"Smallest margin over the whole range",v:worst?`${fmt(worst.dt,"s")} at ${fmt(worst.I,"A")} (R1 ${worst.a.st}, R2 ${worst.b.st})`+(ok(worst.dt)?" ✓":" ✗ not selective"):"R2 never picks up while R1 trips ✓",b:1}];
+      let mn=null;
+      if(Imin!=null){ mn={a:trip(D,Imin),b:trip(U,Imin)}; const k1=Imin/D.ip, k2=Imin/U.ip;
+        out.push({l:"R1 trip time at min. fault",v:tl(mn.a),b:1},{l:"R2 trip time at min. fault (backup)",v:tl(mn.b)},
+          {l:"Sensitivity R1: I<sub>k,min</sub> / I<sub>p</sub>",v:k1.toFixed(2)+" ×"+(k1>=1.5?" ✓":k1>1.1?" ✗ below 1.5 — lower the threshold":" ✗ R1 does not pick up (needs > 1.1 ×)")},
+          {l:"Sensitivity R2 (backup): I<sub>k,min</sub> / I<sub>p</sub>",v:k2.toFixed(2)+" ×"+(k2>=1.3?" ✓":k2>1.1?" ✗ below 1.3 — weak backup":" ✗ no backup")}); }
+      for(const r of [D,U]){ const need=v.I/r.ct, hs=Math.max(r.ip*1.1,r.i1??0,r.i2??0)/r.ct;
+        out.push({l:`${r.n} CT: I<sub>k,max</sub> / I<sub>pn</sub> vs ALF′`,v:`${need.toFixed(1)} vs ${r.alf.toFixed(0)}`+(r.alf>=need?" ✓ no saturation at max. fault":r.alf>=1.25*hs?" ⚠ saturates at max. fault — inverse times get longer, but all stages still pick up":" ✗ saturates near the highest threshold — larger CT or lower burden needed")}); }
+      if(U.i2!=null&&U.i2<=v.I&&!(U.t2>=a.t+v.mg-1e-9)) warn.push(`R2 Definite-T 2 picks up for faults at R1 — raise it above ${fmt(v.I,"A")} prim. (${(v.I*1.2/U.r).toFixed(3)} A sec with a 1.2 safety factor) or delay it`);
+      warn.forEach(w=>out.push({l:"Check",v:"⚠ "+w}));
+      out.plot={D,U,I:v.I,Imin,mn,trip,a,b,worst,lo,mg:v.mg,rows:[ss(D),ss(U)]};
+      return out;
+    }
+  },
+  ex:`<p>Feeder R1: CT 400/1 A, 5P20, 10 VA, R<sub>ct</sub> 2 Ω, leads + relay 0.75 Ω. Inverse-T 1: IEC normal inverse, threshold 0.500 A sec (200 A prim.), time multiplier 0.10. Definite-T 1: 3.000 A sec (1.2 kA) after 0.10 s. Definite-T 2: 6.250 A sec (2.5 kA), instantaneous. Incomer R2: CT 800/1 A, same CT data. Inverse-T 1: normal inverse, 0.500 A sec (400 A), time multiplier 0.20. Definite-T 1: 2.500 A sec (2 kA) after 0.40 s. Definite-T 2: 7.500 A sec (6 kA), instantaneous. Fault currents: 4 kA maximum at R1, 900 A minimum at the end of the feeder.</p>
+  <p>The burden is well below rated (10 Ω), so the effective accuracy limit factor rises to ALF′ = 20 · (2 + 10)/(2 + 0.75) ≈ <b>87</b>; the 4 kA fault is only 10 × I<sub>pn</sub> for R1 and 5 × for R2, so neither CT saturates. At 4 kA R1 trips instantly on Definite-T 2 and R2 after <b>0.40 s</b> on Definite-T 1. The tightest point is just above 2 kA (Definite-T 1 on both relays): Δt = <b>0.30 s</b>. At the 900 A minimum fault only the Inverse-T 1 stages run: R1 trips after 0.46 s and R2 backs it up after 1.71 s.</p>`,
+  text:`<p>In SIPROTEC 5 the phase overcurrent function (<i>Overcurrent protection, phases</i>, ANSI 50/51) is a function group whose stages can be added or deleted in DIGSI 5. The standard configuration has two definite-time stages and one inverse-time stage. All stages measure the three phase currents; the device trips on whichever stage that has picked up operates first.</p>
+  <table><tr><th>Stage</th><th>ANSI</th><th>Main settings</th><th>Behaviour</th></tr>
+  <tr><td>Inverse-T 1</td><td>51</td><td>Threshold, Type of character. curve, Time multiplier, Additional time delay, Min. time of the curve, Reset</td><td>Starts timing above 1.1 × threshold; drops out below 0.95 · 1.1 × threshold. For I/I<sub>p</sub> ≥ 20 the time equals that at 20 ×. Reset instantaneous or by disk emulation.</td></tr>
+  <tr><td>Definite-T 1</td><td>50 / 50TD</td><td>Threshold, Operate delay, Dropout ratio (default 0.95)</td><td>Time-graded stage with a fixed delay</td></tr>
+  <tr><td>Definite-T 2</td><td>50</td><td>Threshold, Operate delay</td><td>High-set stage for close-in faults, often 0 s</td></tr></table>
+  <p>Other parameters of each stage: <b>Method of measurement</b> (fundamental component — recommended — or RMS value), <b>Blk. by inrush-current detect.</b> (block with the 2nd-harmonic inrush detection; useful for Inverse-T 1 and Definite-T 1 when transformers are energised through the relay — the high-set stage is instead set above the inrush current), <b>Dynamic settings</b> (cold-load pickup and auto-reclose influence) and <b>Operate &amp; flt.rec. blocked</b> (pickup only, for signalling).</p>
+  <p><b>CT relation.</b> DIGSI 5 accepts thresholds in secondary or primary amperes; the device stores secondary values, with the CT ratio set under <i>Power-system data</i>. The setting range is 0.030–35.000 A for a 1 A input and 0.15–175.00 A for a 5 A input; delays are 0–60 s. A protection-class CT (5P or 10P) keeps its composite error within 5 % or 10 % up to ALF × I<sub>pn</sub> at rated burden. With a lower connected burden the usable factor rises to ALF′. If ALF′ is above the maximum fault in multiples of I<sub>pn</sub> the CT does not saturate and the inverse times are exact; if not, the highest stage thresholds must at least lie well below ALF′ · I<sub>pn</sub> so that the stages still pick up.</p>
+  <p>The ANSI curves in this calculator use the IEEE C37.112 constants. Siemens' ANSI curves may use slightly different constants — check critical grading points against the curve in the device manual.</p>`,
+  tips:["Set Inverse-T 1 about 10 % (lines) to 20 % (transformers, motors) above the maximum load — remember the stage starts only above 1.1 × threshold.","Set the upstream Definite-T 2 at least 1.2 × above the maximum fault at the downstream device, or give it an operate delay of one grading margin.","Use the same CT ratio for both ends of a grading pair where possible: equal secondary settings then mean equal primary currents, which makes setting sheets easier to check.","Short leads and a modern relay input give a much higher ALF′ than the nameplate ALF — measure R<sub>ct</sub> and the loop resistance at commissioning."]
 },
 
 /* ---------------- SHORT-CIRCUIT CALCULATIONS ---------------- */
@@ -3452,6 +3561,7 @@ const STDS={
 "cable-ampacity":[["IEC 60364-5-52","Low-voltage electrical installations – Selection and erection of electrical equipment – Wiring systems","Current-carrying capacity tables and correction factors"],["IEC 60364-4-43","Low-voltage electrical installations – Protection for safety – Protection against overcurrent","I_B ≤ I_n ≤ I_z and I₂ ≤ 1.45 · I_z"],["IEC 60287 series","Electric cables – Calculation of the current rating","Ampacity by calculation for any installation"],["IEC 60898-1 / IEC 60269-1","Circuit-breakers for household and similar installations / Low-voltage fuses – General requirements","Conventional tripping and fusing currents (I₂)"],["IEEE 835","IEEE Standard Power Cable Ampacity Tables","Ampacity tables for many installation conditions"]],
 "cable-adiabatic":[["IEC 60364-4-43","Low-voltage electrical installations – Protection against overcurrent","Requirement that faults are interrupted before conductors reach their limit temperature"],["IEC 60364-5-54","Low-voltage electrical installations – Earthing arrangements and protective conductors","k factors and sizing of protective conductors"],["IEC 60949","Calculation of thermally permissible short-circuit currents, taking into account non-adiabatic heating effects","Derivation of k and non-adiabatic corrections"],["IEC 60724","Short-circuit temperature limits of electric cables with rated voltages of 1 kV and 3 kV","Permitted final temperatures θ_f"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Thermal effects of short-circuit currents"]],
 "loop-impedance":[["IEC 60364-4-41","Low-voltage electrical installations – Protection for safety – Protection against electric shock","Automatic disconnection, Zs · Ia ≤ U0 and maximum disconnection times"],["IEC 60364-6","Low-voltage electrical installations – Verification","Measuring earth fault loop impedance at commissioning"],["IEC 60898-1","Circuit-breakers for overcurrent protection for household and similar installations","Instantaneous tripping ranges of type B, C and D"],["IEC 60269-1","Low-voltage fuses – General requirements","Time–current characteristics of fuses"],["IEC 61008 / IEC 61009","Residual current operated circuit-breakers (RCCB / RCBO)","RCD protection when loop impedance is too high"],["IEC 61557-3","Electrical safety in low voltage distribution systems – Loop impedance","Loop impedance test instruments"]],
+"protection-siprotec5":[["IEC 60255-151","Measuring relays and protection equipment – Functional requirements for over/under current protection","IEC inverse-time curves used by Inverse-T 1"],["IEEE C37.112","IEEE Standard for Inverse-Time Characteristics Equations for Overcurrent Relays","ANSI/IEEE curve constants"],["IEC 61869-2","Instrument transformers – Additional requirements for current transformers","Protection-class CTs (5P, 10P), accuracy limit factor and burden"],["IEEE 242","IEEE Recommended Practice for Protection and Coordination of Industrial and Commercial Power Systems (Buff Book)","Coordination principles and margins"]],
 "protection-coordination":[["IEC 60255-151","Measuring relays and protection equipment – Functional requirements for over/under current protection","Standard inverse-time curve equations and constants"],["IEEE C37.112","IEEE Standard for Inverse-Time Characteristics Equations for Overcurrent Relays","IEEE curve equations and constants"],["IEEE 242","IEEE Recommended Practice for Protection and Coordination of Industrial and Commercial Power Systems (Buff Book)","Coordination principles and margins"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Selectivity between circuit-breakers (Annex A)"],["IEC 60269-1","Low-voltage fuses – General requirements","Fuse time–current characteristics and selectivity"]],
 "per-unit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Impedances of network feeders, transformers and lines"],["IEEE 399","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Per-unit system and system modelling"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems (Violet Book)","Per-unit and hand methods for short-circuit studies"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","Modern replacement of the Violet Book material"]],
 "busbar-forces":[["IEC 60865-1","Short-circuit currents – Calculation of effects – Part 1: Definitions and calculation methods","Electromagnetic forces, conductor stresses and support forces"],["IEC TR 60865-2","Short-circuit currents – Calculation of effects – Part 2: Examples of calculation","Worked examples for busbar arrangements"],["IEC 61439-1","Low-voltage switchgear and controlgear assemblies – General rules","Short-circuit withstand verification of assemblies"],["IEEE 605","IEEE Guide for Bus Design in Air Insulated Substations","Short-circuit forces on rigid substation buses"]],
@@ -3653,6 +3763,10 @@ const STD_INFO=[
  "Covers semiconductor (thyristor) motor controllers and soft starters for AC motors.",
  "Ratings and utilisation categories for soft starters|Requirements for current limitation and ramp functions|EMC requirements for the controller",
  "A soft starter lowers the voltage, so torque falls with the square of the current reduction — check that the load can still start."],
+["IEC 61869-2","IEC","Instrument transformers – Part 2: Additional requirements for current transformers","P",
+ "Defines measuring and protection current transformers: ratios, rated burdens, accuracy classes and the accuracy limit factor of protection-class CTs (5P, 10P, PX, TPX/TPY/TPZ).",
+ "Protection classes 5P and 10P: composite error ≤ 5 % or 10 % at ALF × rated current|Rated burden in VA at rated secondary current|Class PX and TP classes for transient performance",
+ "The SIPROTEC 5 coordination calculator uses ALF and burden to estimate the effective accuracy limit factor."],
 ["IEC 60255-151","IEC","Measuring relays and protection equipment – Part 151: Functional requirements for over/under current protection","P",
  "Defines the functional behaviour of overcurrent relays, including the standard inverse-time curve equations and their constants.",
  "Curve equation t = TMS · k / ((I/Is)^α − 1)|IEC curves: standard inverse (k = 0.14, α = 0.02), very inverse (13.5, 1), extremely inverse (80, 2), long-time inverse (120, 1)|Also includes the IEEE/ANSI curves",
@@ -4941,6 +5055,15 @@ FIGS["protection-coordination"]={
     return LOGPLOT({x,y:[0.01,100],xl:"current",yl:"time (s)",xu:"A",yu:"s",curves:[[f(p.D),"thick2","R1 (downstream)"],[f(p.U),"a thick2","R2 (upstream)"]],
       pts,vx:[[p.I,`max. fault`,"dash m"]].concat(p.Imin!=null?[[p.Imin,"min. fault","dash m"]]:[])},
       cap+" Each 51 curve is cut off by the relay's 50-1 and 50-2 steps; instantaneous stages lie on the bottom edge.");}
+};
+
+FIGS["protection-siprotec5"]={
+  fig:FIG(520,206,ACS(40,80)+P("M58 80H480")+`<circle class="w" cx="142" cy="80" r="9"/><circle class="w" cx="322" cy="80" r="9"/>`+T(142,62,"CT  I_pn / I_sn","ts m")+T(322,62,"CT  I_pn / I_sn","ts m")+
+    P("M142 89V120M322 89V120")+`<rect class="w bg" x="112" y="120" width="60" height="30" rx="4"/><rect class="w bg" x="292" y="120" width="60" height="30" rx="4"/>`+T(142,140,"R2","ts")+T(322,140,"R1","ts")+
+    P("M240 50V110","bus")+BOLT(440,84)+T(440,122,"fault","ts m")+T(232,174,"each device: Inverse-T 1 · Definite-T 1 · Definite-T 2","ts ta")+T(232,192,"thresholds set in A secondary","ts m")+T(142,32,"incomer","ts m")+T(322,32,"feeder","ts m"),
+    "Each SIPROTEC 5 device measures through its own current transformer; thresholds are set in secondary amperes and grading is checked in primary amperes."),
+  dfig:(v,res)=>{const p=res.plot; if(!p) return ""; const G=[["Current transformer",[["Ratio",0],["ALF → ALF′",1]]],["Inverse-T 1 (51)",[["Curve",2],["Threshold",3],["Time multiplier",4],["Additional time delay",5]]],["Definite-T 1 (50)",[["Threshold",6],["Operate delay",7]]],["Definite-T 2 (50)",[["Threshold",8],["Operate delay",9]]]];
+    return `<table class="settab"><tr><th>DIGSI 5 setting</th><th>R1 feeder</th><th>R2 incomer</th></tr>${G.map(([h,rows])=>`<tr class="sg"><td colspan="3">${h}</td></tr>`+rows.map(([l,k])=>`<tr><td>${l}</td><td>${p.rows[0][k]}</td><td>${p.rows[1][k]}</td></tr>`).join("")).join("")}</table><p class="setnote">Thresholds in A secondary, primary value in brackets.</p>`+FIGS["protection-coordination"].dfig(v,res);}
 };
 
 FIGS["per-unit"]={
