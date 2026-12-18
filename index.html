@@ -2821,6 +2821,67 @@ const SECTIONS = [
   tips:["Use x″<sub>d</sub> for the very first cycles and x′<sub>d</sub> for the dip seen by contactors and lighting.","Permanent-magnet (PMG) excitation recovers faster than shunt excitation.","Stage large loads, start the biggest motor first, or use soft starters and VFDs."]
 },
 {
+  id:"generator-stability", g:"Generators", t:"Generator Stability with Diode Rectifier Load",
+  kw:"generator stability diode rectifier dc grid dc system stability criterion xq' xd' xd xq transient reactance salient pole damper winding parameter sensitivity tolerance commutation overlap dpf siemens energy psat bdpc",
+  intro:"Analytical stability check for a synchronous generator feeding a diode rectifier (DC distribution), with a datasheet-tolerance sensitivity check and an estimate of the rectifier's commutation overlap and displacement power factor.",
+  f:[
+    ["r = X<sub>d</sub> / X<sub>q</sub>","Saliency ratio of the synchronous reactances"],
+    ["K = 1 + r + √(r<sup>2</sup> + 2r)","Threshold term"],
+    ["S = X′<sub>q</sub> / X′<sub>d</sub> − K","Stability criterion (as used in the example report): stable with margin when S is clearly positive"],
+    ["X′<sub>d,max</sub> = X′<sub>q</sub> / K","Largest transient reactance X′<sub>d</sub> that gives S ≥ 0 for the given X′<sub>q</sub>"],
+    ["X<sub>c</sub> = (X″<sub>d</sub> + X″<sub>q</sub>) / 2 · U<sub>n</sub><sup>2</sup> / S<sub>n</sub>","Commutating reactance of the generator for a diode rectifier"],
+    ["U<sub>d</sub> = (3√2/π) · U<sub>n</sub> − (3/π) · X<sub>c</sub> · I<sub>d</sub> &nbsp;&nbsp; cos μ = 1 − 2 X<sub>c</sub> I<sub>d</sub> / (√2 U<sub>n</sub>)","DC voltage and overlap angle μ of a 6-pulse diode bridge"],
+    ["DPF ≈ cos(μ / 2)","Displacement power factor of the rectifier current (approximation)"]
+  ],
+  vars:[["S<sub>n</sub>, U<sub>n</sub>, f<sub>n</sub>","Rated apparent power, voltage and frequency of the generator","VA, V, Hz"],["X<sub>d</sub>, X<sub>q</sub>","Direct- and quadrature-axis synchronous reactances","p.u."],["X′<sub>d</sub>, X′<sub>q</sub>","Direct- and quadrature-axis transient reactances (X′<sub>q</sub> = X<sub>q</sub> for a salient-pole machine without a q-axis field circuit)","p.u."],["X″<sub>d</sub>, X″<sub>q</sub>","Subtransient reactances","p.u."],["r","Saliency ratio X<sub>d</sub>/X<sub>q</sub>","—"],["K","Threshold term of the criterion","—"],["S","Stability criterion value","—"],["X<sub>c</sub>","Commutating reactance","Ω"],["P<sub>dc</sub>, U<sub>d</sub>, I<sub>d</sub>","DC power, voltage and current of the rectifier","W, V, A"],["μ","Commutation overlap angle","°"],["DPF","Displacement power factor (cos φ₁ of the fundamental current)","—"]],
+  calc:{
+    hint:"Defaults: generator BEM GL08S04K2XX from the example stability report (2128 kVA, 690 V, 60 Hz). The report does not state where “low stability margins” ends and “unstable” begins — enter that limit if you have it.",
+    inputs:[
+      {k:"Sn",label:"Rated power S<sub>n</sub>",unit:"VA",def:"2128k"},
+      {k:"Un",label:"Rated voltage U<sub>n</sub>",unit:"V",def:690},
+      {k:"Xd",label:"X<sub>d</sub>",unit:"p.u.",p:false,def:2.662},
+      {k:"Xq",label:"X<sub>q</sub>",unit:"p.u.",p:false,def:1.331},
+      {k:"Xdt",label:"X′<sub>d</sub>",unit:"p.u.",p:false,def:0.247},
+      {k:"Xqt",label:"X′<sub>q</sub>",unit:"p.u.",p:false,def:1.331},
+      {k:"Xds",label:"X″<sub>d</sub>",unit:"p.u.",p:false,def:0.157},
+      {k:"Xqs",label:"X″<sub>q</sub>",unit:"p.u.",p:false,def:0.157},
+      {k:"tol",label:"Datasheet tolerance on X′<sub>d</sub> and X′<sub>q</sub>",unit:"± %",p:false,def:15},
+      {k:"lim1",label:"“Stable” when S ≥",p:false,def:0,hint:"Assumed — check your criterion"},
+      {k:"lim2",label:"“Unstable” when S <",p:false,opt:1,def:"",hint:"Not stated in the example report"},
+      {k:"Pdc",label:"DC load power P<sub>dc</sub> (for the rectifier estimate)",unit:"W",def:"2079k"}
+    ],
+    compute(v){
+      for(const k of ["Sn","Un","Xd","Xq","Xdt","Xqt"]) if(!(v[k]>0)) fail("Ratings and the four main reactances must be greater than zero.");
+      const crit=(Xdt,Xqt)=>{ const r=v.Xd/v.Xq, K=1+r+Math.sqrt(r*r+2*r); return {S:Xqt/Xdt-K,K,r}; };
+      const status=S=>S>=v.lim1?"Stable":(v.lim2!==undefined&&v.lim2!==null&&isFinite(v.lim2)&&S<v.lim2)?"Unstable":(v.lim2!==undefined&&v.lim2!==null&&isFinite(v.lim2))?"Low stability margins":"Low stability margins or unstable (limit not entered)";
+      const n=crit(v.Xdt,v.Xqt), t=(v.tol||0)/100;
+      const bad=crit(v.Xdt*(1+t),v.Xqt*(1-t)), good=crit(v.Xdt*(1-t),v.Xqt*(1+t));
+      const out=[{l:"Saliency ratio r = X<sub>d</sub>/X<sub>q</sub>",v:n.r,u:"",e:0},{l:"X′<sub>q</sub> / X′<sub>d</sub>",v:v.Xqt/v.Xdt,u:"",e:0},{l:"Threshold term K",v:n.K,u:"",e:0},
+        {l:"Stability criterion S",v:n.S,u:"",e:0,b:1},{l:"Status (datasheet values)",v:status(n.S),b:1},
+        {l:"Largest X′<sub>d</sub> for S ≥ "+v.lim1,v:v.Xqt/(n.K+v.lim1),u:"p.u.",e:0},{l:"Smallest X′<sub>q</sub> for S ≥ "+v.lim1,v:v.Xdt*(n.K+v.lim1),u:"p.u.",e:0}];
+      if(t>0) out.push({l:`Adverse tolerances (X′<sub>d</sub> +${v.tol} %, X′<sub>q</sub> −${v.tol} %)`,v:`S = ${fmt(bad.S,"",false)} → ${status(bad.S)}`,b:1},
+        {l:`Favourable tolerances (X′<sub>d</sub> −${v.tol} %, X′<sub>q</sub> +${v.tol} %)`,v:`S = ${fmt(good.S,"",false)} → ${status(good.S)}`});
+      // Diode rectifier commutation estimate (6-pulse, smooth DC current, firing angle 0)
+      if(v.Pdc>0&&v.Xds>0&&v.Xqs>0){
+        const Zb=v.Un*v.Un/v.Sn, Xc=(v.Xds+v.Xqs)/2*Zb, Ud0=3*Math.SQRT2/Math.PI*v.Un; let Id=v.Pdc/Ud0, Ud=Ud0;
+        for(let i=0;i<60;i++){ Ud=Ud0-3/Math.PI*Xc*Id; Id=v.Pdc/Ud; }
+        const c=1-2*Xc*Id/(Math.SQRT2*v.Un);
+        if(c>-1){ const mu=Math.acos(c);
+          out.push({l:"Commutating reactance X<sub>c</sub>",v:Xc,u:"Ω"},{l:"DC voltage at no load / at load",v:`${fmt(Ud0,"V",false)} / ${fmt(Ud,"V",false)}`},{l:"DC current I<sub>d</sub>",v:Id,u:"A"},
+            {l:"Commutation overlap μ",v:mu*180/Math.PI,u:"°",e:0},{l:"Displacement power factor ≈ cos(μ/2)",v:Math.cos(mu/2),u:"",e:0,b:1}); }
+      }
+      out.plot={crit,lim1:v.lim1,lim2:v.lim2,Xdt:v.Xdt,Xqt:v.Xqt,t,S:n.S};
+      return out;
+    }
+  },
+  ex:`<p>Generator from the example report: X<sub>d</sub> = 2.662, X<sub>q</sub> = 1.331, X′<sub>d</sub> = 0.247, X′<sub>q</sub> = 1.331 p.u. The saliency ratio is r = 2.0, so K = 1 + 2 + √(4 + 4) = 5.828. With X′<sub>q</sub>/X′<sub>d</sub> = 5.389, <b>S = 5.389 − 5.828 = −0.440</b> — the same −0.43976 as in the report, which classed it as <b>“Low stability margins”</b>. S ≥ 0 would need X′<sub>d</sub> ≤ 0.228 p.u. The report's sensitivity case (X′<sub>d</sub> −15 % to 0.210, X′<sub>q</sub> +15 % to 1.531) gives S = +1.46; the opposite tolerances (X′<sub>d</sub> +15 %, X′<sub>q</sub> −15 %) give S = −1.85.</p>
+  <p>Rectifier estimate at 2079 kW: X<sub>c</sub> = 35.1 mΩ, U<sub>d</sub> ≈ 850 V, I<sub>d</sub> ≈ 2447 A, overlap μ ≈ 34.5° and DPF ≈ 0.955. The report's harmonic simulation gives DPF = 0.971 at 100 % load; the simple formula assumes a perfectly smooth DC current and ignores the voltage distortion, so treat it as an estimate.</p>`,
+  text:`<p>Generators that feed diode rectifiers — common in DC distribution systems on ships, drilling rigs and in battery-hybrid plants — see a load that commutates the current between phases every 60°. During commutation two phases are short-circuited through the generator's subtransient reactance, and the generator's dynamics interact with the rectifier and the AVR. Some machines can then develop poorly damped or unstable oscillations, particularly when several generators share a DC bus.</p>
+  <p>The example report uses a theoretical criterion based on the transient reactances and the saliency of the machine: the ratio X′<sub>q</sub>/X′<sub>d</sub> must exceed a threshold that grows with X<sub>d</sub>/X<sub>q</sub>. A small X′<sub>d</sub> and a large X′<sub>q</sub> (a machine whose q-axis is “stiff” compared with its d-axis) favour stability; a strong q-axis damper winding also helps. The report notes that the criterion is not exact but has proven reliable, with three outcomes: <b>stable</b>, <b>low stability margins</b> (stable in theory, but datasheet tolerances could make it unstable) and <b>unstable</b>.</p>
+  <p>Because generator reactances have manufacturing tolerances, the check is repeated with the transient reactances shifted by the datasheet tolerance. When the margin is low, the report confirms stability with time-domain simulations: stand-alone load steps (0 → 33 → 66 → 100 → 0 %) and two generators in parallel on a common DC bus with a load ramp and superimposed current steps. Those simulations — and the THD, PF and DPF at 33, 66 and 100 % load — need a dynamic model of the generator, AVR and rectifier and are outside the scope of this calculator.</p>`,
+  tips:["This criterion is taken from the example report (Siemens Energy); it is an empirical screening rule, not a standard. Confirm “low margin” cases with dynamic simulation.","The report keeps the second generator's droop 0.2 % lower than the first in the parallel simulation so both curves are visible — use the same trick when plotting your own simulations.","Large current harmonics (5th ≈ 19–29 % in the report) raise generator losses and voltage distortion: check the generator's harmonic capability and the THD at the DC system's AC side (see the harmonics calculators)."]
+},
+{
   id:"generator-capability", g:"Generators", t:"Synchronous Generator: Operating Point & Capability Chart",
   kw:"synchronous generator capability chart pq diagram reactive capability curve load angle internal emf excitation field current salient pole xd xq two reaction under-excitation limit stability stator current limit rotor heating prime mover kg iec 60909 generator short circuit",
   intro:"Internal EMF, load angle and excitation of a synchronous generator at any load, its P–Q capability chart (stator, field, prime-mover and stability limits) and the IEC 60909 short-circuit current at its terminals.",
@@ -3197,6 +3258,7 @@ const STDS={
 "transformer-3w":[["IEC 60076-1","Power transformers – General","Multi-winding transformers: rated power and impedance of each pair"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Three-winding transformer impedances and correction factors K_TAB, K_TAC, K_TBC"],["IEC 60076-8","Power transformers – Application guide","Equivalent circuits of multi-winding transformers"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power, and Regulating Transformers","Ratings of multi-winding transformers"],["IEEE 399","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Three-winding transformer models in system studies"]],
 "generator-capability":[["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated output, power factor and permissible voltage/frequency zones"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","Determining x_d, x_q, x′_d, x″_d"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Generator correction factor K_G and fictitious resistance R_G"],["IEEE C50.13","IEEE Standard for Cylindrical-Rotor 50 Hz and 60 Hz Synchronous Generators Rated 10 MVA and Above","Capability and reactive power requirements"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Loss-of-field, over- and under-excitation protection related to the capability chart"],["ISO 8528-3","Reciprocating internal combustion engine driven alternating current generating sets – Alternating current generators for generating sets","Generator ratings for gensets"]],
 "generator-droop":[["ISO 8528-5","Reciprocating internal combustion engine driven alternating current generating sets – Generating sets","Speed droop, frequency and voltage tolerances for parallel operation"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated operation of generators"],["IEEE 1547","IEEE Standard for Interconnection and Interoperability of Distributed Energy Resources","Frequency and voltage droop response when connected to the grid"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Parallel operation and load sharing requirements on ships"]],
+"generator-stability":[["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X_d, X_q, X′_d, X′_q, X″_d and X″_q are determined"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated values and performance of generators"],["IEC 60146-1-1","Semiconductor converters – General requirements and line commutated converters – Part 1-1: Specification of basic requirements","Commutation, overlap and converter ratings"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","Ship systems, including DC distribution"],["IEC 61000-2-4","Electromagnetic compatibility – Compatibility levels in industrial plants for low-frequency conducted disturbances","Voltage THD limits on the AC side of the rectifier"]],
 "short-circuit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
 "iec-60909":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The method used in this section"],["IEC TR 60909-1","… Factors for the calculation of short-circuit currents according to IEC 60909-0","Background to c, κ and K<sub>T</sub>"],["IEC TR 60909-2","… Data of electrical equipment for short-circuit current calculations","Typical impedance data for equipment"],["IEC 60909-3","… Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","Earth-fault currents and current through earth"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples to check calculations"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Forces on busbars and thermal effects"],["IEEE 551 / IEEE C37.010","IEEE Violet Book / Application guide for AC high-voltage circuit breakers rated on a symmetrical current basis","North American equivalent methods and breaker application"]],
 "iec-61363":[["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase a.c.","The method used in this section"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","General requirements for ship installations"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Use of short-circuit calculations for protection and selectivity"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore system design requirements"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X″<sub>d</sub>, X′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> are measured"],["IEEE 45.1","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","Shipboard design practice, including fault calculations"]],
@@ -3750,6 +3812,10 @@ const STD_INFO=[
  "Applies in Norway through the EEA agreement."],
 
 /* ---------- Capacitors & harmonic filters ---------- */
+["IEC 60146-1-1","IEC","Semiconductor converters – General requirements and line commutated converters – Part 1-1: Specification of basic requirements","K",
+ "Basic requirements for line-commutated converters (diode and thyristor rectifiers and inverters): ratings, operating conditions, tests and the calculation of converter quantities.",
+ "Commutation and overlap, inductive voltage regulation of the DC voltage|Converter ratings, duty classes and overload capability|Harmonic and power factor characteristics of converters",
+ "The DC voltage drop (3/π)·X_c·I_d and the overlap angle used in the rectifier estimate follow the classical line-commutated converter theory described here."],
 ["IEC 60831","IEC","Shunt power capacitors of the self-healing type for a.c. systems having a rated voltage up to and including 1 000 V (Part 1: General, Part 2: Ageing, self-healing and destruction tests)","K",
  "Requirements for LV power factor correction capacitors.",
  "Permissible overvoltage 1.10 UN (8 h per day), 1.15 UN, 1.20 UN, 1.30 UN for shorter times|Maximum current 1.3 × rated current (including harmonics)|Self-healing metallised film and internal protection",
@@ -4831,6 +4897,19 @@ FIGS["generator-droop"]={
     const curves=p.G.map((g,i)=>[x=>g.f0-g.d*p.fN*x/100,i===0?"a thick2":i===1?"thick2":"dash",`${g.n} (${fmt(g.Pr,"W")})`]);
     return XYPLOT({x:[0,110],y:[fmin,fmax+0.2],xl:"load (% of own rating)",yl:`frequency (Hz) — common f = ${p.f.toFixed(2)} Hz`,yf:z=>z.toFixed(1),curves,hl:[[p.f,""]],pts:p.G.map(g=>[g.P/g.Pr*100,p.f,g.n])},
       "Droop line of each generator against its own loading; the common frequency line shows where each one operates.");}
+};
+
+FIGS["generator-stability"]={
+  fig:FIG(520,190,`<circle class="w" cx="70" cy="95" r="28"/>`+T(70,100,"G","tb")+T(70,142,"generator","ts m")+P("M98 95H150")+`<rect class="w bg" x="150" y="62" width="80" height="66" rx="4"/>`+
+    [0,1,2].map(k=>`<path class="w" d="M${168+k*22} 80l8 12h-16zM${160+k*22} 92h16"/>`).join("")+P("M160 108H220","thin m")+T(190,142,"diode rectifier","ts m")+
+    P("M230 80H300M230 110H300")+P("M300 60V130","bus")+T(300,150,"DC bus","ts m")+P("M300 80H360")+`<rect class="w bg" x="360" y="68" width="60" height="26" rx="3"/>`+T(390,86,"loads","ts")+
+    P("M300 110H360")+`<circle class="w" cx="390" cy="118" r="18"/>`+T(390,123,"G2","ts")+T(260,178,"stability: S = X′_q/X′_d − (1 + r + √(r² + 2r))  with  r = X_d/X_q","ts ta"),
+    "A generator feeding a DC bus through a diode rectifier, possibly in parallel with other generators. The criterion screens whether the machine's reactances favour stable operation."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const Sx=f=>p.crit(p.Xdt*(1+f/100),p.Xqt).S, Smin=Math.min(Sx(25),p.crit(p.Xdt*1.25,p.Xqt*(1-p.t)).S,p.lim2??0)-0.5, Smax=Math.max(Sx(-25),p.crit(p.Xdt*0.75,p.Xqt*(1+p.t)).S)+0.3;
+    const hl=[[p.lim1,"stable above"]]; if(p.lim2!==undefined&&p.lim2!==null&&isFinite(p.lim2)) hl.push([p.lim2,"unstable below"]);
+    return XYPLOT({x:[-25,25],y:[Smin,Smax],xl:"change of X′_d from datasheet (%)",yl:"criterion S",xf:z=>z.toFixed(0),yf:z=>z.toFixed(1),
+      curves:[[f=>Sx(f),"a thick2","X′_q datasheet"],[f=>p.crit(p.Xdt*(1+f/100),p.Xqt*(1+p.t)).S,"thick2",`X′_q +${Math.round(p.t*100)} %`],[f=>p.crit(p.Xdt*(1+f/100),p.Xqt*(1-p.t)).S,"dash",`X′_q −${Math.round(p.t*100)} %`]],
+      hl,pts:[[0,p.S,`datasheet S = ${p.S.toFixed(3)}`]]},"How the criterion changes within the datasheet tolerances of X′_d and X′_q.");}
 };
 
 /* ---- Motor starting engine & figures ---- */
