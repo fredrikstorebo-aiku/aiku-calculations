@@ -2779,7 +2779,7 @@ const SECTIONS = [
   tips:["Loss evaluation (capitalisation) compares transformers by purchase price plus the present value of their losses.","IEC 60076-7 limits for normal cyclic loading: hot spot 120 °C, top oil 105 °C; above 140 °C gas bubbles can form.","For harmonic loads, load losses increase — see the K-factor and IEEE C57.110."]
 },
 {
-  id:"generator-step-load", g:"Equipment", t:"Generator Step Load & Voltage Dip",
+  id:"generator-step-load", g:"Generators", t:"Generator Step Load & Voltage Dip",
   kw:"generator voltage dip step load transient reactance xd' motor start load acceptance iso 8528-5 standby genset",
   intro:"Estimate the transient voltage dip when a load or motor is switched onto a generator, and the largest step load for a chosen dip criterion.",
   f:[
@@ -2819,6 +2819,123 @@ const SECTIONS = [
   <p>Motor starting is the most demanding case because the locked-rotor current is several times the running current and has a low power factor. The dip also affects other loads — contactors may drop out below about 70–80 %, and UPS units may transfer to battery.</p>
   <p>This simple estimate ignores the regulator response, the engine's speed drop and the load's voltage dependence. ISO 8528-5 defines performance classes G1–G4 with limits for transient voltage and frequency deviation; generator manufacturers publish motor-starting curves that should be used for final selection.</p>`,
   tips:["Use x″<sub>d</sub> for the very first cycles and x′<sub>d</sub> for the dip seen by contactors and lighting.","Permanent-magnet (PMG) excitation recovers faster than shunt excitation.","Stage large loads, start the biggest motor first, or use soft starters and VFDs."]
+},
+{
+  id:"generator-capability", g:"Generators", t:"Synchronous Generator: Operating Point & Capability Chart",
+  kw:"synchronous generator capability chart pq diagram reactive capability curve load angle internal emf excitation field current salient pole xd xq two reaction under-excitation limit stability stator current limit rotor heating prime mover kg iec 60909 generator short circuit",
+  intro:"Internal EMF, load angle and excitation of a synchronous generator at any load, its P–Q capability chart (stator, field, prime-mover and stability limits) and the IEC 60909 short-circuit current at its terminals.",
+  f:[
+    ["I = (P − jQ) / U &nbsp;&nbsp; (per unit, U as reference)","Stator current phasor"],
+    ["E<sub>Q</sub> = U + j x<sub>q</sub> · I &nbsp;&nbsp; δ = ∠E<sub>Q</sub>","Load angle from the q-axis reactance (two-reaction theory)"],
+    ["E = |E<sub>Q</sub>| + (x<sub>d</sub> − x<sub>q</sub>) · |I| · sin(δ + φ)","Internal (excitation) EMF; for a round rotor x<sub>q</sub> = x<sub>d</sub> and E = |U + j x<sub>d</sub> I|"],
+    ["I<sub>f</sub> / I<sub>f0</sub> ≈ E / U<sub>r</sub>","Field current relative to the no-load field current (air-gap line, saturation ignored)"],
+    ["P<sup>2</sup> + Q<sup>2</sup> ≤ (U · I<sub>r</sub>)<sup>2</sup>","Stator (armature) current limit"],
+    ["P<sup>2</sup> + (Q + U<sup>2</sup>/x<sub>d</sub>)<sup>2</sup> ≤ (U · E<sub>max</sub> / x<sub>d</sub>)<sup>2</sup>","Field (rotor) heating limit; E<sub>max</sub> = EMF at the rated point"],
+    ["P = (Q + U<sup>2</sup>/x<sub>d</sub>) · tan δ<sub>max</sub>","Practical stability (under-excitation) limit for a maximum load angle"],
+    ["I″<sub>k</sub> = c · U<sub>n</sub> / (√3 · K<sub>G</sub> · |R<sub>G</sub> + jX″<sub>d</sub>|) &nbsp;&nbsp; K<sub>G</sub> = (U<sub>n</sub>/U<sub>rG</sub>) · c<sub>max</sub> / (1 + x″<sub>d</sub> sin φ<sub>rG</sub>)","Three-phase fault at the terminals (IEC 60909)"]
+  ],
+  vars:[["S<sub>r</sub>, U<sub>r</sub>, I<sub>r</sub>","Rated apparent power, voltage and current","VA, V, A"],["cos φ<sub>r</sub>","Rated power factor","—"],["P, Q","Active and reactive output (Q > 0 lagging / over-excited)","p.u. on S<sub>r</sub>"],["U","Terminal voltage","p.u."],["x<sub>d</sub>, x<sub>q</sub>","Unsaturated synchronous reactances, direct and quadrature axis","p.u."],["x′<sub>d</sub>, x″<sub>d</sub>","Transient and subtransient direct-axis reactances","p.u."],["E","Internal EMF behind x<sub>d</sub>, proportional to field current","p.u."],["δ","Load angle between E and U","°"],["φ","Power factor angle","°"],["δ<sub>max</sub>","Maximum load angle for the practical stability limit (typically 70–75°)","°"],["P<sub>max</sub>","Prime mover (engine or turbine) limit","p.u."],["K<sub>G</sub>","IEC 60909 correction factor for generators","—"],["R<sub>G</sub>","Fictitious resistance per IEC 60909 (0.05–0.15 · X″<sub>d</sub>)","Ω"]],
+  calc:{
+    hint:"All reactances in per unit on the generator rating. E and δ use the two-reaction model; the chart's limit lines use the round-rotor approximation. Saturation is ignored.",
+    inputs:[
+      {k:"S",label:"Rated power S<sub>r</sub>",unit:"VA",def:"2.5M"},
+      {k:"U",label:"Rated voltage U<sub>r</sub>",unit:"V",def:"690"},
+      {k:"pfr",label:"Rated power factor cos φ<sub>r</sub>",p:false,def:0.8},
+      {k:"xd",label:"Synchronous reactance x<sub>d</sub>",unit:"p.u.",p:false,def:2.0},
+      {k:"xq",label:"Quadrature reactance x<sub>q</sub>",unit:"p.u.",p:false,opt:1,def:1.0,hint:"Salient pole ≈ 0.5–0.7 · x<sub>d</sub>; leave empty for a round rotor (x<sub>q</sub> = x<sub>d</sub>)"},
+      {k:"xdt",label:"Transient reactance x′<sub>d</sub>",unit:"p.u.",p:false,def:0.25},
+      {k:"xds",label:"Subtransient reactance x″<sub>d</sub>",unit:"p.u.",p:false,def:0.12},
+      {k:"P",label:"Active power P",unit:"W",def:"1.6M"},
+      {k:"Q",label:"Reactive power Q (+ lagging, − leading)",unit:"var",def:"900k"},
+      {k:"Ut",label:"Terminal voltage",unit:"%",p:false,def:100},
+      {k:"Pm",label:"Prime mover limit",unit:"W",opt:1,def:"2M",hint:"Engine/turbine rating; default = S<sub>r</sub> · cos φ<sub>r</sub>"},
+      {k:"dmax",label:"Maximum load angle δ<sub>max</sub>",unit:"°",p:false,def:70},
+      {k:"Emin",label:"Minimum excitation",unit:"% of no-load",p:false,def:10}
+    ],
+    compute(v){
+      if(!(v.S>0&&v.U>0&&v.xd>0&&v.xds>0&&v.xdt>0)) fail("Rating, voltage and reactances must be greater than zero."); pfCheck(v.pfr);
+      const xq=v.xq>0?v.xq:v.xd, u=(v.Ut||100)/100, P=v.P/v.S, Q=v.Q/v.S, Ir=v.S/(SQ3*v.U);
+      const emf=(P,Q)=>{ const Ir_=P/u, Ii=-Q/u, EQr=u-xq*Ii, EQi=xq*Ir_, d=Math.atan2(EQi,EQr), I=Math.hypot(Ir_,Ii), ph=Math.atan2(Q,P);
+        return {E:Math.hypot(EQr,EQi)+(v.xd-xq)*I*Math.sin(d+ph), d, I}; };
+      const op=emf(P,Q), sr=Math.sqrt(1-v.pfr**2), rated=emf(v.pfr,sr), Emax=rated.E;
+      const Pm=(v.Pm>0?v.Pm:v.S*v.pfr)/v.S, dm=v.dmax*Math.PI/180, Emin=v.Emin/100;
+      // limits at the operating P (per unit, round-rotor circles with U=u)
+      const c0=u*u/v.xd, Rf=u*Emax/v.xd;
+      const Qstat=Math.sqrt(Math.max(0,u*u-P*P)), Qfield=Math.sqrt(Math.max(0,Rf*Rf-P*P))-c0;
+      const Qstab=P/Math.tan(dm)-c0, Qmin=Math.max(-Qstat, Qstab, Math.sqrt(Math.max(0,(u*Emin/v.xd)**2-P*P))-c0);
+      const Qmax=Math.min(Qstat,Qfield);
+      const okS=Math.hypot(P,Q)<=u+1e-9, okF=op.E<=Emax*(1+1e-9), okP=P<=Pm+1e-9, okD=op.d<=dm+1e-9&&Q>=Qmin-1e-9;
+      // IEC 60909 short circuit at terminals
+      const Zb=v.U*v.U/v.S, RGf=v.U>1000?(v.S>=100e6?0.05:0.07):0.15, Xd2=v.xds*Zb, RG=RGf*Xd2, KG=1.1/(1+v.xds*sr), Zk=KG*Math.hypot(RG,Xd2);
+      const Ik=1.1*v.U/(SQ3*Zk), kap=1.02+0.98*Math.exp(-3*RGf), ip=kap*Math.SQRT2*Ik;
+      const Etr=Math.hypot(u+v.xdt*Q/u,v.xdt*P/u), Itr=Etr/v.xdt*Ir;
+      const out=[{l:"Rated current I<sub>r</sub>",v:Ir,u:"A"},{l:"Operating point",v:`P = ${fmt(P,"",false)} p.u., Q = ${fmt(Q,"",false)} p.u., S = ${fmt(Math.hypot(P,Q)*100,"%",false)} of S<sub>r</sub>, cos φ = ${fmt(P/Math.hypot(P,Q),"",false)} ${Q>=0?"lagging":"leading"}`},
+        {l:"Stator current",v:op.I*Ir,u:"A",b:1},{l:"Internal EMF E",v:op.E,u:"p.u.",e:0,b:1},{l:"Load angle δ",v:DEG(op.d),u:"°",e:0,b:1},
+        {l:"Field current I<sub>f</sub>/I<sub>f0</sub> (air-gap line)",v:op.E/1,u:"× no-load",e:0},{l:"EMF at the rated point E<sub>max</sub>",v:Emax,u:"p.u.",e:0},
+        {l:"Field loading E/E<sub>max</sub>",v:op.E/Emax*100,u:"%",e:0},
+        {l:`Reactive capability at P = ${fmt(P,"",false)} p.u.`,v:`${fmt(Qmin*v.S,"var")} … +${fmt(Qmax*v.S,"var")}`,b:1},
+        {l:"Limiting factors",v:`lagging: ${Qfield<Qstat?"field (rotor) heating":"stator current"} · leading: ${Qmin===-Qstat?"stator current":Qmin===Qstab?"practical stability line (δ<sub>max</sub>, round-rotor chart)":"minimum excitation"}`},
+        {l:"Within capability?",v:[okS?"":"stator current",okF?"":"field heating",okP?"":"prime mover",okD?"":"stability / min. excitation"].filter(Boolean).join(", ").replace(/^(.+)$/,"✗ exceeds: $1")||"✓ Inside all limits",b:1},
+        {l:"Transient EMF E′ / I′<sub>k</sub> at terminals",v:`${fmt(Etr,"p.u.",false)} / ${fmt(Itr,"A")}`},
+        {l:"K<sub>G</sub> (IEC 60909)",v:KG,u:"",e:0},{l:`R<sub>G</sub> = ${RGf} · X″<sub>d</sub>`,v:RG,u:"Ω"},
+        {l:"I″<sub>k3</sub> at terminals, IEC 60909 (c = 1.1)",v:Ik,u:"A",b:1},{l:"Peak current i<sub>p</sub> (κ = "+kap.toFixed(3)+")",v:ip,u:"A"},{l:"I″<sub>k3</sub> / I<sub>r</sub>",v:Ik/Ir,u:"",e:0}];
+      out.plot={P,Q,u,xd:v.xd,Emax,Pm,dm,Emin,ok:okS&&okF&&okP&&okD};
+      return out;
+    }
+  },
+  ex:`<p>2.5 MVA, 690 V, cos φ<sub>r</sub> 0.8, salient-pole generator with x<sub>d</sub> = 2.0, x<sub>q</sub> = 1.0, x′<sub>d</sub> = 0.25 and x″<sub>d</sub> = 0.12 p.u. At the rated point (P = 0.8, Q = 0.6 p.u.) the EMF is 2.68 p.u. Running at 1.6 MW and 0.9 Mvar (P = 0.64, Q = 0.36 p.u.): I = 1536 A, <b>E = 2.10 p.u.</b> and <b>δ = 25.2°</b> (a round rotor with x<sub>q</sub> = x<sub>d</sub> would give E = 2.14 and δ = 36.7°). The field is at 78 % of its rated-point value and the point is inside all limits. At this P the machine can supply between −0.67 Mvar (leading, stability line at δ<sub>max</sub> = 70°) and +1.70 Mvar (lagging, field limit). With K<sub>G</sub> = 1.026 and R<sub>G</sub> = 0.15 X″<sub>d</sub>, <b>I″<sub>k3</sub> ≈ 18.5 kA</b> at the terminals (8.8 × I<sub>r</sub>), i<sub>p</sub> ≈ 43.0 kA.</p>`,
+  text:`<p>A synchronous generator is modelled by its internal EMF E behind the synchronous reactance. The EMF is set by the field current, and the angle δ between E and the terminal voltage — the <b>load angle</b> — grows with active power. In a salient-pole machine the reactance differs in the direct and quadrature axes (x<sub>d</sub> &gt; x<sub>q</sub>), and the two-reaction method finds δ from x<sub>q</sub> before computing E.</p>
+  <p>The <b>capability chart</b> shows which combinations of P and Q the machine can deliver continuously. The <b>stator limit</b> is a circle of rated current. The <b>field limit</b> is a circle centred at Q = −U²/x<sub>d</sub> whose radius is set by the maximum field current (the EMF at the rated point): it restricts lagging reactive power at low P. The <b>prime-mover limit</b> caps P at the engine or turbine rating. On the leading (under-excited) side the <b>stability limit</b> keeps the load angle below a practical maximum, and a minimum excitation limit protects against loss of field.</p>
+  <p>The chart assumes the rated terminal voltage and ignores saturation; manufacturers supply the real chart, which is the reference for the AVR's over- and under-excitation limiters. For short circuits, IEC 60909 uses x″<sub>d</sub> with the correction factor K<sub>G</sub> and a fictitious resistance R<sub>G</sub> to give the right peak current.</p>`,
+  tips:["Leading operation (absorbing reactive power) is limited by stability and by end-core heating — check the manufacturer's chart before running under-excited.","The field limit is usually the binding one at rated P and low power factor; the stator limit at high power factor.","IEC 61363-1 gives the decaying short-circuit current over time for generator-dominated systems (see the IEC 61363 calculator)."]
+},
+{
+  id:"generator-droop", g:"Generators", t:"Generator Load Sharing (Droop)",
+  kw:"generator parallel operation load sharing droop speed droop voltage droop frequency reactive power sharing kw kvar governor avr isochronous genset paralleling",
+  intro:"How active and reactive load divide between generators running in parallel with speed droop and voltage droop — and the resulting frequency and voltage.",
+  f:[
+    ["f = f<sub>0,i</sub> − d<sub>i</sub> · f<sub>N</sub> · P<sub>i</sub> / P<sub>r,i</sub>","Speed droop line of generator i (no-load setpoint f<sub>0,i</sub>, droop d<sub>i</sub>)"],
+    ["f = (Σ k<sub>i</sub> · f<sub>0,i</sub> − P<sub>load</sub>) / Σ k<sub>i</sub> &nbsp;&nbsp; k<sub>i</sub> = P<sub>r,i</sub> / (d<sub>i</sub> · f<sub>N</sub>)","Common frequency where the droop lines meet the load"],
+    ["P<sub>i</sub> = k<sub>i</sub> · (f<sub>0,i</sub> − f)","Load taken by each generator"],
+    ["U = (Σ m<sub>i</sub> · U<sub>0,i</sub> − Q<sub>load</sub>) / Σ m<sub>i</sub> &nbsp;&nbsp; m<sub>i</sub> = Q<sub>r,i</sub> / (d<sub>Q,i</sub> · U<sub>N</sub>)","Voltage droop: the same method for reactive power"]
+  ],
+  vars:[["f<sub>N</sub>, U<sub>N</sub>","Rated frequency and voltage","Hz, V"],["f<sub>0,i</sub>, U<sub>0,i</sub>","No-load frequency and voltage setpoints","Hz, V"],["d<sub>i</sub>, d<sub>Q,i</sub>","Speed and voltage droop (frequency or voltage change from no load to rated load)","%"],["P<sub>r,i</sub>, Q<sub>r,i</sub>","Rated active and reactive power of each generator","W, var"],["P<sub>load</sub>, Q<sub>load</sub>","Total load","W, var"],["P<sub>i</sub>, Q<sub>i</sub>","Share taken by generator i","W, var"]],
+  calc:{
+    hint:"Leave the third generator's rating empty to use only two. Setpoints that give rated frequency at rated load: f<sub>0</sub> = f<sub>N</sub> · (1 + d).",
+    inputs:[
+      {k:"fN",label:"Rated frequency f<sub>N</sub>",unit:"Hz",p:false,def:()=>S.freq},
+      {k:"UN",label:"Rated voltage U<sub>N</sub>",unit:"V",def:"690"},
+      {k:"Pl",label:"Total active load",unit:"W",def:"3M"},
+      {k:"Ql",label:"Total reactive load",unit:"var",def:"2M"},
+      {k:"P1",label:"G1 rating P<sub>r</sub>",unit:"W",def:"2M"},{k:"d1",label:"G1 speed droop",unit:"%",p:false,def:4},{k:"f1",label:"G1 no-load frequency",unit:"Hz",p:false,def:52},{k:"Q1",label:"G1 reactive rating Q<sub>r</sub>",unit:"var",def:"1.5M"},{k:"q1",label:"G1 voltage droop",unit:"%",p:false,def:4},{k:"u1",label:"G1 no-load voltage",unit:"V",def:"717.6"},
+      {k:"P2",label:"G2 rating P<sub>r</sub>",unit:"W",def:"1M"},{k:"d2",label:"G2 speed droop",unit:"%",p:false,def:4},{k:"f2",label:"G2 no-load frequency",unit:"Hz",p:false,def:52},{k:"Q2",label:"G2 reactive rating Q<sub>r</sub>",unit:"var",def:"750k"},{k:"q2",label:"G2 voltage droop",unit:"%",p:false,def:4},{k:"u2",label:"G2 no-load voltage",unit:"V",def:"717.6"},
+      {k:"P3",label:"G3 rating P<sub>r</sub>",unit:"W",opt:1,def:""},{k:"d3",label:"G3 speed droop",unit:"%",p:false,def:4},{k:"f3",label:"G3 no-load frequency",unit:"Hz",p:false,def:52},{k:"Q3",label:"G3 reactive rating Q<sub>r</sub>",unit:"var",opt:1,def:""},{k:"q3",label:"G3 voltage droop",unit:"%",p:false,def:4},{k:"u3",label:"G3 no-load voltage",unit:"V",def:"717.6"}
+    ],
+    compute(v){
+      if(!(v.fN>0&&v.UN>0)) fail("Enter the rated frequency and voltage.");
+      const G=[1,2,3].filter(i=>v["P"+i]>0).map(i=>({n:"G"+i,Pr:v["P"+i],d:v["d"+i]/100,f0:v["f"+i],Qr:v["Q"+i]>0?v["Q"+i]:0,q:v["q"+i]/100,u0:v["u"+i]}));
+      if(!G.length) fail("Enter at least one generator rating.");
+      for(const g of G) if(!(g.d>0)) fail(g.n+": the speed droop must be greater than 0 (isochronous units cannot be shared this way).");
+      const k=G.map(g=>g.Pr/(g.d*v.fN)), f=(G.reduce((a,g,i)=>a+k[i]*g.f0,0)-(v.Pl||0))/k.reduce((a,b)=>a+b,0);
+      G.forEach((g,i)=>{ g.P=k[i]*(g.f0-f); });
+      const GQ=G.filter(g=>g.Qr>0&&g.q>0), m=GQ.map(g=>g.Qr/(g.q*v.UN)), U=GQ.length?(GQ.reduce((a,g,i)=>a+m[i]*g.u0,0)-(v.Ql||0))/m.reduce((a,b)=>a+b,0):NaN;
+      GQ.forEach((g,i)=>{ g.Q=m[i]*(g.u0-U); });
+      const out=[{l:"System frequency",v:f,u:"Hz",e:0,b:1},{l:"Frequency deviation",v:(f/v.fN-1)*100,u:"%",e:0}];
+      if(isFinite(U)) out.push({l:"System voltage",v:U,u:"V",e:0,b:1},{l:"Voltage deviation",v:(U/v.UN-1)*100,u:"%",e:0});
+      for(const g of G){ out.push({l:`${g.n}: active power`,v:`${fmt(g.P,"W")} (${fmt(g.P/g.Pr*100,"%",false)} of rating)`,b:1});
+        if(g.Q!==undefined) out.push({l:`${g.n}: reactive power`,v:`${fmt(g.Q,"var")} (${fmt(g.Q/g.Qr*100,"%",false)} of rating)`}); }
+      const bad=G.filter(g=>g.P>g.Pr*1.0001||g.P<0||(g.Q!==undefined&&(g.Q>g.Qr*1.0001))).map(g=>g.n);
+      const shares=G.map(g=>g.P/g.Pr), even=Math.max(...shares)-Math.min(...shares)<0.005;
+      out.push({l:"Load sharing",v:bad.length?`⚠ ${bad.join(", ")} overloaded or motoring (negative power)`:even?"✓ Proportional to the ratings":"Not proportional — adjust the setpoints or droops"});
+      out.plot={G,f,fN:v.fN,k};
+      return out;
+    }
+  },
+  ex:`<p>Two gensets, 2 MW and 1 MW, both with 4 % droop and their no-load setpoint at 52 Hz (so that 50 Hz corresponds to rated load). Sharing a 3 MW load: k<sub>1</sub> = 2 MW/(0.04 · 50 Hz) = 1 MW/Hz and k<sub>2</sub> = 0.5 MW/Hz, so f = (1 · 52 + 0.5 · 52 − 3)/1.5 = <b>50.0 Hz</b> with G1 at 2 MW and G2 at 1 MW — both at 100 %. With 2 Mvar reactive load and 4 % voltage droop from 717.6 V (= 690 V · 1.04), the voltage settles at <b>693.1 V</b> with 1.33 and 0.67 Mvar (89 % of each reactive rating).</p>`,
+  text:`<p>Generators in parallel are locked to the same frequency, so their governors cannot each hold their own speed. With <b>droop</b>, each governor lowers its speed reference as its load rises: a 4 % droop means the frequency would fall by 4 % (2 Hz at 50 Hz) from no load to full load if the unit ran alone. In parallel, the common frequency settles where the sum of the outputs on each droop line equals the load. Units with the same droop and matching setpoints share load in proportion to their ratings.</p>
+  <p>Changing a unit's no-load setpoint shifts its droop line up or down: this is how the operator, or a power management system, moves load between units or brings the frequency back to 50 Hz. Reactive power is shared the same way with <b>voltage droop</b> (or reactive droop compensation) in the AVRs; without it, a small difference in excitation can drive large circulating reactive currents between machines.</p>
+  <p>In an <b>isochronous</b> system one unit (or a load-sharing controller over all units) holds the frequency exactly, and the others share load by communication rather than droop. On a utility grid the frequency is fixed by the grid and droop sets the generator's output.</p>`,
+  tips:["Equal droop and matched setpoints give proportional sharing; a unit with lower droop takes more of each load change.","Check that no unit goes into reverse power (negative P) at light load — reverse power protection will trip it.","For reactive sharing on separate busbars or long cables, the cable impedance also affects the split."]
 },
 /* ---------------- ENERGY ---------------- */
 {
@@ -3078,6 +3195,8 @@ const STDS={
 "motor-equivalent-circuit":[["IEC 60034-28","Rotating electrical machines – Test methods for determining quantities of equivalent circuit diagrams for three-phase low-voltage cage induction motors","Determining R_s, X_ls, R′_r, X′_lr, X_m and R_c from tests"],["IEC 60034-2-1","Rotating electrical machines – Standard methods for determining losses and efficiency from tests","Loss segregation: copper, core, friction & windage, stray load losses"],["IEEE 112","IEEE Standard Test Procedure for Polyphase Induction Motors and Generators","Equivalent-circuit method (method F) and efficiency testing"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated values, tolerances and voltage/frequency zones"],["IEEE 3002.7","IEEE Recommended Practice for Conducting Motor-Starting Studies","Motor models for starting studies"]],
 "transformer-2w":[["IEC 60076-1","Power transformers – General","Rated values, u_k, losses, tolerances, vector groups"],["IEC 60076-8","Power transformers – Application guide","Voltage regulation formula, parallel operation"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Transformer impedance correction factor K_T"],["IEC 60076-5","Power transformers – Ability to withstand short circuit","Thermal and dynamic short-circuit withstand"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power, and Regulating Transformers","North American ratings and impedance"],["IEEE C57.12.90","IEEE Standard Test Code for Liquid-Immersed Distribution, Power, and Regulating Transformers","Short-circuit (impedance) and no-load tests"]],
 "transformer-3w":[["IEC 60076-1","Power transformers – General","Multi-winding transformers: rated power and impedance of each pair"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Three-winding transformer impedances and correction factors K_TAB, K_TAC, K_TBC"],["IEC 60076-8","Power transformers – Application guide","Equivalent circuits of multi-winding transformers"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power, and Regulating Transformers","Ratings of multi-winding transformers"],["IEEE 399","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Three-winding transformer models in system studies"]],
+"generator-capability":[["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated output, power factor and permissible voltage/frequency zones"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","Determining x_d, x_q, x′_d, x″_d"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Generator correction factor K_G and fictitious resistance R_G"],["IEEE C50.13","IEEE Standard for Cylindrical-Rotor 50 Hz and 60 Hz Synchronous Generators Rated 10 MVA and Above","Capability and reactive power requirements"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Loss-of-field, over- and under-excitation protection related to the capability chart"],["ISO 8528-3","Reciprocating internal combustion engine driven alternating current generating sets – Alternating current generators for generating sets","Generator ratings for gensets"]],
+"generator-droop":[["ISO 8528-5","Reciprocating internal combustion engine driven alternating current generating sets – Generating sets","Speed droop, frequency and voltage tolerances for parallel operation"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated operation of generators"],["IEEE 1547","IEEE Standard for Interconnection and Interoperability of Distributed Energy Resources","Frequency and voltage droop response when connected to the grid"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Parallel operation and load sharing requirements on ships"]],
 "short-circuit":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
 "iec-60909":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The method used in this section"],["IEC TR 60909-1","… Factors for the calculation of short-circuit currents according to IEC 60909-0","Background to c, κ and K<sub>T</sub>"],["IEC TR 60909-2","… Data of electrical equipment for short-circuit current calculations","Typical impedance data for equipment"],["IEC 60909-3","… Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","Earth-fault currents and current through earth"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples to check calculations"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Forces on busbars and thermal effects"],["IEEE 551 / IEEE C37.010","IEEE Violet Book / Application guide for AC high-voltage circuit breakers rated on a symmetrical current basis","North American equivalent methods and breaker application"]],
 "iec-61363":[["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase a.c.","The method used in this section"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","General requirements for ship installations"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Use of short-circuit calculations for protection and selectivity"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore system design requirements"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X″<sub>d</sub>, X′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> are measured"],["IEEE 45.1","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","Shipboard design practice, including fault calculations"]],
@@ -3527,6 +3646,18 @@ const STD_INFO=[
  "The main North American standard for motors and generators: ratings, performance, construction and testing.",
  "Design letters A, B, C, D for torque and current characteristics|Voltage unbalance definition and derating curve (Part 14)|Code letters for locked-rotor kVA per hp",
  "The voltage unbalance calculator uses the NEMA derating curve, approximated."],
+["IEEE C50.13","IEEE","IEEE Standard for Cylindrical-Rotor 50 Hz and 60 Hz Synchronous Generators Rated 10 MVA and Above","M",
+ "Requirements for large cylindrical-rotor (turbine) generators: ratings, capability, temperature limits and short-time capabilities.",
+ "Reactive capability requirements and the capability curve|Short-time stator and field overload capability|Negative-sequence current capability (I₂²t)",
+ "The manufacturer's capability chart to this standard is the reference for AVR limiter settings."],
+["IEEE C37.102","IEEE","IEEE Guide for AC Generator Protection","P",
+ "Guidance on protecting generators: stator and rotor faults, abnormal operating conditions and the system interface.",
+ "Loss-of-field protection with impedance characteristics related to the capability chart|Over-excitation (V/Hz), reverse power, negative sequence and out-of-step protection|Stator earth fault protection schemes",
+ "Loss-of-field relay settings must coordinate with the under-excitation limit of the AVR and the stability limit."],
+["ISO 8528-3","ISO","Reciprocating internal combustion engine driven alternating current generating sets – Part 3: Alternating current generators for generating sets","M",
+ "Requirements for the AC generators used in engine-driven generating sets.",
+ "Rated outputs and power factor|Voltage regulation and transient performance|Short-circuit current capability (typically 3 × I_r for 10 s with PMG excitation)",
+ "Check the sustained short-circuit capability when protection relies on the generator keeping current up during a fault."],
 ["IEEE 620","IEEE","IEEE Guide for the Presentation of Thermal Limit Curves for Squirrel Cage Induction Machines","M",
  "How manufacturers should present the thermal limits of a motor during starting and running.",
  "Hot and cold locked-rotor time limits|Acceleration thermal limit curves at different voltages|Running overload curves",
@@ -4667,6 +4798,41 @@ FIGS["transformer-3w"]={
     "Terminal voltages (HV at 100 %) and the loading of each winding for the given loads.");}
 };
 
+FIGS["generator-capability"]={
+  fig:(()=>{const O=[110,175], U=[300,175], a=-25*Math.PI/180, I=[O[0]+130*Math.cos(a),O[1]-130*Math.sin(a)], b=a+Math.PI/2, E=[U[0]+150*Math.cos(b),U[1]-150*Math.sin(b)];
+    const dl=Math.atan2(O[1]-E[1],E[0]-O[0]);
+    return FIG(520,240,T(20,22,"Phasor diagram — round rotor, lagging load","ts m","start")+
+      AR(O[0],O[1],U[0],U[1],0)+T(U[0]-4,U[1]+18,"U","tb","end")+
+      AR(O[0],O[1],I[0],I[1],0)+T(I[0]+6,I[1]+4,"I","tb","start")+
+      AR(U[0],U[1],E[0],E[1],1)+T((U[0]+E[0])/2+10,(U[1]+E[1])/2+4,"j x_d · I","ts ta","start")+
+      AR(O[0],O[1],E[0],E[1],1)+T(E[0]-8,E[1]-4,"E","tb","end")+P(`M${U[0]-8} ${U[1]}v-8h8`,"thin m")+
+      `<path class="w thin" d="M${O[0]+70} ${O[1]}A70 70 0 0 0 ${O[0]+70*Math.cos(dl)} ${O[1]-70*Math.sin(dl)}"/>`+T(O[0]+78,O[1]-14,"δ","ts ta","start")+
+      `<path class="w thin" d="M${O[0]+55} ${O[1]}A55 55 0 0 1 ${O[0]+55*Math.cos(a)} ${O[1]-55*Math.sin(a)}"/>`+T(O[0]+62,O[1]+16,"φ","ts","start")+
+      T(380,150,"E = U + j x_d · I","tm","start")+T(380,172,"field current ∝ E","ts m","start")+T(380,190,"δ grows with P","ts m","start")+T(380,208,"E > U: lagging Q","ts m","start"),
+      "The internal EMF E leads the terminal voltage U by the load angle δ; j·x_d·I is perpendicular to the current. Over-excitation (E > U) gives lagging reactive power.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const c0=p.u*p.u/p.xd, Rf=p.u*p.Emax/p.xd, R=1.25, X=q=>260+q/R*190, Y=pp=>215-pp/R*190;
+    let b=P(`M${X(-R)} ${Y(0)}H${X(R)}M${X(0)} ${Y(0)}V${Y(R)}`,"m")+T(X(R)+4,Y(0)+4,"Q (p.u.)","ts m","start")+T(X(0)-6,Y(R)+30,"P (p.u.)","ts m","end")+T(X(-R)+4,Y(R)+12,"← leading (under-excited)","ts m","start")+T(X(R)-4,Y(R)+12,"lagging (over-excited) →","ts m","end");
+    for(const t of [-1,-0.5,0.5,1]) b+=P(`M${X(t)} ${Y(0)}v4`,"m")+T(X(t),Y(0)+28,t,"ts m");
+    for(const t of [0.5,1]) b+=P(`M${X(0)-4} ${Y(t)}h4`,"m")+T(X(0)-6,Y(t)+4,t,"ts m","end");
+    const arc=(cx,r,a0,a1,cls)=>{let d=""; for(let i=0;i<=80;i++){const a=a0+(a1-a0)*i/80, q=cx+r*Math.cos(a), pp=r*Math.sin(a); if(pp>=0&&pp<=R&&q>=-R&&q<=R) d+=(d?"L":"M")+X(q).toFixed(1)+" "+Y(pp).toFixed(1);} return P(d,cls);};
+    b+=arc(0,p.u,0,Math.PI,"thick2")+arc(-c0,Rf,0,Math.PI/2,"a thick2");
+    b+=P(`M${X(-R)} ${Y(p.Pm)}H${X(R)}`,"dash")+T(X(R)-4,Y(p.Pm)-5,"prime mover","ts","end");
+    const pS=Math.min(R,(R+c0)*Math.tan(p.dm)); b+=P(`M${X(-c0)} ${Y(0)}L${X(-c0+pS/Math.tan(p.dm))} ${Y(pS)}`,"dash a")+T(X(-c0+0.35/Math.tan(p.dm))-6,Y(0.35),"δ_max","ts ta","end");
+    b+=`<circle class="${p.ok?"accf":"dot"}" cx="${X(p.Q)}" cy="${Y(p.P)}" r="6"/>`+T(X(p.Q)+9,Y(p.P)+16,"operating point","ts ta","start");
+    b+=LEG(70,262,[["thick2","stator limit"],["a thick2","field limit"],["dash","prime mover"]],140);
+    return FIG(520,274,b,"Capability chart at the given terminal voltage: the generator may operate inside all limits.");}
+};
+FIGS["generator-droop"]={
+  fig:FIG(520,210,P("M70 20V180H470","m")+T(66,14,"frequency","ts m","start")+T(470,198,"load (% of rating)","ts m","end")+P("M70 40L430 112","a thick2")+P("M70 40L430 160","thick2")+P("M70 100H470","dash")+T(466,94,"common frequency","ts","end")+
+    `<circle class="dot" cx="250" cy="100" r="4.5"/><circle class="accf" cx="370" cy="100" r="5.5"/>`+T(250,122,"less load","ts m")+T(370,122,"more load","ts ta")+
+    T(150,44,"flatter droop","ts ta","start")+T(118,88,"steeper droop","ts","start")+T(76,36,"f₀","ts m","start"),
+    "Each generator follows its droop line; in parallel they settle at one frequency, and each takes the load where its line crosses it."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const fmax=Math.max(...p.G.map(g=>g.f0)), fmin=Math.min(p.f,...p.G.map(g=>g.f0-g.d*p.fN))-0.3;
+    const curves=p.G.map((g,i)=>[x=>g.f0-g.d*p.fN*x/100,i===0?"a thick2":i===1?"thick2":"dash",`${g.n} (${fmt(g.Pr,"W")})`]);
+    return XYPLOT({x:[0,110],y:[fmin,fmax+0.2],xl:"load (% of own rating)",yl:`frequency (Hz) — common f = ${p.f.toFixed(2)} Hz`,yf:z=>z.toFixed(1),curves,hl:[[p.f,""]],pts:p.G.map(g=>[g.P/g.Pr*100,p.f,g.n])},
+      "Droop line of each generator against its own loading; the common frequency line shows where each one operates.");}
+};
+
 /* ---- Motor starting engine & figures ---- */
 function motorStart(v){
   const U=v.U, In=v.P/(SQ3*U*v.eta*v.pf), ILR=v.klr*In, SLR=SQ3*U*ILR;
@@ -4812,7 +4978,8 @@ const CAT_INFO={
   "Grounding & Earthing":"How the system neutral is connected to earth — charging current, grounding resistors, Petersen coils — and earth electrodes with touch and step voltages.",
   "Motor Starting":"Motor-starting studies to IEEE 3002.7: voltage dip, starting methods and acceleration time.",
   "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability, radial feeders and transformer taps.",
-  "Equipment":"Two- and three-winding transformer models, transformer losses, efficiency and ageing, and generator voltage dip when loads are switched on.",
+  "Equipment":"Two- and three-winding transformer models, and transformer losses, efficiency and ageing.",
+  "Generators":"Synchronous generator operating point and capability chart, voltage dip on step loads, and load sharing between generators in parallel.",
   "Energy":"Energy use and running cost, battery runtime, and savings from speed-controlled pumps and fans.",
   "Renewables & EV":"PV string sizing for the inverter voltage window, and the load of electric vehicle charging.",
   "Reference":"Metric prefixes, quantities and units, and the resistor colour code."
@@ -4857,7 +5024,7 @@ const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
 const ICON={"Base":"Ω","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Installation & Cables":"mm²","Protection":"t&gt;",
   "Short-Circuit Calculations":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Load Flow":"P,Q","Equipment":"T","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
+  "Load Flow":"P,Q","Equipment":"T","Generators":"G","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
