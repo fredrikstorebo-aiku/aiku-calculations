@@ -132,6 +132,7 @@ code,kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-s
 /* Formulas */
 .formulas{display:grid;gap:8px}
 .f{font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif;font-size:1.22rem;padding:10px 16px;background:var(--soft);border-left:3px solid var(--accent);border-radius:4px;overflow-x:auto;white-space:nowrap}
+.rt{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-style:normal;padding-right:.05em}
 .f .d{display:block;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:.8rem;color:var(--muted);white-space:normal}
 table{border-collapse:collapse;width:100%;font-size:.93rem}
 td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -3906,6 +3907,20 @@ const SECTIONS = [
 }
 ];
 
+/* ---- Placement: category of each page, category order and page order (overrides the array order above) ---- */
+const SEC_REMOVED={"voltage-drop":"vd-short-cable"};   // merged pages → their replacement
+const SEC_G={"three-phase":"AC Circuits","transformer":"Transformers","lf-tap":"Transformers","cable-size":"Voltage Drop","loop-impedance":"Protection",
+  "energy-cost":"Energy & Renewables","battery":"Energy & Renewables","vfd-savings":"Energy & Renewables","pv-string":"Energy & Renewables","ev-charging":"Energy & Renewables"};
+const CAT_ORDER=["Fundamentals","Capacitors & Inductors","AC Circuits","Cables","Voltage Drop","Load Flow","Short Circuit","Arc Flash","Protection","Motor Starting",
+  "Harmonics & Power Quality","Grounding & Earthing","Transformers","Generators","Drives","Energy & Renewables","Reference"];
+const SEC_ORDER=["vd-short-cable","cable-size","vd-umbilical","vd-transformer","transformer","transformer-2w","transformer-3w","lf-tap","transformer-loading",
+  "generator-capability","generator-step-load","generator-droop","generator-stability","protection-coordination","protection-siprotec5","loop-impedance"];
+(()=>{ const idx=new Map(SECTIONS.map((x,k)=>[x,k]));
+  const keep=SECTIONS.filter(x=>!SEC_REMOVED[x.id]); keep.forEach(x=>{ if(SEC_G[x.id]) x.g=SEC_G[x.id]; });
+  const ci=g=>{ const k=CAT_ORDER.indexOf(g); return k<0?999:k; }, oi=x=>{ const k=SEC_ORDER.indexOf(x.id); return k<0?500+idx.get(x):k; };
+  keep.sort((a,b)=>ci(a.g)-ci(b.g)||oi(a)-oi(b));
+  SECTIONS.splice(0,SECTIONS.length,...keep); })();
+
 
 /* =====================================================================
    STANDARDS — shown under "Explanation" in each section (code, title, how it relates)
@@ -5928,7 +5943,7 @@ FIGS["lf-tap"]={
 const CAT_INFO={
   "Fundamentals":"Ohm's law, resistor networks, voltage dividers and conductor resistance — the building blocks of every other calculation.",
   "Capacitors & Inductors":"Combining capacitors and inductors, stored energy, and the time constants of RC and RL circuits.",
-  "AC Circuits":"Reactance, impedance, active/reactive/apparent power and power factor correction in single-phase AC.",
+  "AC Circuits":"Reactance, impedance, active/reactive/apparent power, power factor correction, and three-phase power.",
   "Three-Phase":"Power in balanced three-phase systems, star and delta connections, and transformer ratios.",
   "Cables":"Voltage drop, cable sizing, current-carrying capacity with derating, short-circuit withstand and automatic disconnection.",
   "Voltage Drop":"Voltage at the load for short cables (exact and approximate), long subsea umbilicals with capacitance, and transformers at any power factor.",
@@ -5942,17 +5957,22 @@ const CAT_INFO={
   "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability, radial feeders and transformer taps.",
   "Transformers":"Two- and three-winding transformer models, and transformer losses, efficiency and ageing.",
   "Generators":"Synchronous generator operating point and capability chart, voltage dip on step loads, and load sharing between generators in parallel.",
-  "Energy":"Energy use and running cost, battery runtime, and savings from speed-controlled pumps and fans.",
-  "Renewables & EV":"PV string sizing for the inverter voltage window, and the load of electric vehicle charging.",
+  "Energy & Renewables":"Energy use and cost, battery runtime and sizing, VFD savings for pumps and fans, PV string sizing and EV charging load.",
   "Reference":"Metric prefixes, quantities and units, and the resistor colour code."
 };
 // Parent sections that group several categories (Overview → parent → category → calculation)
 const PARENTS={
-  "Base":{desc:"The basics: circuit fundamentals, capacitors and inductors, AC circuits, three-phase systems and cable installation and sizing.",
-          cats:["Fundamentals","Capacitors & Inductors","AC Circuits","Three-Phase","Cables"]}
+  "Base":{desc:"The basics: circuit fundamentals, capacitors and inductors, AC and three-phase circuits, and cable installation and sizing.",
+          cats:["Fundamentals","Capacitors & Inductors","AC Circuits","Cables"]},
+  "Power System Studies":{desc:"The studies of a power system design: load flow, short circuit, arc flash, protection coordination, motor starting and power quality.",
+          cats:["Load Flow","Short Circuit","Arc Flash","Protection","Motor Starting","Harmonics & Power Quality"]},
+  "Equipment":{desc:"Sizing and behaviour of the main equipment: transformers, generators and drives.",
+          cats:["Transformers","Generators","Drives"]}
 };
 const short=s=>s.t.startsWith(s.g+" – ")?s.t.slice(s.g.length+3):s.t;
 const parentOf=g=>Object.keys(PARENTS).find(p=>PARENTS[p].cats.includes(g));
+/* Math fonts that are missing on some systems draw √ below the line — draw it in the text font */
+const RT=x=>String(x).replace(/√/g,'<span class="rt">√</span>');
 const parentSlug=p=>p.toLowerCase().replace(/[^a-z0-9]+/g,"-");
 const parentBySlug=slug=>Object.keys(PARENTS).find(p=>parentSlug(p)===slug);
 // Top-level items in display order: parents (with their categories) and stand-alone categories
@@ -5977,7 +5997,7 @@ function matches(s,q){
   const hay=(s.t+" "+s.g+" "+(s.kw||"")+" "+s.intro+" "+strip((s.f||[]).map(f=>f.join(" ")).join(" "))+" "+(STDS[s.id]||[]).map(x=>x[0]).join(" ")).toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w=>hay.includes(w));
 }
-const ID_ALIAS={"short-circuit-calculations":"short-circuit","installation-cables":"cables","equipment":"transformers"};
+const ID_ALIAS={"short-circuit-calculations":"short-circuit","installation-cables":"cables","voltage-drop":"vd-short-cable","energy":"energy-renewables","renewables-ev":"energy-renewables",...SEC_REMOVED};
 function currentId(){ const id=decodeURIComponent((location.hash||"").slice(1).split("?")[0]); return ID_ALIAS[id]||id; }
 function hashParams(){ const q=(location.hash||"").split("?")[1]; return q?new URLSearchParams(q):null; }
 
@@ -5986,9 +6006,9 @@ const SVG_BOLT=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14
 const SVG_GND=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9M4 12h16M7 16.5h10M10 21h4"/></svg>`;
 const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3.5-4 5-3"/></svg>`;
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
-const ICON={"Base":"Ω","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
+const ICON={"Base":"Ω","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
   "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
+  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
@@ -6029,7 +6049,7 @@ navEl.addEventListener("click",e=>{
 const RKEY="elcalc-recent-v1";
 const getRecent=()=>{ try{ return JSON.parse(localStorage.getItem(RKEY)||"[]"); }catch(e){ return []; } };
 function addRecent(id){ try{ const r=[id,...getRecent().filter(x=>x!==id)].slice(0,8); localStorage.setItem(RKEY,JSON.stringify(r)); }catch(e){} }
-const POPULAR=["voltage-drop","cable-size","iec-60909","arc-flash-ieee1584","power-factor","motor-start-voltage","cable-ampacity","harmonic-distortion"];
+const POPULAR=["vd-short-cable","cable-size","iec-60909","arc-flash-ieee1584","power-factor","motor-start-voltage","cable-ampacity","harmonic-distortion"];
 const FEATURED_STD=["IEC 60909-0","IEEE 1584","IEEE 519","IEC 60364-4-41","IEC 60076-7","IEEE 80"];
 const HERO_SVG=`<svg class="heroart" viewBox="0 0 520 400" role="img" aria-label="Single-line diagram with calculated results and a three-phase waveform">
   <defs><pattern id="hgrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" class="hg"/></pattern>
@@ -6078,11 +6098,11 @@ function renderHome(){
   if(q){
     // Searching from the header: show matching sections as detailed cards
     let h=`<div class="page"><p class="crumb"><a href="#home" onclick="qEl.value='';">Overview</a> <span>›</span> Search</p><h1>Search results</h1><p class="lead">${list.length} result${list.length===1?"":"s"} for “${esc(q)}”</p>`;
-    for(const [g,items] of groups(list)) h+=`<h2>${esc(g)}</h2><div class="cards">`+items.map(s=>`<a class="card" href="#${s.id}"><b>${s.t}</b>${s.f?`<div class="cf">${s.f[0][0]}</div>`:""}<div class="cd">${s.intro}</div></a>`).join("")+`</div>`;
+    for(const [g,items] of groups(list)) h+=`<h2>${esc(g)}</h2><div class="cards">`+items.map(s=>`<a class="card" href="#${s.id}"><b>${s.t}</b>${s.f?`<div class="cf">${RT(s.f[0][0])}</div>`:""}<div class="cd">${s.intro}</div></a>`).join("")+`</div>`;
     if(!list.length) h+=`<p>No sections match your search. Try “power”, “cable” or “capacitor”.</p>`;
     mainEl.innerHTML=h+footer()+`</div>`; return;
   }
-  const quick=[["voltage-drop","Voltage drop"],["cable-size","Cable size"],["iec-60909","Short circuit"],["arc-flash-ieee1584","Arc flash"],["motor-start-voltage","Motor starting"],["harmonic-distortion","Harmonics"]].filter(([id])=>vis.some(s=>s.id===id));
+  const quick=[["vd-short-cable","Voltage drop"],["cable-size","Cable size"],["iec-60909","Short circuit"],["arc-flash-ieee1584","Arc flash"],["motor-start-voltage","Motor starting"],["harmonic-distortion","Harmonics"]].filter(([id])=>vis.some(s=>s.id===id));
   let h=`<div class="front">
   <section class="fhero"><div class="fh-text">
     <span class="eyebrow">${nCalc} calculators · ${nStd} standards · IEC &amp; IEEE</span>
@@ -6143,7 +6163,7 @@ const crumbParent=g=>{const p=parentOf(g); return p?`<a href="#${parentSlug(p)}"
 function renderCategory(g){
   const items=visible().filter(s=>s.g===g), cats=catList(), i=cats.indexOf(g), prev=cats[i-1], next=cats[i+1];
   let h=`<div class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(g)}${esc(g)}</p><h1>${esc(g)}</h1><p class="lead">${CAT_INFO[g]||""}</p>`;
-  h+=`<div class="scards">`+items.map(s=>`<a class="scard" href="#${s.id}"><b>${short(s)}</b>${s.f?`<div class="cf">${s.f[0][0]}</div>`:""}<div class="cd">${s.intro}</div><span class="go">Open →</span></a>`).join("")+`</div>`;
+  h+=`<div class="scards">`+items.map(s=>`<a class="scard" href="#${s.id}"><b>${short(s)}</b>${s.f?`<div class="cf">${RT(s.f[0][0])}</div>`:""}<div class="cd">${s.intro}</div><span class="go">Open →</span></a>`).join("")+`</div>`;
   h+=`<div class="pager">${prev?`<a href="#${catSlug(prev)}"><span>← Previous topic</span>${esc(prev)}</a>`:`<a href="#home"><span>←</span>Overview</a>`}${next?`<a class="nx" href="#${catSlug(next)}"><span>Next topic →</span>${esc(next)}</a>`:"<span></span>"}</div>`;
   h+=footer()+`</div>`;
   mainEl.innerHTML=h;
@@ -6233,8 +6253,8 @@ function renderSection(sec){
   const vis=visible().filter(s=>s.g===sec.g), idx=vis.indexOf(sec), prev=vis[idx-1], next=vis[idx+1], F=FIGS[sec.id]||{}, cs=catSlug(sec.g);
   // Fixed structure: description → formulas → variables → diagram → calculator (+ live diagram) → worked example → explanation → standards → notes
   const B=[]; const add=(id,title,html,keep)=>B.push({id,title,html,keep});
-  if(sec.f) add("formulas","Formulas",`<div class="formulas">${sec.f.map(([f,d])=>`<div class="f">${f}${d?`<span class="d">${d}</span>`:""}</div>`).join("")}</div>`);
-  if(sec.vars) add("variables","Variables",`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${s}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`);
+  if(sec.f) add("formulas","Formulas",`<div class="formulas">${sec.f.map(([f,d])=>`<div class="f">${RT(f)}${d?`<span class="d">${d}</span>`:""}</div>`).join("")}</div>`);
+  if(sec.vars) add("variables","Variables",`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${RT(s)}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`);
   if(F.fig) add("diagram","Diagram",F.fig);
   if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}</span><span class="acts"><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
     <div class="cgrid"><div class="cin">${sec.calc.inputs.map(inputHTML).join("")}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
