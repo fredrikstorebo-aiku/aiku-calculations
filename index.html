@@ -81,6 +81,13 @@ nav .grp.cur .gn{color:var(--accent)}
 nav .items{margin:2px 0 6px 12px;padding-left:8px;border-left:1px solid var(--line)}
 nav .items[hidden]{display:none}
 .cin .row[hidden]{display:none}
+.exnote{font-size:.85rem;padding:10px 12px;margin:0 0 12px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.exnote.ok{border-left-color:#2e9e5b;background:color-mix(in srgb,#2e9e5b 8%,transparent)}
+.exnote .btn{font-size:.8rem}
+.exlive{margin-top:14px}.exlive:empty{display:none}
+.exlive-h{font-weight:700;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;color:var(--accent)}
+.exdiff{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.85rem;margin-bottom:10px}.exdiff th,.exdiff td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line,#ddd);vertical-align:top}.exdiff th{font-size:.75rem;opacity:.75;font-weight:600}
+@media print{.exnote .btn{display:none}}
 nav .tools{display:flex;gap:10px;margin:10px 10px 2px;font-size:.78rem}
 nav .tools button{border:0;background:none;padding:0;color:var(--muted);cursor:pointer}
 nav .tools button:hover{color:var(--accent)}
@@ -6174,18 +6181,42 @@ function readInputs(sec, form){
   return v;
 }
 
+/* Compare the calculator with the worked example (which always uses the default inputs) */
+function exState(sec, form, res){
+  const note=$("#exnote"), live=$("#exlive"); if(!note||!live) return;
+  const same=(i,raw)=>{ const d=String(typeof i.def==="function"?i.def():(i.def??"")).trim();
+    if(i.type==="select"||i.type==="list") return raw===d;
+    if(raw===""||d==="") return raw===d;
+    const a=parseNum(raw,i.p!==false), b=parseNum(d,i.p!==false); return a!=null&&b!=null&&Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(b)); };
+  const ch=sec.calc.inputs.filter(i=>{ const row=form.querySelector(`[data-row="${i.k}"]`); return !(row&&row.hidden)&&!same(i,form.elements[i.k].value.trim()); });
+  const setNote=(cls,html)=>{ if(note.dataset.h!==cls+html){ note.className=cls; note.innerHTML=html; note.dataset.h=cls+html; } };
+  if(!ch.length){ setNote("exnote ok","✓ The calculator is set to the inputs of this example, so its results match the text below."); live.innerHTML=""; return; }
+  setNote("exnote",`This example uses the default inputs. You have changed ${ch.length} value${ch.length>1?"s":""}, so the calculator shows your own case — compared with the example below. <button type="button" class="btn" id="exload">Load the example inputs</button>`);
+  if(!note.dataset.bound){ note.dataset.bound=1; note.addEventListener("click",e=>{ if(e.target.id==="exload") $("#resetCalc").click(); }); }
+  let exr=null; try{ const d={}; for(const i of sec.calc.inputs){ const x=String(typeof i.def==="function"?i.def():(i.def??"")).trim();
+      d[i.k]=i.type==="select"?x:i.type==="list"?x.split(/[\s,;]+/).filter(Boolean).map(q=>parseNum(q,true)):(x===""?null:parseNum(x,i.p!==false)); }
+    exr=sec.calc.compute(d); }catch(e){ exr=null; }
+  const dv=i=>{ const d=typeof i.def==="function"?i.def():(i.def??""); if(i.type==="select") return (i.options.find(o=>o[0]===String(d))||[,d])[1]; return d===""?"—":esc(String(d))+(i.unit?" "+esc(typeof i.unit==="function"?i.unit():i.unit):""); };
+  const cv=i=>{ const r=form.elements[i.k].value.trim(); if(i.type==="select") return (i.options.find(o=>o[0]===r)||[,r])[1]; return r===""?"—":esc(r)+(i.unit?" "+esc(typeof i.unit==="function"?i.unit():i.unit):""); };
+  const key=res?res.filter(r=>r.b):[], fr=r=>r?fmt(r.v,r.u,r.e===0?false:undefined):"—";
+  const exv=(r,k)=>{ if(!exr) return null; const same=exr.filter(x=>x.l===r.l); return same.length?same[Math.min(k,same.length-1)]:null; };
+  live.innerHTML=`<div class="exlive-h">Your case</div><table class="exdiff"><tr><th>Changed input</th><th>Example</th><th>Yours</th></tr>${ch.map(i=>`<tr><td>${i.label}</td><td>${dv(i)}</td><td><b>${cv(i)}</b></td></tr>`).join("")}</table>`
+    +(res?(key.length?`<table class="exdiff"><tr><th>Key result</th><th>Example</th><th>Yours</th></tr>${key.map(r=>{ const k=key.filter(x=>x.l===r.l).indexOf(r); return `<tr><td>${r.l}</td><td>${fr(exv(r,k))}</td><td><b>${fr(r)}</b></td></tr>`; }).join("")}</table>`:""):`<p class="small">Your inputs give no result — see the message in the calculator.</p>`);
+}
 function runCalc(sec){
   const form=$("#calc"), out=$("#out");
   const df=$("#dfig"), F=FIGS[sec.id]||{};
+  let res=null;
   try{
-    const v=readInputs(sec,form), res=sec.calc.compute(v);
+    const v=readInputs(sec,form); res=sec.calc.compute(v);
     const fv=r=>fmt(r.v,r.u,r.e===0?false:undefined), big=res.filter(r=>r.b), rest=res.filter(r=>!r.b);
     out.innerHTML=(big.length?`<div class="kpis">${big.map(r=>`<div class="kpi${typeof r.v==="string"&&strip(String(r.v)).length>14?" txt":""}"><span class="l">${r.l}</span><span class="v">${fv(r)}</span></div>`).join("")}</div>`:"")
       +rest.map(r=>`<div class="res"><span class="l">${r.l}</span><span class="v">${fv(r)}</span></div>`).join("");
     const first=big.find(r=>typeof r.v==="number")||res.find(r=>typeof r.v==="number");
     if(first) mbar.innerHTML=`<span class="ml">${first.l}</span><span class="mv">${fv(first)}</span><button type="button" onclick="document.getElementById('cout').scrollIntoView({behavior:'smooth',block:'start'})">All results</button>`;
     if(df&&F.dfig){ try{ df.innerHTML=F.dfig(v,res); }catch(e){ df.innerHTML=""; } }
-  }catch(e){ out.innerHTML=`<div class="err">${e.message}</div>`; if(df) df.innerHTML=""; }
+  }catch(e){ out.innerHTML=`<div class="err">${e.message}</div>`; if(df) df.innerHTML=""; res=null; }
+  exState(sec,form,res);
 }
 
 function renderSection(sec){
@@ -6198,7 +6229,7 @@ function renderSection(sec){
   if(F.fig) add("diagram","Diagram",F.fig);
   if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}</span><span class="acts"><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
     <div class="cgrid"><div class="cin">${sec.calc.inputs.map(inputHTML).join("")}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
-  if(sec.ex) add("example","Worked example",`<div class="ex">${sec.ex}</div>`);
+  if(sec.ex) add("example","Worked example",`${sec.calc?`<div class="exnote" id="exnote"></div>`:""}<div class="ex">${sec.ex}</div>${sec.calc?`<div class="exlive" id="exlive"></div>`:""}`);
   if(sec.text) add("explanation","Explanation",sec.text);
   if(sec.html) add("ref","",sec.html);
   if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
