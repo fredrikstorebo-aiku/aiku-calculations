@@ -806,7 +806,7 @@ const SECTIONS = [
       {k:"n",label:"Conductors in path",type:"select",options:[["1","Single conductor (×1)"],["2","Out and back (×2)"]],def:"1"}
     ],
     compute(v){
-      if(v.A<=0) fail("Cross-section must be greater than zero.");
+      if(v.A<=0) fail("Cross-section must be greater than zero."); if(!(v.L>0)) fail("Length must be greater than zero.");
       const R20=rho(v.m)*v.L/v.A*(+v.n), RT=R20*(1+alpha(v.m)*(v.T-20));
       return [...(v.T!==20?[{l:"Resistance at 20 °C",v:R20,u:"Ω"}]:[]),{l:`Resistance at ${v.T} °C`,v:RT,u:"Ω",b:1},{l:"Resistivity used (20 °C)",v:rho(v.m),u:"Ω·mm²/m",e:0}];
     }
@@ -1125,7 +1125,7 @@ const SECTIONS = [
       {k:"x",label:"Cable reactance x′",unit:"Ω/km",p:false,def:0.08}
     ],
     compute(v){
-      pfCheck(v.pf); if(v.A<=0) fail("Cross-section must be greater than zero.");
+      pfCheck(v.pf); if(v.A<=0) fail("Cross-section must be greater than zero."); if(!(v.U>0&&v.L>0&&v.I>0)) fail("Voltage, length and current must be greater than zero.");
       const du=vdrop(v,v.A), Rc=rhoT(v.m,v.th)*v.L/v.A;
       const loss=(v.sys==="3"?3:2)*v.I*v.I*Rc;
       return [{l:"Voltage drop ΔU",v:du,u:"V",b:1},{l:"Voltage drop",v:du/v.U*100,u:"%",e:0,b:1},{l:"Voltage at load",v:v.U-du,u:"V"},{l:"Resistance per conductor",v:Rc,u:"Ω"},{l:"Power lost in cable",v:loss,u:"W"}];
@@ -1244,6 +1244,7 @@ const SECTIONS = [
     ],
     compute(v){
       const [ti,tf]=v.ins.split("-").map(Number), k=adiabaticK(v.m,ti,tf), I2t=v.i2t>0?v.i2t:v.I*v.I*v.t;
+      if(!(v.i2t>0)&&!(v.I>0&&v.t>0)) fail("Fault current and clearing time must be greater than zero (or enter a let-through I²t).");
       if(!(I2t>0)) fail("Enter a fault current and time, or a let-through I²t.");
       if(!(v.i2t>0)&&v.t>5) fail("The adiabatic method is valid up to 5 s.");
       const Smin=Math.sqrt(I2t)/k, std=STD_SIZES.find(x=>x>=Smin-1e-9), ok=k*k*v.S*v.S>=I2t;
@@ -1693,7 +1694,7 @@ const SECTIONS = [
       {k:"rx",label:"R/X ratio",p:false,def:0.15,hint:"Typically 0.1–0.3 for distribution transformers"}
     ],
     compute(v){
-      if(v.uk<=0) fail("u<sub>kr</sub> must be greater than zero.");
+      if(v.uk<=0) fail("u<sub>kr</sub> must be greater than zero."); if(!(v.S>0&&v.U>0)) fail("Rating and voltage must be greater than zero.");
       const Ir=v.S/(SQ3*v.U), Ik=Ir*100/v.uk, kap=1.02+0.98*Math.exp(-3*v.rx);
       return [{l:"Rated current I<sub>rT</sub>",v:Ir,u:"A"},{l:"I″<sub>k3</sub> at terminals",v:Ik,u:"A",b:1},{l:"Peak factor κ",v:kap,u:"",e:0},{l:"Peak current i<sub>p</sub>",v:kap*Math.SQRT2*Ik,u:"A",b:1},{l:"I″<sub>k2</sub> (line-to-line)",v:Ik*SQ3/2,u:"A"},{l:"Short-circuit power S″<sub>k</sub>",v:SQ3*v.U*Ik,u:"VA"}];
     }
@@ -1846,6 +1847,10 @@ const SECTIONS = [
     compute(v){
       pfCheck(v.pf,"Rated power factor");
       if(v.n<1) fail("At least one generator is needed.");
+      if(!(v.U>0&&v.f>0&&v.S>0)) fail("Voltage, frequency and rating must be greater than zero.");
+      if(!(v.Ts>0&&v.Tt>0)) fail("The time constants T″<sub>d</sub> and T′<sub>d</sub> must be greater than zero.");
+      if(v.Tdc!=null&&!(v.Tdc>0)) fail("T<sub>dc</sub> must be greater than zero — or leave it empty to calculate it.");
+      if(v.SM>0&&!(v.TM>0&&v.lr>0)) fail("With running motors, enter a positive I<sub>LR</sub>/I<sub>rM</sub> and motor time constant.");
       if(v.xs<=0||v.xt<v.xs) fail("Check reactances: X″<sub>d</sub> must be > 0 and X′<sub>d</sub> ≥ X″<sub>d</sub>.");
       if(v.ra<=0&&v.Tdc==null) fail("Enter R<sub>a</sub> > 0 or a value for T<sub>dc</sub>.");
       const w=PI2*v.f, i0=+v.pre, s=Math.sin(Math.acos(v.pf)), cph=v.pf;
@@ -3094,14 +3099,14 @@ const SECTIONS = [
       for(const k of ["U","P","eta","pf","Uc","fsw"]) if(!(v[k]>0)) fail("Enter positive values.");
       const In=v.P/(SQ3*v.U*v.eta*v.pf), Uph=Math.SQRT2*v.U/SQ3, Vd=+v.Vd, use=0.55*Vd;
       let p, lev, dv, fe, rows=[], Udc=null;
-      if(v.topo==="chb"){ const Nmin=Math.ceil(Uph/(0.95*v.Uc));
-        if(v.Nc!=null&&!(Number.isInteger(v.Nc)&&v.Nc>=1&&v.Nc<=20)) fail("Cells per phase must be a whole number from 1 to 20.");
+      if(v.topo==="chb"){ const Nmin=Math.ceil(Uph/(0.95*v.Uc)); if(Nmin>40&&v.Nc==null) fail("More than 40 cells per phase would be needed — check the motor voltage and cell voltage.");
+        if(v.Nc!=null&&!(Number.isInteger(v.Nc)&&v.Nc>=1&&v.Nc<=40)) fail("Cells per phase must be a whole number from 1 to 40.");
         const N=v.Nc??Nmin, Umax=SQ3*N*0.95*v.Uc/Math.SQRT2; p=6*N; lev=2*N+1; dv=v.Uc; fe=2*N*v.fsw;
         rows=[{l:"Cells per phase N",v:v.Nc!=null?`${N} (minimum for ${fmt(v.U,"V")}: ${Nmin})`:`${N} (minimum)`,b:1},
           {l:"Voltage check",v:Umax>=v.U*0.999?`✓ reaches ${fmt(v.U,"V")} at m = ${(v.U/(Umax/0.95)).toFixed(2)}`:`✗ only ${fmt(Umax,"V")} — add cells or raise U<sub>cell</sub>`},
           {l:"Cell voltage vs. 1.7 kV IGBT",v:v.Uc<=1100?"✓ suits 1.7 kV devices":"⚠ above ≈ 1.1 kV — needs 3.3 kV devices or more cells"},
           {l:"Pulse number",v:`${p} (6 × ${N} cells)`},{l:"Cells in total",v:3*N},{l:"Transformer secondaries",v:`${3*N} (${N} phase-shift groups, ${(60/N).toFixed(1)}° apart)`},{l:"Maximum output voltage (line-to-line rms)",v:SQ3*N*0.95*v.Uc/Math.SQRT2,u:"V"}];
-      } else { Udc=v.U*Math.SQRT2*1.05; p=+v.pn;
+      } else { Udc=v.U*Math.SQRT2*1.05; p=+v.pn; if(Udc/(0.55*Vd)>400) fail("Far too many devices would be needed — check the motor voltage.");
         if(v.topo==="npc"){ const ns=Math.ceil(Udc/2/use); lev=3; dv=Udc/2; fe=v.fsw;
           rows=[{l:"DC-link voltage U<sub>dc</sub>",v:Udc,u:"V",b:1},{l:"Voltage per switch position",v:Udc/2,u:"V"},{l:`Devices in series per position (${fmt(Vd,"V")} class)`,v:ns,b:1},{l:"Semiconductor switches in total",v:12*ns}];
         } else { const Usm=use, N=Math.ceil(Udc/Usm); lev=N+1; dv=Udc/N; fe=N*v.fsw;
@@ -3236,7 +3241,7 @@ const SECTIONS = [
       {k:"tgt",label:"Target band",type:"select",options:[["100","Best at 100 % over the load range"],["105","Keep no-load ≤ 105 %, full load as high as possible"]],def:"100"}
     ],
     compute(v){
-      pfCheck(v.pf); if(!(v.S>0&&v.uk>0&&v.Pk>=0&&v.L>=0&&v.step>0&&v.n>=0)) fail("Check the inputs.");
+      pfCheck(v.pf); if(!(v.S>0&&v.uk>0&&v.Pk>=0&&v.L>=0&&v.step>0&&v.n>=0)) fail("Check the inputs."); if(v.uk>50) fail("u<sub>k</sub> above 50 % is not realistic — enter it in percent."); if(!(v.u1>=50&&v.u1<=150)) fail("Enter the primary voltage in percent of rated (50–150 %).");
       const uR=v.Pk/v.S*100; if(uR>=v.uk) fail("Load losses are too high for the given u_k.".replace("u_k","uk"));
       const uX=Math.sqrt(v.uk**2-uR**2), reg=b=>tapReg(b,uR,uX,v.pf), b=v.L/v.S;
       const taps=[]; for(let i=-v.n;i<=v.n;i++) taps.push(i*v.step);
@@ -3486,6 +3491,7 @@ const SECTIONS = [
     ],
     compute(v){
       if(!(v.SG>0&&v.xd>0&&v.crit>0&&v.crit<100)) fail("Enter positive values (dip below 100 %).");
+      if(v.mode==="motor"&&!(v.eff>0&&v.eff<=1&&v.pfm>0&&v.pfm<=1&&v.klr>0&&v.Pm>0)) fail("Motor power, I<sub>LR</sub>/I<sub>n</sub>, efficiency and power factor must be positive (efficiency and power factor at most 1).");
       const S=v.mode==="motor"?v.klr*v.Pm/(v.eff*v.pfm):v.Sl; if(!(S>0)) fail("Enter the load step.");
       const dip=v.xd*S/(v.SG+v.xd*S), d=v.crit/100, Smax=v.SG*d/(v.xd*(1-d));
       const out=[];
@@ -3598,6 +3604,7 @@ const SECTIONS = [
     ],
     compute(v){
       if(!(v.S>0&&v.U>0&&v.xd>0&&v.xds>0&&v.xdt>0)) fail("Rating, voltage and reactances must be greater than zero."); pfCheck(v.pfr);
+      if(v.dmax!=null&&!(v.dmax>0&&v.dmax<=90)) fail("The practical stability limit must be between 0° and 90°.");
       const xq=v.xq>0?v.xq:v.xd, u=(v.Ut||100)/100, P=v.P/v.S, Q=v.Q/v.S, Ir=v.S/(SQ3*v.U);
       const emf=(P,Q)=>{ const Ir_=P/u, Ii=-Q/u, EQr=u-xq*Ii, EQi=xq*Ir_, d=Math.atan2(EQi,EQr), I=Math.hypot(Ir_,Ii), ph=Math.atan2(Q,P);
         return {E:Math.hypot(EQr,EQi)+(v.xd-xq)*I*Math.sin(d+ph), d, I}; };
@@ -6209,12 +6216,14 @@ function runCalc(sec){
   let res=null;
   try{
     const v=readInputs(sec,form); res=sec.calc.compute(v);
+    // Safety net: never show NaN/Infinity — a value that is not defined for these inputs is shown as "—"
+    res.forEach(r=>{ if(typeof r.v==="number"&&!isFinite(r.v)){ r.v="— (not defined for these inputs)"; r.u=""; } });
     const fv=r=>fmt(r.v,r.u,r.e===0?false:undefined), big=res.filter(r=>r.b), rest=res.filter(r=>!r.b);
     out.innerHTML=(big.length?`<div class="kpis">${big.map(r=>`<div class="kpi${typeof r.v==="string"&&strip(String(r.v)).length>14?" txt":""}"><span class="l">${r.l}</span><span class="v">${fv(r)}</span></div>`).join("")}</div>`:"")
       +rest.map(r=>`<div class="res"><span class="l">${r.l}</span><span class="v">${fv(r)}</span></div>`).join("");
     const first=big.find(r=>typeof r.v==="number")||res.find(r=>typeof r.v==="number");
     if(first) mbar.innerHTML=`<span class="ml">${first.l}</span><span class="mv">${fv(first)}</span><button type="button" onclick="document.getElementById('cout').scrollIntoView({behavior:'smooth',block:'start'})">All results</button>`;
-    if(df&&F.dfig){ try{ df.innerHTML=F.dfig(v,res); }catch(e){ df.innerHTML=""; } }
+    if(df&&F.dfig){ try{ const g=F.dfig(v,res)||""; df.innerHTML=/NaN|Infinity/.test(g.replace(/isFinite/g,""))?`<p class="small">The live diagram is not available for these inputs.</p>`:g; }catch(e){ df.innerHTML=""; } }
   }catch(e){ out.innerHTML=`<div class="err">${e.message}</div>`; if(df) df.innerHTML=""; res=null; }
   exState(sec,form,res);
 }
