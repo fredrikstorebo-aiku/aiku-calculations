@@ -80,7 +80,11 @@ nav .grp.open .chev{transform:rotate(90deg)}
 nav .grp.cur .gn{color:var(--accent)}
 nav .items{margin:2px 0 6px 12px;padding-left:8px;border-left:1px solid var(--line)}
 nav .items[hidden]{display:none}
-.cin .row[hidden]{display:none}
+.cin .row[hidden],.cin .row.gc,.cgrp[hidden]{display:none}
+.cgrp{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 8px;padding:7px 0 6px;background:none;border:0;border-bottom:2px solid var(--accent);color:var(--accent);font:700 .74rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;text-align:left}
+.cin .cgrp:first-child{margin-top:0}
+.cgrp i{font-style:normal;transition:transform .15s}.cgrp[aria-expanded="false"] i{transform:rotate(-90deg)}.cgrp[aria-expanded="false"]{opacity:.75}
+@media print{.cgrp i{display:none}.cin .row.gc{display:grid}}
 .exnote{font-size:.85rem;padding:10px 12px;margin:0 0 12px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .exnote.ok{border-left-color:#2e9e5b;background:color-mix(in srgb,#2e9e5b 8%,transparent)}
 .exnote .btn{font-size:.8rem}
@@ -1492,20 +1496,20 @@ const SECTIONS = [
   calc:{
     hint:"R1 = downstream relay, nearest the fault. Leave a 50 stage's pickup empty to switch it off. The maximum fault current is the largest current both relays see (fault at R1); the minimum is the smallest fault R1 must clear (far end of its zone).",
     inputs:[
-      {k:"cd",label:"R1 · 51 curve",type:"select",options:RELAY_OPTS,def:"SI"},
-      {k:"isd",label:"R1 · 51 pickup I<sub>p</sub>",unit:"A",def:200},
-      {k:"td",label:"R1 · 51 TMS / TD",p:false,def:0.1},
-      {k:"d1",label:"R1 · 50-1 pickup I&gt;",unit:"A",opt:1,def:"1.2k",hint:"Empty = off"},
-      {k:"dt1",label:"R1 · 50-1 delay T&gt;",unit:"s",p:false,def:0.1},
-      {k:"d2",label:"R1 · 50-2 pickup I&gt;&gt;",unit:"A",opt:1,def:"2.5k",hint:"Empty = off"},
-      {k:"dt2",label:"R1 · 50-2 delay T&gt;&gt;",unit:"s",p:false,def:0,hint:"0 = instantaneous"},
-      {k:"cu",label:"R2 · 51 curve",type:"select",options:RELAY_OPTS,def:"SI"},
-      {k:"isu",label:"R2 · 51 pickup I<sub>p</sub>",unit:"A",def:400},
-      {k:"tu",label:"R2 · 51 TMS / TD",p:false,def:0.2},
-      {k:"u1",label:"R2 · 50-1 pickup I&gt;",unit:"A",opt:1,def:"2k",hint:"Empty = off"},
-      {k:"ut1",label:"R2 · 50-1 delay T&gt;",unit:"s",p:false,def:0.4},
-      {k:"u2",label:"R2 · 50-2 pickup I&gt;&gt;",unit:"A",opt:1,def:"6k",hint:"Must be above the maximum fault at R1, or delayed"},
-      {k:"ut2",label:"R2 · 50-2 delay T&gt;&gt;",unit:"s",p:false,def:0},
+      {k:"cd",label:"51 curve",type:"select",options:RELAY_OPTS,def:"SI"},
+      {k:"isd",label:"51 pickup I<sub>p</sub>",unit:"A",def:200},
+      {k:"td",label:"51 TMS / TD",p:false,def:0.1},
+      {k:"d1",label:"50-1 pickup I&gt;",unit:"A",opt:1,def:"1.2k",hint:"Empty = off"},
+      {k:"dt1",label:"50-1 delay T&gt;",unit:"s",p:false,def:0.1},
+      {k:"d2",label:"50-2 pickup I&gt;&gt;",unit:"A",opt:1,def:"2.5k",hint:"Empty = off"},
+      {k:"dt2",label:"50-2 delay T&gt;&gt;",unit:"s",p:false,def:0,hint:"0 = instantaneous"},
+      {k:"cu",label:"51 curve",type:"select",options:RELAY_OPTS,def:"SI"},
+      {k:"isu",label:"51 pickup I<sub>p</sub>",unit:"A",def:400},
+      {k:"tu",label:"51 TMS / TD",p:false,def:0.2},
+      {k:"u1",label:"50-1 pickup I&gt;",unit:"A",opt:1,def:"2k",hint:"Empty = off"},
+      {k:"ut1",label:"50-1 delay T&gt;",unit:"s",p:false,def:0.4},
+      {k:"u2",label:"50-2 pickup I&gt;&gt;",unit:"A",opt:1,def:"6k",hint:"Must be above the maximum fault at R1, or delayed"},
+      {k:"ut2",label:"50-2 delay T&gt;&gt;",unit:"s",p:false,def:0},
       {k:"I",label:"Maximum fault current at R1",unit:"A",def:"4k",hint:"Three-phase fault at R1's location, maximum generation"},
       {k:"Imin",label:"Minimum fault current",unit:"A",opt:1,def:900,hint:"Smallest fault at the far end of R1's zone (e.g. line-to-line or earth fault, minimum generation). Empty = not checked"},
       {k:"mg",label:"Required grading margin",unit:"s",p:false,def:0.3}
@@ -1578,40 +1582,40 @@ const SECTIONS = [
       {k:"I",label:"Maximum fault current at R1",unit:"A",def:"4k",hint:"Primary, three-phase, maximum generation"},
       {k:"Imin",label:"Minimum fault current",unit:"A",opt:1,def:900,hint:"Primary, far end of R1's zone. Empty = not checked"},
       {k:"mg",label:"Required grading margin",unit:"s",p:false,def:0.3},
-      {k:"R1ct",label:"R1 · CT: Rated primary current",unit:"A",def:400,hint:"Downstream feeder"},
-      {k:"R1sn",label:"R1 · CT: Rated secondary current",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
-      {k:"R1alf",label:"R1 · CT accuracy limit factor ALF",p:false,def:20,hint:"e.g. 20 for 5P20"},
-      {k:"R1va",label:"R1 · CT rated burden",unit:"VA",p:false,def:10},
-      {k:"R1rct",label:"R1 · CT internal resistance R<sub>ct</sub>",unit:"Ω",p:false,def:2},
-      {k:"R1rb",label:"R1 · Connected burden R<sub>b</sub>",unit:"Ω",p:false,def:0.75,hint:"Leads (both ways) + relay input"},
-      {k:"R1cv",label:"R1 · Inverse-T 1:Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
-      {k:"R1ip",label:"R1 · Inverse-T 1:Threshold",unit:"A sec",p:false,def:0.5},
-      {k:"R1tm",label:"R1 · Inverse-T 1:Time dial",p:false,def:0.1},
-      {k:"R1ad",label:"R1 · Inverse-T 1:Additional time delay",unit:"s",p:false,def:0},
-      {k:"R1mt",label:"R1 · Inverse-T 1:Min. time of the curve",unit:"s",p:false,def:0,hint:"0–1 s; 0 = no effect"},
-      {k:"R1rs",label:"R1 · Inverse-T 1:Reset",type:"select",options:[["disk emulation","disk emulation"],["instantaneous","instantaneous"]],def:"disk emulation"},
-      {k:"R1ir",label:"R1 · Blk. w. inrush curr. detect.",type:"select",options:[["no","no"],["Inverse-T 1 + Definite-T 1","yes for Inverse-T 1 and Definite-T 1"],["all","yes for all stages"]],def:"no",hint:"Needs the central function Inrush-current detection"},
-      {k:"R1d1",label:"R1 · Definite-T 1:Threshold",unit:"A sec",p:false,opt:1,def:3,hint:"Empty = stage off"},
-      {k:"R1t1",label:"R1 · Definite-T 1:Operate delay",unit:"s",p:false,def:0.1},
-      {k:"R1d2",label:"R1 · Definite-T 2:Threshold",unit:"A sec",p:false,opt:1,def:6.25,hint:"Empty = stage off"},
-      {k:"R1t2",label:"R1 · Definite-T 2:Operate delay",unit:"s",p:false,def:0},
-      {k:"R2ct",label:"R2 · CT: Rated primary current",unit:"A",def:800,hint:"Upstream incomer"},
-      {k:"R2sn",label:"R2 · CT: Rated secondary current",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
-      {k:"R2alf",label:"R2 · CT accuracy limit factor ALF",p:false,def:20,hint:"e.g. 20 for 5P20"},
-      {k:"R2va",label:"R2 · CT rated burden",unit:"VA",p:false,def:10},
-      {k:"R2rct",label:"R2 · CT internal resistance R<sub>ct</sub>",unit:"Ω",p:false,def:2},
-      {k:"R2rb",label:"R2 · Connected burden R<sub>b</sub>",unit:"Ω",p:false,def:0.75,hint:"Leads (both ways) + relay input"},
-      {k:"R2cv",label:"R2 · Inverse-T 1:Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
-      {k:"R2ip",label:"R2 · Inverse-T 1:Threshold",unit:"A sec",p:false,def:0.5},
-      {k:"R2tm",label:"R2 · Inverse-T 1:Time dial",p:false,def:0.2},
-      {k:"R2ad",label:"R2 · Inverse-T 1:Additional time delay",unit:"s",p:false,def:0},
-      {k:"R2mt",label:"R2 · Inverse-T 1:Min. time of the curve",unit:"s",p:false,def:0,hint:"0–1 s; 0 = no effect"},
-      {k:"R2rs",label:"R2 · Inverse-T 1:Reset",type:"select",options:[["disk emulation","disk emulation"],["instantaneous","instantaneous"]],def:"disk emulation"},
-      {k:"R2ir",label:"R2 · Blk. w. inrush curr. detect.",type:"select",options:[["no","no"],["Inverse-T 1 + Definite-T 1","yes for Inverse-T 1 and Definite-T 1"],["all","yes for all stages"]],def:"no",hint:"Needs the central function Inrush-current detection"},
-      {k:"R2d1",label:"R2 · Definite-T 1:Threshold",unit:"A sec",p:false,opt:1,def:2.5,hint:"Empty = stage off"},
-      {k:"R2t1",label:"R2 · Definite-T 1:Operate delay",unit:"s",p:false,def:0.4},
-      {k:"R2d2",label:"R2 · Definite-T 2:Threshold",unit:"A sec",p:false,opt:1,def:7.5,hint:"Empty = stage off"},
-      {k:"R2t2",label:"R2 · Definite-T 2:Operate delay",unit:"s",p:false,def:0}
+      {k:"R1ct",label:"Rated primary current",unit:"A",def:400},
+      {k:"R1sn",label:"Rated secondary current",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
+      {k:"R1alf",label:"Accuracy limit factor ALF",p:false,def:20,hint:"e.g. 20 for 5P20"},
+      {k:"R1va",label:"Rated burden",unit:"VA",p:false,def:10},
+      {k:"R1rct",label:"Internal resistance R<sub>ct</sub>",unit:"Ω",p:false,def:2},
+      {k:"R1rb",label:"Connected burden R<sub>b</sub>",unit:"Ω",p:false,def:0.75,hint:"Leads (both ways) + relay input"},
+      {k:"R1cv",label:"Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
+      {k:"R1ip",label:"Threshold",unit:"A sec",p:false,def:0.5},
+      {k:"R1tm",label:"Time dial",p:false,def:0.1},
+      {k:"R1ad",label:"Additional time delay",unit:"s",p:false,def:0},
+      {k:"R1mt",label:"Min. time of the curve",unit:"s",p:false,def:0,hint:"0–1 s; 0 = no effect"},
+      {k:"R1rs",label:"Reset",type:"select",options:[["disk emulation","disk emulation"],["instantaneous","instantaneous"]],def:"disk emulation"},
+      {k:"R1ir",label:"Blk. w. inrush curr. detect. (stages)",type:"select",options:[["no","no"],["Inverse-T 1 + Definite-T 1","yes for Inverse-T 1 and Definite-T 1"],["all","yes for all stages"]],def:"no",hint:"Needs the central function Inrush-current detection"},
+      {k:"R1d1",label:"Definite-T 1:Threshold",unit:"A sec",p:false,opt:1,def:3,hint:"Empty = stage off"},
+      {k:"R1t1",label:"Definite-T 1:Operate delay",unit:"s",p:false,def:0.1},
+      {k:"R1d2",label:"Definite-T 2:Threshold",unit:"A sec",p:false,opt:1,def:6.25,hint:"Empty = stage off"},
+      {k:"R1t2",label:"Definite-T 2:Operate delay",unit:"s",p:false,def:0},
+      {k:"R2ct",label:"Rated primary current",unit:"A",def:800},
+      {k:"R2sn",label:"Rated secondary current",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
+      {k:"R2alf",label:"Accuracy limit factor ALF",p:false,def:20,hint:"e.g. 20 for 5P20"},
+      {k:"R2va",label:"Rated burden",unit:"VA",p:false,def:10},
+      {k:"R2rct",label:"Internal resistance R<sub>ct</sub>",unit:"Ω",p:false,def:2},
+      {k:"R2rb",label:"Connected burden R<sub>b</sub>",unit:"Ω",p:false,def:0.75,hint:"Leads (both ways) + relay input"},
+      {k:"R2cv",label:"Type of character. curve",type:"select",options:SIP_CURVES,def:"SI"},
+      {k:"R2ip",label:"Threshold",unit:"A sec",p:false,def:0.5},
+      {k:"R2tm",label:"Time dial",p:false,def:0.2},
+      {k:"R2ad",label:"Additional time delay",unit:"s",p:false,def:0},
+      {k:"R2mt",label:"Min. time of the curve",unit:"s",p:false,def:0,hint:"0–1 s; 0 = no effect"},
+      {k:"R2rs",label:"Reset",type:"select",options:[["disk emulation","disk emulation"],["instantaneous","instantaneous"]],def:"disk emulation"},
+      {k:"R2ir",label:"Blk. w. inrush curr. detect. (stages)",type:"select",options:[["no","no"],["Inverse-T 1 + Definite-T 1","yes for Inverse-T 1 and Definite-T 1"],["all","yes for all stages"]],def:"no",hint:"Needs the central function Inrush-current detection"},
+      {k:"R2d1",label:"Definite-T 1:Threshold",unit:"A sec",p:false,opt:1,def:2.5,hint:"Empty = stage off"},
+      {k:"R2t1",label:"Definite-T 1:Operate delay",unit:"s",p:false,def:0.4},
+      {k:"R2d2",label:"Definite-T 2:Threshold",unit:"A sec",p:false,opt:1,def:7.5,hint:"Empty = stage off"},
+      {k:"R2t2",label:"Definite-T 2:Operate delay",unit:"s",p:false,def:0}
     ],
     compute(v){
       const warn=[];
@@ -4395,9 +4399,9 @@ const SECTIONS = [
       {k:"UN",label:"Rated voltage U<sub>N</sub>",unit:"V",def:"690"},
       {k:"Pl",label:"Total active load",unit:"W",def:"3M"},
       {k:"Ql",label:"Total reactive load",unit:"var",def:"2M"},
-      {k:"P1",label:"G1 rating P<sub>r</sub>",unit:"W",def:"2M"},{k:"d1",label:"G1 speed droop",unit:"%",p:false,def:4},{k:"f1",label:"G1 no-load frequency",unit:"Hz",p:false,def:52},{k:"Q1",label:"G1 reactive rating Q<sub>r</sub>",unit:"var",def:"1.5M"},{k:"q1",label:"G1 voltage droop",unit:"%",p:false,def:4},{k:"u1",label:"G1 no-load voltage",unit:"V",def:"717.6"},
-      {k:"P2",label:"G2 rating P<sub>r</sub>",unit:"W",def:"1M"},{k:"d2",label:"G2 speed droop",unit:"%",p:false,def:4},{k:"f2",label:"G2 no-load frequency",unit:"Hz",p:false,def:52},{k:"Q2",label:"G2 reactive rating Q<sub>r</sub>",unit:"var",def:"750k"},{k:"q2",label:"G2 voltage droop",unit:"%",p:false,def:4},{k:"u2",label:"G2 no-load voltage",unit:"V",def:"717.6"},
-      {k:"P3",label:"G3 rating P<sub>r</sub>",unit:"W",opt:1,def:""},{k:"d3",label:"G3 speed droop",unit:"%",p:false,def:4},{k:"f3",label:"G3 no-load frequency",unit:"Hz",p:false,def:52},{k:"Q3",label:"G3 reactive rating Q<sub>r</sub>",unit:"var",opt:1,def:""},{k:"q3",label:"G3 voltage droop",unit:"%",p:false,def:4},{k:"u3",label:"G3 no-load voltage",unit:"V",def:"717.6"}
+      {k:"P1",label:"rating P<sub>r</sub>",unit:"W",def:"2M"},{k:"d1",label:"speed droop",unit:"%",p:false,def:4},{k:"f1",label:"no-load frequency",unit:"Hz",p:false,def:52},{k:"Q1",label:"reactive rating Q<sub>r</sub>",unit:"var",def:"1.5M"},{k:"q1",label:"voltage droop",unit:"%",p:false,def:4},{k:"u1",label:"no-load voltage",unit:"V",def:"717.6"},
+      {k:"P2",label:"rating P<sub>r</sub>",unit:"W",def:"1M"},{k:"d2",label:"speed droop",unit:"%",p:false,def:4},{k:"f2",label:"no-load frequency",unit:"Hz",p:false,def:52},{k:"Q2",label:"reactive rating Q<sub>r</sub>",unit:"var",def:"750k"},{k:"q2",label:"voltage droop",unit:"%",p:false,def:4},{k:"u2",label:"no-load voltage",unit:"V",def:"717.6"},
+      {k:"P3",label:"rating P<sub>r</sub>",unit:"W",opt:1,def:""},{k:"d3",label:"speed droop",unit:"%",p:false,def:4},{k:"f3",label:"no-load frequency",unit:"Hz",p:false,def:52},{k:"Q3",label:"reactive rating Q<sub>r</sub>",unit:"var",opt:1,def:""},{k:"q3",label:"voltage droop",unit:"%",p:false,def:4},{k:"u3",label:"no-load voltage",unit:"V",def:"717.6"}
     ],
     compute(v){
       if(!(v.fN>0&&v.UN>0)) fail("Enter the rated frequency and voltage.");
@@ -4643,6 +4647,8 @@ const SECTIONS = [
 }
 ];
 
+/* ---- Input groups of the longer calculators: first input key → group title ---- */
+const INPUT_GROUPS={"protection-siprotec5":{"I":"Fault currents & grading","R1ct":"R1 feeder · current transformer","R1cv":"R1 feeder · Inverse-T 1 (51)","R1d1":"R1 feeder · Definite-T 1 and 2 (50)","R2ct":"R2 incomer · current transformer","R2cv":"R2 incomer · Inverse-T 1 (51)","R2d1":"R2 incomer · Definite-T 1 and 2 (50)"},"protection-coordination":{"cd":"R1 · downstream relay","cu":"R2 · upstream relay","I":"Fault currents & grading"},"generator-droop":{"fN":"System & load","P1":"Generator G1","P2":"Generator G2","P3":"Generator G3"},"iec-61363":{"U":"Generators","xs":"Reactances & resistance","Ts":"Time constants & excitation","SM":"Motor contribution","t":"Time & fault location"},"motor-equivalent-circuit":{"PN":"Nameplate data","Rs":"Equivalent circuit (per phase)","Pfw":"Losses & assumptions","J":"Load & inertia"},"transformer-3w":{"SH":"Ratings","base":"Short-circuit voltages & losses","Sk":"Network & loads"},"motor-start-voltage":{"U":"Motor & system","Sk":"Supply network & transformer","L":"Cable","u0":"Operating condition"},"iec-60909":{"U":"System","Sk":"Network feeder","ST":"Transformer","L":"Cable","SM":"Motors"},"sc-unbalanced":{"U":"System","Sk":"Network","ST":"Transformer","L":"Cable","RN":"Neutral earthing"},"cable-selection":{"U":"Load & protective device","meth":"Installation","L":"Voltage drop","Ze":"Fault conditions"},"transformer-differential":{"S":"Transformer","CT1":"CTs, tap changer & errors","Id":"Relay settings","Ikt":"Through-fault & inrush"},"per-unit":{"Sb":"Base values","Sk":"Network","ST":"Transformer","Rc":"Cable & voltage factor","zo":"Base conversion"},"generator-capability":{"S":"Generator data","P":"Operating point","Pm":"Limits"},"pv-string":{"Voc":"Module data","tmin":"Site temperatures","Umax":"Inverter","N":"Your design"},"earthing-system":{"rho":"Soil & electrode","Ig":"Fault","rs":"Surface layer & person"},"transformer-2w":{"S":"Transformer data","Sk":"Network & load"},"transformer-loading":{"S":"Transformer data","K":"Load","ta":"Thermal model (IEC 60076-7)","price":"Cost"},"generator-stability":{"Sn":"Generator data","tol":"Criterion & load"},"frequency-converter":{"fe":"Supply","P":"Motor","ei":"Drive & DC link","Uch":"Braking"},"lv-drive":{"U":"Motor & duty","l":"Motor cable","ins":"Motor insulation"},"vd-short-cable":{"sys":"System & load","L":"Cable","lim":"Limit"},"ct-sizing":{"Ipn":"Current transformer","L":"Leads & relay","Ik":"Fault & requirement"},"loop-impedance":{"U0":"Supply","L":"Cable","dev":"Protective device"},"breaker-rating":{"std":"Fault duty","Icu":"Breaker ratings"},"arc-flash-ieee1584":{"V":"System & equipment","T":"Arc duration","H":"Enclosure"},"inverter":{"topo":"Inverter","I":"Load","Ur":"Design check"},"mv-drive":{"topo":"Topology","U":"Motor","pn":"Converter design"},"cable-ampacity":{"I0":"Cable & installation","IB":"Protection"},"cable-size":{"sys":"System & load","pct":"Limit & cable"},"vd-umbilical":{"Us":"Supply","len":"Cable","P":"Load"},"vd-transformer":{"S":"Transformer","U1":"Operating condition"},"earth-fault-protection":{"ea":"System earthing","meas":"Relay"},"selectivity":{"pair":"Devices","Ik":"Fault"},"voltage-sag":{"U":"Source","r":"Feeder & fault","V":"Equipment"},"lf-tap":{"S":"Transformer & load","u1":"Tap changer"},"generator-step-load":{"SG":"Generator","mode":"Load step","crit":"Limit"},"battery-sizing":{"A":"Duty cycle","Tc":"Correction factors","Un":"DC system voltage"}};
 /* ---- Placement: category of each page, category order and page order (overrides the array order above) ---- */
 const SEC_REMOVED={"voltage-drop":"vd-short-cable"};   // merged pages → their replacement
 const SEC_G={"three-phase":"AC Circuits","transformer":"Transformers","lf-tap":"Transformers","cable-size":"Voltage Drop","loop-impedance":"Protection",
@@ -7110,12 +7116,26 @@ function inputHTML(i){
 function applyShow(sec, form){
   const raw={}; for(const i of sec.calc.inputs) raw[i.k]=form.elements[i.k].value.trim();
   for(const i of sec.calc.inputs) if(i.show){ const row=form.querySelector(`[data-row="${i.k}"]`); if(row) row.hidden=!i.show(raw); }
+  form.querySelectorAll(".cgrp").forEach(b=>{ b.hidden=![...form.querySelectorAll(`[data-gi="${b.dataset.gh}"]`)].some(r=>!r.hidden); });
+}
+function inputsHTML(sec){
+  const G=INPUT_GROUPS[sec.id]; if(!G) return sec.calc.inputs.map(inputHTML).join("");
+  let h="", gi=-1;
+  for(const i of sec.calc.inputs){ if(G[i.k]){ gi++; h+=`<button type="button" class="cgrp" data-gh="${gi}" aria-expanded="true"><span>${G[i.k]}</span><i>▾</i></button>`; }
+    h+=inputHTML(i).replace('<div class="row"',`<div class="row" data-gi="${Math.max(gi,0)}"`); }
+  return h;
+}
+/* Full name of an input, with its group, for messages and comparisons */
+function inputName(sec,i){ const G=INPUT_GROUPS[sec.id]; let g=""; if(G) for(const x of sec.calc.inputs){ if(G[x.k]) g=G[x.k]; if(x===i) break; } return (g?g+" › ":"")+strip(i.label).trim(); }
+function bindGroups(form){
+  form.querySelectorAll(".cgrp").forEach(b=>b.onclick=()=>{ const open=b.getAttribute("aria-expanded")!=="true"; b.setAttribute("aria-expanded",open);
+    form.querySelectorAll(`[data-gi="${b.dataset.gh}"]`).forEach(r=>r.classList.toggle("gc",!open)); });
 }
 function readInputs(sec, form){
   const v={};
   applyShow(sec, form);
   for(const i of sec.calc.inputs){
-    const raw=form.elements[i.k].value.trim(), name=strip(i.label).trim();
+    const raw=form.elements[i.k].value.trim(), name=inputName(sec,i);
     if(i.show&&form.querySelector(`[data-row="${i.k}"]`)?.hidden){ v[i.k]=i.type==="select"?raw:(raw===""?null:(i.type==="list"?null:parseNum(raw,i.p!==false))); continue; }
     if(i.type==="select"){ v[i.k]=raw; continue; }
     if(i.type==="list"){
@@ -7151,7 +7171,7 @@ function exState(sec, form, res){
   const cv=i=>{ const r=form.elements[i.k].value.trim(); if(i.type==="select") return (i.options.find(o=>o[0]===r)||[,r])[1]; return r===""?"—":esc(r)+(i.unit?" "+esc(typeof i.unit==="function"?i.unit():i.unit):""); };
   const key=res?res.filter(r=>r.b):[], fr=r=>r?fmt(r.v,r.u,r.e===0?false:undefined):"—";
   const exv=(r,k)=>{ if(!exr) return null; const same=exr.filter(x=>x.l===r.l); return same.length?same[Math.min(k,same.length-1)]:null; };
-  live.innerHTML=`<div class="exlive-h">Your case</div><table class="exdiff"><tr><th>Changed input</th><th>Example</th><th>Yours</th></tr>${ch.map(i=>`<tr><td>${i.label}</td><td>${dv(i)}</td><td><b>${cv(i)}</b></td></tr>`).join("")}</table>`
+  live.innerHTML=`<div class="exlive-h">Your case</div><table class="exdiff"><tr><th>Changed input</th><th>Example</th><th>Yours</th></tr>${ch.map(i=>`<tr><td>${esc(inputName(sec,i))}</td><td>${dv(i)}</td><td><b>${cv(i)}</b></td></tr>`).join("")}</table>`
     +(res?(key.length?`<table class="exdiff"><tr><th>Key result</th><th>Example</th><th>Yours</th></tr>${key.map(r=>{ const k=key.filter(x=>x.l===r.l).indexOf(r); return `<tr><td>${r.l}</td><td>${fr(exv(r,k))}</td><td><b>${fr(r)}</b></td></tr>`; }).join("")}</table>`:""):`<p class="small">Your inputs give no result — see the message in the calculator.</p>`);
 }
 function runCalc(sec){
@@ -7181,7 +7201,7 @@ function renderSection(sec){
   if(sec.vars) add("variables","Variables",`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${RT(s)}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`);
   if(F.fig) add("diagram","Diagram",F.fig);
   if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}</span><span class="acts"><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
-    <div class="cgrid"><div class="cin">${sec.calc.inputs.map(inputHTML).join("")}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
+    <div class="cgrid"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
   if(sec.ex) add("example","Worked example",`${sec.calc?`<div class="exnote" id="exnote"></div>`:""}<div class="ex">${sec.ex}</div>${sec.calc?`<div class="exlive" id="exlive"></div>`:""}`);
   if(sec.text) add("explanation","Explanation",sec.text);
   if(sec.html) add("ref","",sec.html);
@@ -7206,6 +7226,7 @@ function renderSection(sec){
   if(sec.calc){
     const form=$("#calc"), prm=hashParams();
     if(prm) for(const i of sec.calc.inputs){ if(prm.has(i.k)&&form.elements[i.k]) form.elements[i.k].value=prm.get(i.k); }
+    bindGroups(form);
     form.addEventListener("input",()=>runCalc(sec));
     form.addEventListener("change",()=>runCalc(sec));
     form.addEventListener("submit",e=>{e.preventDefault();runCalc(sec);});
