@@ -3132,6 +3132,742 @@ const SECTIONS = [
   tips:["Ask for the drive's output voltage dv/dt and common-mode voltage when using existing motors; older motors may need a sine filter even on multilevel drives.","The phase-shifting transformer is the largest and heaviest part of a CHB drive; its losses (≈ 1 %) dominate the drive's efficiency.","N + 1 redundant cells (CHB) or submodules (MMC) let the drive keep running after a cell failure, with bypass switches."]
 },
 
+/* ---------------- PROTECTION (extended) ---------------- */
+{
+  id:"ct-sizing", g:"Protection", t:"CT Sizing for Protection",
+  kw:"current transformer ct sizing protection class 5p 10p px alf accuracy limit factor knee point voltage vk burden lead resistance saturation iec 61869-2 secondary",
+  intro:"Check that a protection current transformer stays accurate up to the maximum fault current: actual burden from leads and relay, effective accuracy limit factor of a 5P/10P core, and the knee-point voltage a class PX core would need.",
+  f:[
+    ["R<sub>b</sub> = k<sub>L</sub> · ρ<sub>θ</sub> · ℓ / A + S<sub>relay</sub> / I<sub>sn</sub>²","Connected burden: leads (one-way length ℓ, k<sub>L</sub> = 1 for phase faults, 2 for earth faults) plus relay input"],
+    ["ALF′ = ALF · (R<sub>ct</sub> + R<sub>bn</sub>) / (R<sub>ct</sub> + R<sub>b</sub>) &nbsp;&nbsp; R<sub>bn</sub> = S<sub>n</sub> / I<sub>sn</sub>²","Effective accuracy limit factor with the actual burden"],
+    ["ALF′ ≥ K<sub>ssc</sub> = K · I<sub>k,max</sub> / I<sub>pn</sub>","Requirement: the CT must stay within its accuracy class up to K times the maximum fault current"],
+    ["V<sub>k</sub> ≥ K · (I<sub>k,max</sub> / n) · (R<sub>ct</sub> + R<sub>b</sub>)","Equivalent knee-point voltage needed (class PX / PXR)"]
+  ],
+  vars:[["I<sub>pn</sub>, I<sub>sn</sub>","CT rated primary and secondary current","A"],["n","CT ratio I<sub>pn</sub>/I<sub>sn</sub>","—"],["ALF","Rated accuracy limit factor (20 for 5P20)","—"],["S<sub>n</sub>","Rated burden","VA"],["R<sub>ct</sub>","Secondary winding resistance (at 75 °C)","Ω"],["R<sub>b</sub>, R<sub>bn</sub>","Connected and rated burden resistance","Ω"],["ℓ, A","Lead length (one way) and cross-section","m, mm²"],["k<sub>L</sub>","Lead factor: 1 for phase faults (star point at the CT), 2 for earth faults","—"],["K","Dimensioning factor: 1–1.5 overcurrent, ≥ 2 for differential and distance (transients)","—"],["V<sub>k</sub>","Knee-point voltage","V"]],
+  calc:{
+    hint:"Lead resistance at 75 °C. The requirement factor K covers DC offset and remanence — use the relay manufacturer's value where given.",
+    inputs:[
+      {k:"Ipn",label:"CT rated primary current I<sub>pn</sub>",unit:"A",def:400},
+      {k:"Isn",label:"Rated secondary current I<sub>sn</sub>",type:"select",options:[["1","1 A"],["5","5 A"]],def:"1"},
+      {k:"alf",label:"Accuracy limit factor ALF",p:false,def:20,hint:"20 for 5P20, 10 for 10P10 …"},
+      {k:"Sn",label:"Rated burden S<sub>n</sub>",unit:"VA",p:false,def:10},
+      {k:"Rct",label:"Secondary winding resistance R<sub>ct</sub>",unit:"Ω",p:false,def:2.5,hint:"From the CT test sheet; ≈ 0.1–0.3 Ω for 5 A, 1–6 Ω for 1 A CTs"},
+      {k:"L",label:"Lead length (one way) ℓ",unit:"m",p:false,def:50},
+      {k:"A",label:"Lead cross-section A",unit:"mm²",p:false,def:2.5},
+      {k:"kl",label:"Fault type for the burden",type:"select",options:[["1","Phase fault (k_L = 1)"],["2","Earth fault (k_L = 2)"]],def:"2"},
+      {k:"Sr",label:"Relay input burden",unit:"VA",p:false,def:0.05,hint:"Numerical relays: 0.02–0.1 VA"},
+      {k:"Ik",label:"Maximum fault current I<sub>k,max</sub>",unit:"A",def:"12k"},
+      {k:"K",label:"Dimensioning factor K",p:false,def:1.5,hint:"1–1.5 overcurrent; ≥ 2 differential/distance"}
+    ],
+    compute(v){
+      for(const k of ["Ipn","alf","Sn","Rct","L","A","Ik","K"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(!(v.Sr>=0)) fail("The relay burden cannot be negative.");
+      const Isn=+v.Isn, n=v.Ipn/Isn, Rl=+v.kl*rhoT("cu",75)*v.L/v.A, Rr=v.Sr/(Isn*Isn), Rb=Rl+Rr, Rbn=v.Sn/(Isn*Isn);
+      const alf=v.alf*(v.Rct+Rbn)/(v.Rct+Rb), need=v.K*v.Ik/v.Ipn, Vk=v.K*v.Ik/n*(v.Rct+Rb), Eal=v.alf*Isn*(v.Rct+Rbn);
+      const Lmax=need>0?((v.alf*(v.Rct+Rbn)/need-v.Rct-Rr)*v.A/(+v.kl*rhoT("cu",75))):NaN;
+      const out=[{l:"CT ratio n",v:`${fmt(v.Ipn,"A",0)} / ${Isn} A = ${fmt(n,"",0)}`},{l:"Lead resistance",v:Rl,u:"Ω"},{l:"Connected burden R<sub>b</sub>",v:`${fmt(Rb,"Ω")} = ${fmt(Rb*Isn*Isn,"VA")} (rated ${fmt(Rbn,"Ω")} = ${fmt(v.Sn,"VA")})`},
+        {l:"Effective accuracy limit factor ALF′",v:alf.toFixed(1),b:1},{l:"Required K · I<sub>k,max</sub> / I<sub>pn</sub>",v:need.toFixed(1),b:1},
+        {l:"Check",v:alf>=need?`✓ the CT stays accurate up to ${fmt(alf*v.Ipn,"A")} (${(alf/need*100).toFixed(0)} % of the requirement)`:`✗ saturates at ${fmt(alf*v.Ipn,"A")} — larger CT ratio, higher ALF or burden, or shorter/thicker leads`,b:1},
+        {l:"Secondary current at I<sub>k,max</sub>",v:v.Ik/n,u:"A"},{l:"Secondary EMF at ALF (rated burden)",v:Eal,u:"V"},{l:"Equivalent knee-point voltage needed (PX)",v:Vk,u:"V"},
+        {l:"Longest lead that still meets the requirement",v:Lmax>0?fmt(Lmax,"m"):"— (not met even with zero lead length)"}];
+      out.plot={alfL:L=>v.alf*(v.Rct+Rbn)/(v.Rct+(+v.kl)*rhoT("cu",75)*L/v.A+Rr),need,L:v.L,alf};
+      return out;
+    }
+  },
+  ex:`<p>A 400/1 A, 5P20, 10 VA protection core with R<sub>ct</sub> = 2.5 Ω is connected through 50 m of 2.5 mm² copper to a numerical relay (0.05 VA). For an earth fault the current flows out and back, so the leads count twice: 2 · 0.0209 · 50 / 2.5 = 0.84 Ω, and the connected burden is <b>0.89 Ω</b> (0.89 VA) against a rated 10 Ω.</p>
+  <p>Because the actual burden is so much lower than rated, the usable factor rises to ALF′ = 20 · (2.5 + 10) / (2.5 + 0.89) = <b>73.8</b>. The requirement for a 12 kA fault with K = 1.5 is 1.5 · 12 000 / 400 = <b>45.0</b>, so the CT is adequate. A class PX core would need a knee-point voltage of about 1.5 · 30 A · 3.39 Ω ≈ 152 V. The leads could be up to about 180 m long before the requirement is no longer met.</p>`,
+  text:`<p>A protection CT must reproduce the primary current faithfully up to the highest fault current, or the relay sees too little current and operates late or not at all. A <b>5P20</b> core keeps its composite error below 5 % up to 20 × rated current — but only with its rated burden connected. The voltage the CT must produce is the secondary current times the total resistance in its circuit (its own winding plus leads plus relay), so a smaller burden lets the CT go further before the core saturates.</p>
+  <p>Modern numerical relays have negligible burden, so the <b>leads</b> dominate: with 1 A secondaries the leads are rarely a problem; with 5 A secondaries the burden is 25 times larger for the same leads, which is why 1 A CTs are preferred for long distances. For earth faults the current returns through a second lead, doubling its resistance.</p>
+  <p>The factor K allows for the DC component and remanence of the fault current. Overcurrent relays tolerate some saturation (they only need to see that the current is high), so K = 1–1.5 is usual; differential and distance protection need the CT to stay accurate during the transient, and relay manufacturers specify K (often 2–4 plus a time to saturation). For these, cores of class <b>PX</b> or <b>TPY</b> defined by their knee-point voltage are used.</p>`,
+  tips:["Ask for the CT test sheet: R<sub>ct</sub> and the excitation curve decide more than the nameplate VA.","Do not oversize the rated burden: a 30 VA core with 1 VA connected has a very high ALF′ but also a high secondary voltage when it does saturate.","Differential protection needs matched CTs on all sides — check each with the relay maker's K factor."]
+},
+{
+  id:"earth-fault-protection", g:"Protection", t:"Earth Fault Protection (50N/51N, 67N)",
+  kw:"earth fault protection ground fault 50n 51n 67n 50g directional residual core balance cbct zero sequence ct sensitivity stability charging current capacitive sympathetic tripping ngr high resistance low resistance isolated solidly earthed",
+  intro:"Choose the setting of a non-directional earth-fault relay on a feeder: stable for the feeder's own charging current during faults elsewhere, sensitive enough for its own faults — and find out when directional (67N) protection is needed.",
+  f:[
+    ["I<sub>F,relay</sub> = |I<sub>R</sub> + j · (I<sub>C,total</sub> − I<sub>C,feeder</sub>)|","Earth-fault current seen by the faulted feeder's relay (resistance-earthed system)"],
+    ["I<sub>healthy</sub> = I<sub>C,feeder</sub>","Capacitive current a healthy feeder's relay sees during a fault elsewhere"],
+    ["I<sub>s,min</sub> = max(1.5 · I<sub>C,feeder</sub>, CT limit) &nbsp;&nbsp; I<sub>s,max</sub> = I<sub>F,relay</sub> / 2","Stability (no sympathetic trip) and sensitivity limits for the setting"],
+    ["unprotected winding ≈ I<sub>s</sub> / I<sub>R</sub>","Fraction of a resistance-earthed star winding next to the neutral that the relay cannot see"]
+  ],
+  vars:[["I<sub>R</sub>","Neutral resistor current (NGR rating)","A"],["I<sub>C,total</sub>","Charging current of the whole galvanically connected system (3 · I<sub>C0</sub>)","A"],["I<sub>C,feeder</sub>","Charging current of the protected feeder","A"],["I<sub>k1</sub>","Earth-fault current in a solidly earthed system","A"],["I<sub>s</sub>","Relay setting (primary)","A"],["CT limit","Smallest reliable setting: ≈ 10–20 % of CT rating for a residual connection, ≈ 0.5–1 A primary for a core-balance CT","A"]],
+  calc:{
+    hint:"For a solidly earthed system the fault current is so large that only stability against CT errors and load unbalance matters.",
+    inputs:[
+      {k:"ea",label:"System earthing",type:"select",options:[["lrg","Low-resistance earthed (NGR, 100–1000 A)"],["hrg","High-resistance earthed (NGR, < 25 A)"],["iso","Isolated neutral"],["solid","Solidly earthed"]],def:"lrg"},
+      {k:"IR",show:v=>v.ea==="lrg"||v.ea==="hrg",label:"NGR current I<sub>R</sub>",unit:"A",def:400},
+      {k:"Ik1",show:v=>v.ea==="solid",label:"Earth-fault current I<sub>k1</sub>",unit:"A",def:"8k"},
+      {k:"Ict",label:"Total system charging current I<sub>C,total</sub>",unit:"A",p:false,def:20},
+      {k:"Icf",label:"Charging current of this feeder I<sub>C,feeder</sub>",unit:"A",p:false,def:3},
+      {k:"meas",label:"Measurement",type:"select",options:[["res","Residual connection of 3 phase CTs"],["cbct","Core-balance (zero-sequence) CT"]],def:"res"},
+      {k:"CTp",show:v=>v.meas==="res",label:"Phase CT primary current",unit:"A",def:300},
+      {k:"Is",label:"Relay setting I<sub>s</sub> (primary)",unit:"A",def:60},
+      {k:"t",label:"Operate delay",unit:"s",p:false,def:0.3}
+    ],
+    compute(v){
+      if(!(v.Ict>=0&&v.Icf>=0&&v.Is>0&&v.t>=0)) fail("Enter non-negative charging currents and a positive setting.");
+      if(v.Icf>v.Ict) fail("The feeder's charging current cannot exceed the system total.");
+      let IF; if(v.ea==="solid"){ if(!(v.Ik1>0)) fail("Enter the earth-fault current."); IF=v.Ik1; }
+      else if(v.ea==="iso") IF=v.Ict-v.Icf; else { if(!(v.IR>0)) fail("Enter the NGR current."); IF=Math.hypot(v.IR,v.Ict-v.Icf); }
+      const ctl=v.meas==="res"?(v.CTp>0?0.1*v.CTp:fail("Enter the phase CT rating.")):1;
+      const smin=Math.max(1.5*v.Icf,ctl), smax=IF/2, ok1=v.Is>=smin, ok2=v.Is<=smax;
+      const out=[{l:"Fault current seen by this feeder's relay",v:IF,u:"A",b:1},{l:"Current seen during a fault on another feeder",v:v.Icf,u:"A"},
+        {l:"Minimum setting (stability)",v:`${fmt(smin,"A")} (${1.5*v.Icf>=ctl?"1.5 × own charging current":v.meas==="res"?"10 % of CT rating — residual errors":"core-balance CT limit"})`},
+        {l:"Maximum setting (sensitivity, factor 2)",v:smax,u:"A"},
+        {l:"Setting check",v:ok1&&ok2?`✓ ${fmt(v.Is,"A")} lies between ${fmt(smin,"A")} and ${fmt(smax,"A")}`:!ok1?`✗ below the stability limit — risk of tripping for faults elsewhere`:`✗ above the sensitivity limit — earth faults may not be detected`,b:1}];
+      if(v.ea==="lrg"||v.ea==="hrg") out.push({l:"Unprotected part of a star winding next to the neutral",v:(v.Is/v.IR*100).toFixed(0)+" %"});
+      const dir=smin>smax||v.ea==="iso"||(v.ea==="hrg"&&1.5*v.Icf>0.5*IF);
+      out.push({l:"Directional protection (67N)",v:dir?"⚠ needed — the feeder's own charging current is too close to the fault current; use 67N (I₀·cos φ for resistance earthing, I₀·sin φ for isolated systems)":"not needed — a non-directional 50N/51N can be both stable and sensitive"});
+      if(v.meas==="res"&&v.Is<0.2*v.CTp) out.push({l:"Note",v:"Below 20 % of CT rating, a residual connection may pick up on CT mismatch during phase faults and motor starts — add a stabilising delay or use a core-balance CT"});
+      out.push({l:"Operate delay",v:v.t,u:"s"});
+      out.plot={rows:[["Healthy-feeder current",v.Icf],["Minimum setting",smin],["Setting",v.Is],["Maximum setting",smax],["Fault current at relay",IF]]};
+      return out;
+    }
+  },
+  ex:`<p>An 11 kV switchboard is earthed through a 400 A NGR; the whole system has 20 A charging current, of which the protected cable feeder contributes 3 A. The feeder relay uses the residual connection of 300/1 A CTs.</p>
+  <p>For a fault on this feeder the relay sees |400 + j · 17| ≈ <b>400 A</b>. For a fault elsewhere it sees only its own 3 A. The stability limit is the larger of 1.5 · 3 = 4.5 A and 10 % of the CT rating, <b>30 A</b>; the sensitivity limit is 400 / 2 = <b>200 A</b>. A setting of 60 A lies safely in between, so no directional element is needed, and only the 15 % of a star winding nearest the neutral is not covered. In an isolated system the same feeder would see only 17 A for its own fault against 3 A elsewhere — the band from 30 A to 8.5 A is empty, so 67N with a core-balance CT is required.</p>`,
+  text:`<p>The earth-fault current depends almost entirely on how the system is earthed. In a <b>solidly earthed</b> system it is of the same order as a phase fault, and earth-fault relays mainly add sensitivity for high-resistance faults. With an <b>NGR</b> the fault current is limited to the resistor current, and the cable capacitances of the healthy phases add a capacitive component. In <b>isolated</b> and high-resistance systems the capacitive current can be comparable to the total fault current.</p>
+  <p>During an earth fault, every feeder's own capacitance discharges through its relay towards the fault. A non-directional relay set too low will therefore trip healthy feeders (<i>sympathetic tripping</i>). The rule of thumb is a setting at least 1.5 × the feeder's own charging current, and at most half of the current for its own fault. When these limits cross, a <b>directional</b> relay (67N) is needed: it compares the residual current with the residual voltage and only trips for current flowing out of the busbar into the feeder.</p>
+  <table><tr><th>Measurement</th><th>Lowest practical setting</th><th>Notes</th></tr><tr><td>Residual (3 phase CTs summed)</td><td>≈ 10–20 % of CT rating</td><td>CT mismatch gives false residual current during faults and motor starts</td></tr><tr><td>Core-balance CT</td><td>≈ 0.5–1 A primary</td><td>Cable screens must be returned through the CT window</td></tr></table>`,
+  tips:["With a core-balance CT, earth the cable screen so that it passes back through the CT; otherwise screen currents cancel the fault current.","Grade the delays of earth-fault relays the same way as phase relays — the NGR's own time rating (10 s is common) limits the slowest stage.","In isolated systems, a residual overvoltage (59N) alarm detects the fault; 67N with sin φ characteristic finds the faulted feeder."]
+},
+{
+  id:"transformer-differential", g:"Protection", t:"Transformer Differential Protection (87T)",
+  kw:"transformer differential protection 87t biased percentage restraint slope idiff> knee inrush second harmonic blocking 2nd harmonic matching vector group zero sequence elimination tap changer ct mismatch through fault stability",
+  intro:"Check the settings of a biased transformer differential relay: CT matching, the false differential current from the tap changer and CT errors at load and for the largest through-fault, and inrush blocking.",
+  f:[
+    ["I<sub>diff</sub> = |I<sub>1</sub> + I<sub>2</sub>| &nbsp;&nbsp; I<sub>res</sub> = (|I<sub>1</sub>| + |I<sub>2</sub>|) / 2","Differential and restraint currents in per unit of transformer rated current"],
+    ["I<sub>op</sub> = max(I<sub>diff&gt;</sub>, s<sub>1</sub> · I<sub>res</sub>) for I<sub>res</sub> ≤ I<sub>b</sub>; &nbsp; s<sub>1</sub> · I<sub>b</sub> + s<sub>2</sub> · (I<sub>res</sub> − I<sub>b</sub>) above","Dual-slope operating characteristic"],
+    ["I<sub>false</sub> ≈ (ΔU<sub>tap</sub> + ε<sub>CT</sub>) · I<sub>res</sub>","False differential current during through-load and through-faults"],
+    ["k<sub>m</sub> = I<sub>pn,CT</sub> / I<sub>r,T</sub>","CT-to-transformer matching factor of each side"]
+  ],
+  vars:[["I<sub>r,T</sub>","Transformer rated current on each side","A"],["I<sub>diff&gt;</sub>","Basic pickup","p.u."],["s<sub>1</sub>, s<sub>2</sub>","Slopes of the characteristic","%"],["I<sub>b</sub>","Restraint current where slope 2 starts","p.u."],["ΔU<sub>tap</sub>","Largest tap deviation from the mid tap","%"],["ε<sub>CT</sub>","Combined CT and measuring error of both sides","%"],["I<sub>k,through</sub>","Largest through-fault current (fault outside the zone)","p.u."]],
+  calc:{
+    hint:"Per-unit values refer to the transformer rated current. CT saturation during through-faults is covered only through ε — check it with the CT Sizing page.",
+    inputs:[
+      {k:"S",label:"Transformer rating S<sub>rT</sub>",unit:"VA",def:"10M"},
+      {k:"U1",label:"HV rated voltage",unit:"V",def:"33k"},
+      {k:"U2",label:"LV rated voltage",unit:"V",def:"11k"},
+      {k:"vg",label:"Vector group",type:"select",options:[["Dyn11","Dyn11"],["Dyn1","Dyn1"],["YNd11","YNd11"],["YNyn0","YNyn0"],["Dd0","Dd0"],["Yy0","Yy0"]],def:"Dyn11"},
+      {k:"CT1",label:"HV CT primary current",unit:"A",def:200},
+      {k:"CT2",label:"LV CT primary current",unit:"A",def:600},
+      {k:"tap",label:"Tap range ± ΔU<sub>tap</sub>",unit:"%",p:false,def:10},
+      {k:"eps",label:"CT and measuring error ε<sub>CT</sub>",unit:"%",p:false,def:10,hint:"≈ 2 × 5 % for 5P CTs"},
+      {k:"Id",label:"Basic pickup I<sub>diff&gt;</sub>",unit:"p.u.",p:false,def:0.3},
+      {k:"s1",label:"Slope 1 s<sub>1</sub>",unit:"%",p:false,def:30},
+      {k:"Ib",label:"Slope 2 starts at I<sub>res</sub>",unit:"p.u.",p:false,def:3},
+      {k:"s2",label:"Slope 2 s<sub>2</sub>",unit:"%",p:false,def:70},
+      {k:"Ikt",label:"Largest through-fault current (LV side)",unit:"A",def:"8k"},
+      {k:"h2",label:"2nd-harmonic blocking setting",unit:"%",p:false,def:15}
+    ],
+    compute(v){
+      for(const k of ["S","U1","U2","CT1","CT2","Id","s1","Ib","s2","Ikt","h2"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(!(v.tap>=0&&v.eps>=0)) fail("Tap range and error cannot be negative.");
+      const I1=v.S/(SQ3*v.U1), I2=v.S/(SQ3*v.U2), k1=v.CT1/I1, k2=v.CT2/I2, e=(v.tap+v.eps)/100, s1=v.s1/100, s2=v.s2/100;
+      const Iop=r=>r<=v.Ib?Math.max(v.Id,s1*r):Math.max(v.Id,s1*v.Ib)+s2*(r-v.Ib);
+      const rT=v.Ikt/I2, fl=e*1, ft=e*rT, mL=Iop(1)/fl, mT=Iop(rT)/ft;
+      const ph={Dyn11:"−30° (LV leads HV by 30°)",Dyn1:"+30° (LV lags HV by 30°)",YNd11:"−30°",YNyn0:"0°",Dd0:"0°",Yy0:"0°"}[v.vg], zs=/YN|yn/.test(v.vg);
+      const out=[{l:"Rated current HV / LV",v:`${fmt(I1,"A")} / ${fmt(I2,"A")}`},{l:"Matching factor k<sub>m</sub> HV / LV",v:`${k1.toFixed(2)} / ${k2.toFixed(2)}`+(k1<0.5||k1>2||k2<0.5||k2>2?" ⚠ outside 0.5–2: poor sensitivity or resolution":" ✓")},
+        {l:"Phase-shift compensation",v:`${v.vg}: ${ph}`},{l:"Zero-sequence elimination",v:zs?"needed on the earthed star side (YN) — otherwise external earth faults cause false differential current":"not needed (no earthed star winding inside the zone)"},
+        {l:"False differential at rated load",v:`${fl.toFixed(2)} p.u. vs. operate ${Iop(1).toFixed(2)} p.u. → margin ${mL.toFixed(2)} ×`+(mL>=1.2?" ✓":" ✗ raise I_diff> or slope 1"),b:1},
+        {l:"Through-fault",v:`${rT.toFixed(1)} p.u. → false ${ft.toFixed(2)} p.u. vs. operate ${Iop(rT).toFixed(2)} p.u. → margin ${mT.toFixed(2)} ×`+(mT>=1.2?" ✓":" ✗ raise slope 2 or lower its knee"),b:1},
+        {l:"Smallest internal fault detected",v:`${(v.Id*100).toFixed(0)} % of rated current (${fmt(v.Id*I1,"A")} HV)`},
+        {l:"Inrush blocking",v:v.h2<=20?`${v.h2} % ✓ — inrush typically contains 15–60 % 2nd harmonic; use cross-blocking for modern low-loss cores`:`${v.h2} % ⚠ high — inrush with low 2nd harmonic (≈ 15–20 %) may not be blocked`}];
+      out.plot={Iop,e,rT,Ib:v.Ib};
+      return out;
+    }
+  },
+  ex:`<p>A 10 MVA, 33/11 kV Dyn11 transformer has rated currents of 175 A and <b>525 A</b>; CTs of 200/1 and 600/1 A give matching factors of 1.14 on both sides. The on-load tap changer covers ±10 %, and two 5P CTs contribute up to about 10 % error, so the false differential current is about 20 % of the restraint current.</p>
+  <p>At rated load the relay sees 0.20 p.u. false current against an operate threshold of 0.30 p.u. — a margin of <b>1.50 ×</b>. For an 8 kA through-fault on the 11 kV side (15.2 p.u.) the false current grows to 3.05 p.u., while slope 2 lifts the threshold to 9.47 p.u. — a margin of <b>3.11 ×</b>. The relay detects internal faults down to 30 % of rated current. The Dyn11 group needs −30° phase compensation, and zero-sequence elimination on the earthed LV star side.</p>`,
+  text:`<p>A differential relay compares the currents into and out of the transformer. For a fault inside the zone they no longer balance and the relay trips instantly; for load and external faults they balance — except for errors. These errors grow with the current: the <b>tap changer</b> shifts the ratio away from the CT matching, and the <b>CTs</b> have ratio and phase errors that rise sharply if they saturate. The relay is therefore <i>biased</i>: the operate threshold rises with the restraint current along slope 1 and, at high through-fault currents, a steeper slope 2.</p>
+  <p>Before comparing, the relay compensates the <b>vector group</b> (phase shift) and removes the <b>zero-sequence</b> current on earthed star windings, because an external earth fault drives zero-sequence current through the YN side that never appears on the delta side.</p>
+  <p>Switching a transformer on causes an <b>inrush current</b> of up to 5–15 times rated current that flows only on the energised side — a large differential current without a fault. Inrush is rich in the 2nd harmonic, so the relay blocks when I<sub>2f</sub>/I<sub>1f</sub> exceeds a setting (typically 15 %). Overexcitation is detected through the 5th harmonic in the same way.</p>`,
+  tips:["Choose CT ratios near the transformer rated current on each side — numerical relays match the rest, but large mismatch costs sensitivity.","Use the same CT class and similar burdens on both sides, so the CTs saturate alike during through-faults.","Keep an unbiased high-set stage (I_diff>>) at about 1.2 × the inrush peak for heavy internal faults; it is not blocked by harmonics."]
+},
+{
+  id:"motor-protection", g:"Protection", t:"Motor Protection (49, 46, 50, 51LR)",
+  kw:"motor protection thermal overload 49 iec 60255-149 time constant hot cold curve locked rotor 51lr stall protection 50 short circuit 46 negative sequence unbalance safe stall time start time",
+  intro:"Check that a motor's thermal overload protection lets it start but trips before the rotor overheats when stalled, and choose the short-circuit, locked-rotor and unbalance stages.",
+  f:[
+    ["t = τ · ln((I² − I<sub>p</sub>²) / (I² − (k · I<sub>N</sub>)²))","Thermal overload trip time to IEC 60255-149 (I<sub>p</sub> = pre-load current: 0 cold, I<sub>N</sub> hot)"],
+    ["t<sub>start</sub> &lt; t<sub>hot</sub>(I<sub>LR</sub>) &lt; t<sub>E</sub>","The hot curve must clear the start but protect the stalled motor"],
+    ["I<sub>&gt;&gt;</sub> ≈ (1.5 … 2) · I<sub>LR</sub>","Short-circuit stage above the asymmetric starting current"],
+    ["I<sub>2</sub> / I<sub>N</sub> &gt; 0.2 … 0.3","Negative-sequence (unbalance) stage, 46"]
+  ],
+  vars:[["I<sub>N</sub>","Motor rated current","A"],["I<sub>LR</sub>","Locked-rotor (starting) current","A"],["t<sub>start</sub>","Starting time at minimum voltage","s"],["t<sub>E</sub>","Safe stall time, hot (from the motor data sheet)","s"],["τ","Heating time constant of the thermal model","min"],["k","Thermal overload factor (1.05–1.15)","—"],["I<sub>p</sub>","Pre-load current","A"]],
+  calc:{
+    hint:"Times at the locked-rotor current. Use the motor manufacturer's safe stall times and the starting time from the Motor Acceleration page.",
+    inputs:[
+      {k:"In",label:"Motor rated current I<sub>N</sub>",unit:"A",def:200},
+      {k:"klr",label:"Locked-rotor current I<sub>LR</sub>/I<sub>N</sub>",p:false,def:6},
+      {k:"ts",label:"Starting time t<sub>start</sub>",unit:"s",p:false,def:8},
+      {k:"tE",label:"Safe stall time, hot t<sub>E</sub>",unit:"s",p:false,def:15},
+      {k:"tau",label:"Heating time constant τ",unit:"min",p:false,def:40},
+      {k:"k",label:"Overload factor k",p:false,def:1.1},
+      {k:"CT",label:"CT primary current",unit:"A",def:250},
+      {k:"fs",label:"Short-circuit stage factor (× I<sub>LR</sub>)",p:false,def:1.8}
+    ],
+    compute(v){
+      for(const k of ["In","klr","ts","tE","tau","k","CT","fs"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(v.klr<=v.k) fail("I<sub>LR</sub>/I<sub>N</sub> must be larger than the overload factor.");
+      const T=v.tau*60, th=(m,p)=>m>v.k?T*Math.log((m*m-p*p)/(m*m-v.k*v.k)):Infinity, hot=th(v.klr,1), cold=th(v.klr,0);
+      const ok1=hot>v.ts*1.1, ok2=hot<v.tE;
+      const out=[{l:"Locked-rotor current",v:v.klr*v.In,u:"A"},{l:"Thermal trip time at I<sub>LR</sub>, cold",v:cold,u:"s"},{l:"Thermal trip time at I<sub>LR</sub>, hot",v:hot,u:"s",b:1},
+        {l:"Start check (hot > 1.1 · t<sub>start</sub>)",v:ok1?`✓ ${fmt(hot,"s")} > ${fmt(1.1*v.ts,"s")}`:`✗ the motor would trip while starting hot — raise τ, or add start-up supervision`,b:1},
+        {l:"Stall check (hot &lt; t<sub>E</sub>)",v:ok2?`✓ ${fmt(hot,"s")} < ${fmt(v.tE,"s")}`:`✗ the thermal model is too slow for a stalled rotor — add 51LR / speed-switch stall protection`,b:1},
+        {l:"Thermal pickup",v:`${(v.k*v.In).toFixed(0)} A = ${(v.k*v.In/v.CT).toFixed(3)} × CT rating`},
+        {l:"Short-circuit stage 50 (I&gt;&gt;)",v:`${fmt(v.fs*v.klr*v.In,"A")} (${(v.fs*v.klr).toFixed(1)} × I<sub>N</sub>), 0.05–0.1 s`},
+        {l:"Locked-rotor / stall stage 51LR",v:`pickup ≈ ${fmt(Math.min(2.5,v.klr*0.5)*v.In,"A")}, delay between ${fmt(v.ts*1.1,"s")} and ${fmt(0.9*v.tE,"s")}`+(v.ts*1.1<0.9*v.tE?"":" ✗ no window — t_E shorter than the start: use a speed switch")},
+        {l:"Unbalance stage 46",v:`I₂ > ${fmt(0.2*v.In,"A")} (20 % of I<sub>N</sub>), a few seconds; definite or I₂²t characteristic`}];
+      out.plot={th,klr:v.klr,ts:v.ts,tE:v.tE,k:v.k};
+      return out;
+    }
+  },
+  ex:`<p>A motor with I<sub>N</sub> = 200 A and I<sub>LR</sub> = 6 × I<sub>N</sub> needs 8 s to start; the manufacturer allows a hot stall of 15 s. With a thermal time constant of 40 min and k = 1.1, the hot trip time at 1200 A is 2400 s · ln((36 − 1)/(36 − 1.21)) = <b>14.4 s</b>: above 1.1 × 8 s, so the motor can start hot, and below 15 s, so a stalled rotor is protected. Cold, the relay would wait 82 s — fine, because a cold motor can stall much longer.</p>
+  <p>The short-circuit stage is set to 1.8 × 1200 A ≈ 2.2 kA, above the asymmetric starting current. A 51LR stage at 500 A with a delay between 8.8 s and 13.5 s gives extra stall protection, and the unbalance stage 46 picks up at 40 A negative-sequence current.</p>`,
+  text:`<p>A motor relay replaces the thermal capacity of the motor with a <b>thermal model</b>: the trip time falls with current squared, and it depends on how warm the motor already is. The <b>hot curve</b> (after running at full load) is the one that matters for a restart. It must let the starting current flow for the full starting time but trip before the rotor reaches its limit — the <b>safe stall time</b>. On large high-inertia drives (fans, compressors) the start can take longer than the allowed stall time; then a speed switch or impedance-based stall detection must distinguish a slow start from a stalled rotor.</p>
+  <p><b>Unbalance</b> (single phasing, unequal supply voltages) produces negative-sequence current that induces double-frequency currents in the rotor and heats it far more than the measured current suggests, hence stage 46. The <b>short-circuit stage</b> must stay above the first, asymmetric peak of the starting current — about 1.5–2 × I<sub>LR</sub> with a short delay — and for contactor-fed motors it must hand over to fuses above the contactor's breaking capacity.</p>`,
+  tips:["Ask for both hot and cold safe stall times and the thermal-limit curves with the motor data.","Restart inhibit: block a new start until the thermal model has cooled enough for a full start.","For motors on VFDs, the drive provides most of these functions; the upstream relay protects the cable and drive input."]
+},
+{
+  id:"selectivity", g:"Protection", t:"Fuse & Breaker Selectivity",
+  kw:"selectivity discrimination fuse fuse gg ratio 1.6 mcb mccb acb instantaneous current selectivity time selectivity energy selectivity i2t let-through pre-arcing short-time delay icw iec 60269 iec 60947-2 cascading",
+  intro:"Check whether two series protective devices in a low-voltage installation are selective up to the maximum fault current — fuse–fuse, breaker–breaker by current or time, and fuse–breaker by let-through energy.",
+  f:[
+    ["I<sub>n,up</sub> / I<sub>n,down</sub> ≥ 1.6","gG fuses to IEC 60269: total selectivity at a rated-current ratio of 1.6:1"],
+    ["I<sub>s</sub> ≈ 0.8 · I<sub>i,up</sub>","Current selectivity of two breakers: up to the upstream instantaneous pickup (less tolerance)"],
+    ["I²t<sub>let-through,down</sub>(I<sub>k</sub>) &lt; I²t<sub>pre-arcing,up</sub>","Energy selectivity of a fuse above a current-limiting breaker"],
+    ["t<sub>sd,up</sub> ≥ t<sub>clear,down</sub> + margin, &nbsp; I<sub>k</sub> ≤ I<sub>cw,up</sub>","Time selectivity with a short-time-delayed upstream breaker"]
+  ],
+  vars:[["I<sub>n,up</sub>, I<sub>n,down</sub>","Rated currents of the upstream and downstream devices","A"],["I<sub>i,up</sub>","Instantaneous pickup of the upstream breaker","A"],["I<sub>s</sub>","Selectivity limit current","A"],["I<sub>k,max</sub>","Maximum fault current at the downstream device","A"],["I²t","Let-through or pre-arcing Joule integral from the data sheets","A²s"],["I<sub>cw</sub>","Rated short-time withstand current","A"]],
+  calc:{
+    hint:"For breakers, the manufacturers' selectivity tables are authoritative — this page checks the principles with data-sheet values.",
+    inputs:[
+      {k:"pair",label:"Device pair",type:"select",options:[["ff","gG fuse above gG fuse"],["bb","Breaker above breaker (current selectivity)"],["bt","Breaker with short-time delay above breaker (time selectivity)"],["fb","gG fuse above MCB/MCCB (energy selectivity)"]],def:"bb"},
+      {k:"Iu",label:"Upstream rated current",unit:"A",def:250},
+      {k:"Id",label:"Downstream rated current",unit:"A",def:63},
+      {k:"Ii",show:v=>v.pair==="bb"||v.pair==="bt",label:"Upstream instantaneous pickup I<sub>i</sub>",unit:"A",def:"2.5k",hint:"MCCB electronic: often 10–15 × I<sub>n</sub>; switch off or raise for time selectivity"},
+      {k:"Icw",show:v=>v.pair==="bt",label:"Upstream short-time withstand I<sub>cw</sub>",unit:"A",def:"25k"},
+      {k:"tsd",show:v=>v.pair==="bt",label:"Upstream short-time delay",unit:"s",p:false,def:0.1},
+      {k:"i2tl",show:v=>v.pair==="fb",label:"Downstream let-through I²t at I<sub>k,max</sub>",unit:"A²s",def:"40k",hint:"From the breaker's let-through curve"},
+      {k:"i2tp",show:v=>v.pair==="fb",label:"Upstream fuse pre-arcing I²t",unit:"A²s",def:"80k",hint:"From the fuse data sheet"},
+      {k:"Ik",label:"Maximum fault current at the downstream device",unit:"A",def:"6k"}
+    ],
+    compute(v){
+      for(const k of ["Iu","Id","Ik"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(v.Iu<=v.Id) fail("The upstream device must have the higher rated current.");
+      let Is, why;
+      if(v.pair==="ff"){ const r=v.Iu/v.Id; Is=r>=1.6?Infinity:NaN; why=`ratio ${r.toFixed(2)} : 1 — ${r>=1.6?"≥ 1.6, total selectivity for gG fuses":"below 1.6, selectivity only for overloads; check the I²t values"}`; }
+      else if(v.pair==="bb"){ if(!(v.Ii>v.Iu)) fail("The instantaneous pickup must be above the rated current."); Is=0.8*v.Ii; why=`current selectivity up to 0.8 · I<sub>i,up</sub>`; }
+      else if(v.pair==="bt"){ if(!(v.Icw>0&&v.tsd>=0.05)) fail("Enter I<sub>cw</sub> and a delay of at least 0.05 s."); Is=v.Icw; why=`time selectivity with ${fmt(v.tsd,"s")} delay, limited by I<sub>cw</sub> (and by the upstream instantaneous override, if any)`; }
+      else { if(!(v.i2tl>0&&v.i2tp>0)) fail("Enter both I²t values."); Is=v.i2tl<v.i2tp?Infinity:NaN; why=`let-through ${fmt(v.i2tl,"A²s")} vs pre-arcing ${fmt(v.i2tp,"A²s")} (ratio ${(v.i2tp/v.i2tl).toFixed(2)})`; }
+      const tot=Is===Infinity||Is>=v.Ik;
+      const out=[{l:"Basis",v:why},{l:"Selectivity limit I<sub>s</sub>",v:Is===Infinity?"no limit (total)":isNaN(Is)?"not selective at short-circuit level":fmt(Is,"A"),b:1},
+        {l:"Result at I<sub>k,max</sub> = "+fmt(v.Ik,"A"),v:tot?"✓ total selectivity":isNaN(Is)?"✗ not selective":`✗ partial selectivity — only up to ${fmt(Is,"A")}`,b:1}];
+      if(!tot) out.push({l:"Options",v:v.pair==="bb"?"raise or switch off the upstream instantaneous stage and use a short-time delay, choose a current-limiting downstream device, or use the manufacturer's tested pair":v.pair==="ff"?"increase the upstream fuse size to ≥ 1.6 × the downstream":v.pair==="bt"?"choose an upstream breaker with higher I<sub>cw</sub>":"choose a larger upstream fuse or a more current-limiting downstream breaker"});
+      out.plot={Is:isNaN(Is)?0:Is,Ik:v.Ik};
+      return out;
+    }
+  },
+  ex:`<p>A 63 A MCCB feeds a sub-distribution from a 250 A MCCB whose electronic trip unit has its instantaneous stage at 2.5 kA. The maximum fault current at the 63 A breaker is 6 kA.</p>
+  <p>With current selectivity alone, the upstream breaker also trips instantaneously for any fault current above about 0.8 · 2.5 kA = <b>2 kA</b>, so the pair is only <b>partially selective</b> — selective for overloads and small faults, but not for a bolted fault at the sub-distribution. Switching off the upstream instantaneous stage and using a 0.1 s short-time delay with I<sub>cw</sub> = 25 kA makes the pair totally selective up to 25 kA. Two gG fuses of 250 A and 63 A (ratio 4:1) are totally selective.</p>`,
+  text:`<p><b>Selectivity</b> (discrimination) means that only the device directly upstream of a fault opens, so the rest of the installation keeps running. For overloads it follows from the time–current curves not crossing. For short circuits it is harder, because both devices see the same current within milliseconds.</p>
+  <table><tr><th>Method</th><th>How it works</th><th>Limit</th></tr>
+  <tr><td>Current</td><td>Upstream instantaneous pickup above the fault current at the downstream device</td><td>Upstream I<sub>i</sub> (less tolerance)</td></tr>
+  <tr><td>Time</td><td>Upstream breaker delays tripping (short-time delay) while the downstream clears</td><td>Upstream I<sub>cw</sub>; downstream breaking capacity</td></tr>
+  <tr><td>Energy</td><td>The downstream device limits the current so strongly that the upstream device never reaches its tripping energy</td><td>Tested combinations, I²t data</td></tr>
+  <tr><td>Zone selective interlocking</td><td>Downstream breakers signal "fault seen" and the upstream delays only then</td><td>Communication wiring</td></tr></table>
+  <p>For gG fuses, IEC 60269 guarantees that the I²t bands of fuses in a 1.6:1 ratio do not overlap. For breakers, manufacturers publish tested selectivity tables that often show higher limits than the simple current rule, thanks to current limitation.</p>`,
+  tips:["Use the selectivity tables of the breaker manufacturer — they are based on tests and include energy selectivity.","Back-up protection (cascading) is the opposite of selectivity: the upstream device helps the downstream one break the current, and both may open.","Record the selectivity limit of each pair in the protection study; partial selectivity is acceptable where an outage of the upstream circuit is tolerable."]
+},
+/* ---------------- SHORT CIRCUIT (extended) ---------------- */
+{
+  id:"sc-unbalanced", g:"Short Circuit", t:"Short Circuit – Unbalanced Faults",
+  kw:"unbalanced fault symmetrical components positive negative zero sequence impedance z0 z1 z2 line-to-earth line-to-line double line-to-earth ik1 ik2 ik2e vector group dyn yyn neutral earthing impedance iec 60909",
+  intro:"Line-to-earth, line-to-line and double line-to-earth fault currents from the positive-, negative- and zero-sequence impedances of network, transformer (with its vector group) and cable, including a neutral earthing impedance.",
+  f:[
+    ["I″<sub>k3</sub> = c · U<sub>n</sub> / (√3 · |Z<sub>1</sub>|)","Three-phase fault"],
+    ["I″<sub>k2</sub> = c · U<sub>n</sub> / |Z<sub>1</sub> + Z<sub>2</sub>|","Line-to-line fault (Z<sub>2</sub> = Z<sub>1</sub> far from generators)"],
+    ["I″<sub>k1</sub> = √3 · c · U<sub>n</sub> / |Z<sub>1</sub> + Z<sub>2</sub> + Z<sub>0</sub>|","Line-to-earth fault"],
+    ["I″<sub>kE2E</sub> = √3 · c · U<sub>n</sub> / |Z<sub>1</sub> + 2 · Z<sub>0</sub>|","Earth current of a double line-to-earth fault (Z<sub>2</sub> = Z<sub>1</sub>)"],
+    ["Z<sub>0</sub> = Z<sub>0T</sub> + Z<sub>0L</sub> + 3 · Z<sub>N</sub>","Zero-sequence impedance seen from the fault: only windings and cables with an earthed return path count"]
+  ],
+  vars:[["Z<sub>1</sub>, Z<sub>2</sub>, Z<sub>0</sub>","Positive-, negative- and zero-sequence impedance at the fault","Ω"],["c","Voltage factor (IEC 60909)","—"],["U<sub>n</sub>","Nominal voltage at the fault","V"],["Z<sub>0T</sub>","Transformer zero-sequence impedance (depends on vector group)","Ω"],["Z<sub>0L</sub>","Cable zero-sequence impedance (≈ 3–4 × Z<sub>1L</sub> with sheath/PE return)","Ω"],["Z<sub>N</sub>","Neutral earthing impedance (resistor) — counts three times","Ω"]],
+  calc:{
+    hint:"Fault on the secondary side of the transformer, at the end of the cable. Network feeding the transformer primary: no zero-sequence path through a delta winding.",
+    inputs:[
+      {k:"U",label:"Nominal voltage at the fault U<sub>n</sub>",unit:"V",def:400},
+      {k:"c",label:"Voltage factor c",type:"select",options:[["1.05","1.05 (LV, max, +6 %)"],["1.10","1.10 (max)"],["1.00","1.00"],["0.95","0.95 (LV, min)"]],def:"1.05"},
+      {k:"Sk",label:"Network S″<sub>kQ</sub>",unit:"VA",def:"250M"},
+      {k:"rxQ",label:"Network R<sub>Q</sub>/X<sub>Q</sub>",p:false,def:0.1},
+      {k:"ST",label:"Transformer S<sub>rT</sub>",unit:"VA",def:"1M"},
+      {k:"uk",label:"Transformer u<sub>kr</sub>",unit:"%",p:false,def:6},
+      {k:"Pk",label:"Load losses P<sub>krT</sub>",unit:"W",def:"10.5k"},
+      {k:"vg",label:"Vector group (fault side earthed?)",type:"select",options:[["Dyn","Dyn — delta primary, earthed star secondary"],["YNyn","YNyn — both sides earthed (network Z₀ adds)"],["Yyn","Yyn — no delta winding"],["YNd","YNd / Dd — no earthed star on the fault side"]],def:"Dyn"},
+      {k:"k0T",show:v=>v.vg==="Dyn"||v.vg==="YNyn"||v.vg==="Yyn",label:"Z<sub>0T</sub> / Z<sub>1T</sub>",p:false,def:0.95,hint:"Dyn: 0.8–1.0; Yyn (3-limb core): 3–10"},
+      {k:"L",label:"Cable length",unit:"m",p:false,def:50},
+      {k:"r1",label:"Cable R′<sub>1</sub>",unit:"Ω/km",p:false,def:0.08},
+      {k:"x1",label:"Cable X′<sub>1</sub>",unit:"Ω/km",p:false,def:0.08},
+      {k:"kr0",label:"Cable R<sub>0</sub>/R<sub>1</sub>",p:false,def:4},
+      {k:"kx0",label:"Cable X<sub>0</sub>/X<sub>1</sub>",p:false,def:4},
+      {k:"RN",label:"Neutral earthing resistance R<sub>N</sub>",unit:"Ω",p:false,def:0,hint:"0 = solidly earthed"}
+    ],
+    compute(v){
+      for(const k of ["U","Sk","ST","uk"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(!(v.Pk>=0&&v.L>=0&&v.r1>=0&&v.x1>=0&&v.kr0>0&&v.kx0>0&&v.rxQ>=0&&v.RN>=0)) fail("Check the cable and network data.");
+      const c=+v.c, U=v.U, ZQ=1.1*U*U/v.Sk, XQ=ZQ/Math.sqrt(1+v.rxQ**2), RQ=v.rxQ*XQ;
+      const ZT=v.uk/100*U*U/v.ST, RT=v.Pk*U*U/v.ST**2; if(RT>=ZT) fail("Load losses are too high for the given u<sub>k</sub>."); const XT=Math.sqrt(ZT*ZT-RT*RT);
+      const RL=v.r1*v.L/1000, XL=v.x1*v.L/1000;
+      const R1=RQ+RT+RL, X1=XQ+XT+XL, Z1=Math.hypot(R1,X1);
+      let R0=Infinity,X0=Infinity;
+      if(v.vg!=="YNd"){ if(!(v.k0T>0)) fail("Enter Z<sub>0T</sub>/Z<sub>1T</sub>."); R0=v.k0T*RT+v.kr0*RL+3*v.RN; X0=v.k0T*XT+v.kx0*XL; if(v.vg==="YNyn"){ R0+=RQ; X0+=XQ; } }
+      const Ik3=c*U/(SQ3*Z1), Ik2=c*U/(2*Z1), Z0=Math.hypot(R0,X0);
+      const Ik1=isFinite(Z0)?SQ3*c*U/Math.hypot(2*R1+R0,2*X1+X0):0, IkE=isFinite(Z0)?SQ3*c*U/Math.hypot(R1+2*R0,X1+2*X0):0;
+      const out=[{l:"Z<sub>1</sub> = Z<sub>2</sub>",v:`${fmt(R1,"Ω")} + j${fmt(X1,"Ω")} (|Z| = ${fmt(Z1,"Ω")})`},{l:"Z<sub>0</sub>",v:isFinite(Z0)?`${fmt(R0,"Ω")} + j${fmt(X0,"Ω")} (|Z| = ${fmt(Z0,"Ω")})`:"∞ — no zero-sequence path"},
+        {l:"I″<sub>k3</sub> (three-phase)",v:Ik3,u:"A",b:1},{l:"I″<sub>k2</sub> (line-to-line)",v:`${fmt(Ik2,"A")} = ${(Ik2/Ik3*100).toFixed(1)} % of I″<sub>k3</sub>`},
+        {l:"I″<sub>k1</sub> (line-to-earth)",v:Ik1>0?`${fmt(Ik1,"A")} = ${(Ik1/Ik3*100).toFixed(0)} % of I″<sub>k3</sub>`:"0 — no earthed neutral on this side",b:1},
+        {l:"I″<sub>kE2E</sub> (earth current, double earth fault)",v:IkE>0?fmt(IkE,"A"):"0"},
+        {l:"Note",v:Ik1>Ik3?"I″k1 exceeds I″k3 — normal close to a Dyn transformer (Z₀ < Z₁); use I″k1 for maximum breaking duty here":v.vg==="Yyn"?"Yyn without delta: high Z₀ gives a low earth-fault current — check disconnection times":"The three-phase fault is the largest; use the line-to-earth value for minimum currents (disconnection)"}];
+      out.plot={rows:[["I″k3",Ik3],["I″k2",Ik2],["I″k1",Ik1],["I″kE2E",IkE]]};
+      return out;
+    }
+  },
+  ex:`<p>A 1 MVA, 6 %, Dyn transformer (P<sub>k</sub> = 10.5 kW) on a 250 MVA network feeds a fault 50 m away through a cable with R′ = X′ = 0.08 Ω/km and a PEN return (Z<sub>0</sub> ≈ 4 × Z<sub>1</sub>). At 400 V the positive-sequence impedance is 5.75 + j14.15 mΩ, |Z<sub>1</sub>| = 15.3 mΩ, giving I″<sub>k3</sub> = 1.05 · 400 / (√3 · 15.3 mΩ) = <b>15.87 kA</b> and I″<sub>k2</sub> = 13.75 kA.</p>
+  <p>The delta primary blocks the network's zero-sequence path, so Z<sub>0</sub> = 0.95 · Z<sub>T</sub> + 4 · Z<sub>L</sub> = 17.6 + j25.0 mΩ. The line-to-earth current is √3 · 1.05 · 400 / |2Z<sub>1</sub> + Z<sub>0</sub>| = <b>11.98 kA</b>, 75 % of the three-phase value. Directly at the transformer terminals (L = 0) the earth fault would be 24.5 kA against 23.5 kA three-phase — larger, because Z<sub>0T</sub> &lt; Z<sub>1T</sub>.</p>`,
+  text:`<p>Unbalanced faults are calculated with <b>symmetrical components</b>: the unbalanced currents are split into a positive-, a negative- and a zero-sequence system, each with its own impedance. The fault type decides how the three sequence networks are connected at the fault — in series for a line-to-earth fault, positive and negative in parallel with zero for a double earth fault.</p>
+  <p>The <b>zero-sequence impedance</b> is where systems differ most. Zero-sequence current needs a return path through earth, a PE/PEN conductor or a cable screen, and it can only flow through a transformer winding that is earthed in star <i>and</i> has a delta or earthed-star winding on the other side to balance the ampere-turns.</p>
+  <table><tr><th>Vector group</th><th>Z<sub>0</sub> seen from the secondary</th></tr><tr><td>Dyn</td><td>≈ 0.8–1.0 × Z<sub>T</sub> — the delta circulates the current; network not involved</td></tr><tr><td>YNyn</td><td>Transformer and network Z<sub>0</sub> in series (if the primary network is earthed)</td></tr><tr><td>Yyn (3-limb)</td><td>High (3–10 × Z<sub>T</sub>) — earth faults stay small</td></tr><tr><td>YNd, Dd</td><td>Infinite on the delta side — no earth-fault current without an earthing transformer</td></tr></table>
+  <p>The line-to-earth current sets the <b>disconnection</b> requirement in LV systems (with c<sub>min</sub>) and the rating of earthing resistors and screens; the line-to-line current is the smallest phase-fault current for protection sensitivity.</p>`,
+  tips:["Take R<sub>0</sub>/R<sub>1</sub> and X<sub>0</sub>/X<sub>1</sub> of cables from the manufacturer — they depend strongly on how the screens and armour are bonded.","Near generators, Z<sub>2</sub> differs from Z<sub>1</sub> and the IEC 60909 generator correction factors apply — use this page for network-fed faults.","A neutral resistor counts three times in Z<sub>0</sub>, because all three sequence currents flow through it."]
+},
+{
+  id:"breaker-rating", g:"Short Circuit", t:"Circuit Breaker Rating Check",
+  kw:"circuit breaker rating breaking capacity making capacity short-time withstand icw icu ics icm peak dc component time constant 45 ms x/r contact parting thermal equivalent ith iec 62271-100 iec 60947-2 switchgear",
+  intro:"Check a circuit breaker or switchgear against the short-circuit duty at its location: making (peak) current, breaking current with its DC component, and the short-time (thermal) withstand.",
+  f:[
+    ["i<sub>p</sub> = κ · √2 · I″<sub>k</sub> &nbsp;&nbsp; κ = 1.02 + 0.98 · e<sup>−3R/X</sup>","Peak current — must not exceed the rated making current"],
+    ["τ = X / (ω · R) &nbsp;&nbsp; %DC = 100 · e<sup>−t<sub>min</sub>/τ</sup>","DC component at contact separation t<sub>min</sub>; IEC 62271-100 assumes τ = 45 ms"],
+    ["I<sub>th</sub> = I″<sub>k</sub> · √(m + n)","Thermal equivalent short-time current for the fault duration (IEC 60909, n = 1 far from generators)"],
+    ["I<sub>cw</sub> · √(t<sub>cw</sub> / t<sub>k</sub>) ≥ I<sub>th</sub>","Short-time withstand converted to the actual fault duration"],
+    ["I<sub>cm</sub> ≥ n · I<sub>cu</sub>","Making capacity: n = 2.5 (MV, 50 Hz) or 1.5–2.2 depending on I<sub>cu</sub> (LV, IEC 60947-2)"]
+  ],
+  vars:[["I″<sub>k</sub>","Initial symmetrical short-circuit current","A"],["κ","Peak factor","—"],["X/R","Reactance-to-resistance ratio at the fault","—"],["t<sub>min</sub>","Minimum time to contact separation (relay + breaker opening)","s"],["τ","DC time constant","s"],["t<sub>k</sub>","Fault duration for the thermal check","s"],["I<sub>cu</sub>/I<sub>sc</sub>","Rated (ultimate) breaking current","A"],["I<sub>cm</sub>","Rated making current (peak)","A"],["I<sub>cw</sub>, t<sub>cw</sub>","Rated short-time withstand current and its duration","A, s"]],
+  calc:{
+    hint:"Far-from-generator fault: the AC component does not decay, so I_b = I″_k. Near generators use the IEC 60909 µ-factor or IEC 61363.",
+    inputs:[
+      {k:"std",label:"Standard",type:"select",options:[["mv","MV breaker — IEC 62271-100"],["lv","LV breaker — IEC 60947-2"]],def:"mv"},
+      {k:"f",label:"Frequency",unit:"Hz",p:false,def:()=>S.freq},
+      {k:"Ik",label:"Short-circuit current I″<sub>k</sub>",unit:"A",def:"25k"},
+      {k:"xr",label:"X/R at the fault",p:false,def:14},
+      {k:"tmin",label:"Minimum time to contact separation t<sub>min</sub>",unit:"s",p:false,def:0.05},
+      {k:"tk",label:"Fault duration t<sub>k</sub> (backup clearing)",unit:"s",p:false,def:1},
+      {k:"Icu",label:"Breaker rated breaking current",unit:"A",def:"31.5k"},
+      {k:"Icm",label:"Rated making current (peak)",unit:"A",opt:1,hint:"Empty = standard value from the breaking current"},
+      {k:"Icw",label:"Rated short-time withstand I<sub>cw</sub>",unit:"A",def:"31.5k"},
+      {k:"tcw",label:"Rated duration t<sub>cw</sub>",type:"select",options:[["1","1 s"],["3","3 s"],["0.5","0.5 s"]],def:"3"}
+    ],
+    compute(v){
+      for(const k of ["Ik","xr","tmin","tk","Icu","Icw","f"]) if(!(v[k]>0)) fail("Enter positive values.");
+      const kap=1.02+0.98*Math.exp(-3/v.xr), ip=kap*Math.SQRT2*v.Ik, tau=v.xr/(2*Math.PI*v.f), dc=100*Math.exp(-v.tmin/tau), dcStd=100*Math.exp(-v.tmin/0.045);
+      const nlv=I=>I<=4500?1.5:I<=6000?1.5:I<=10000?1.7:I<=20000?2.0:I<=50000?2.1:2.2;
+      const Icm=v.Icm!=null?v.Icm:(v.std==="mv"?(v.f>=60?2.6:2.5)*v.Icu:nlv(v.Icu)*v.Icu);
+      const L=Math.log(kap-1), fk=v.f*v.tk, m=kap>1.0001?(Math.exp(4*fk*L)-1)/(2*fk*L):0, Ith=v.Ik*Math.sqrt(m+1), Icwk=v.Icw*Math.sqrt(+v.tcw/v.tk);
+      const asym=v.Ik*Math.sqrt(1+2*(dc/100)**2);
+      const ok=[ip<=Icm, v.Ik<=v.Icu, Ith<=Icwk];
+      const out=[{l:"Peak factor κ / peak current i<sub>p</sub>",v:`${kap.toFixed(3)} / ${fmt(ip,"A")}`},{l:"Making check",v:`${fmt(ip,"A")} vs I<sub>cm</sub> ${fmt(Icm,"A")}`+(ok[0]?" ✓":" ✗"),b:1},
+        {l:"Breaking check (symmetrical)",v:`${fmt(v.Ik,"A")} vs ${fmt(v.Icu,"A")}`+(ok[1]?" ✓":" ✗"),b:1},
+        {l:"DC time constant τ",v:tau,u:"s"},{l:"DC component at contact separation",v:`${dc.toFixed(0)} % (standard 45 ms gives ${dcStd.toFixed(0)} %)`+(tau>0.045?" ⚠ above the standard — specify a breaker tested for the higher DC time constant":" ✓")},
+        {l:"Asymmetrical breaking current (rms)",v:asym,u:"A"},
+        {l:"Thermal equivalent I<sub>th</sub> for "+fmt(v.tk,"s"),v:`${fmt(Ith,"A")} (m = ${m.toFixed(3)})`},
+        {l:"Short-time withstand check",v:`I<sub>cw</sub> for ${fmt(v.tk,"s")}: ${fmt(Icwk,"A")} vs ${fmt(Ith,"A")}`+(ok[2]?" ✓":" ✗"),b:1},
+        {l:"Overall",v:ok.every(Boolean)&&tau<=0.045?"✓ breaker adequate":ok.every(Boolean)?"⚠ adequate except the DC time constant — check with the manufacturer":"✗ breaker not adequate",b:1}];
+      out.plot={rows:[["Peak / making",ip/Icm*100],["Breaking",v.Ik/v.Icu*100],["Thermal",Ith/Icwk*100],["DC %",dc/Math.max(dcStd,1)*100]]};
+      return out;
+    }
+  },
+  ex:`<p>An 11 kV switchboard has I″<sub>k</sub> = 25 kA with X/R = 14 at 50 Hz. The peak factor is κ = 1.02 + 0.98 · e<sup>−3/14</sup> = 1.811, so i<sub>p</sub> = <b>64.0 kA</b> — below the 78.75 kA making current (2.5 × 31.5 kA) of a 31.5 kA breaker. The DC time constant is 14 / (2π · 50) = 44.6 ms, just inside the standard 45 ms; at contact separation after 50 ms about 33 % DC remains.</p>
+  <p>For a 1 s backup clearing time, m = 0.048 and I<sub>th</sub> = 25 · √1.048 = <b>25.6 kA</b>, well within the 31.5 kA / 3 s rating (54.6 kA for 1 s). The breaker is adequate on all three counts.</p>`,
+  text:`<p>A circuit breaker sees three different stresses during a fault. Closing onto a fault, it must withstand the first <b>peak</b> i<sub>p</sub> (making capacity). Opening, it must interrupt the current at contact separation, including any remaining <b>DC component</b> (breaking capacity). And as part of the switchboard it must carry the fault current until a backup device clears it (short-time withstand I<sub>cw</sub>).</p>
+  <p>MV breakers to IEC 62271-100 are tested with a DC time constant of 45 ms. Close to large generators and transformers X/R can exceed 30 (τ > 100 ms), and the DC component at contact separation is then much larger than tested — a <b>special case</b> that needs a breaker rated for it, or a delayed opening. LV breakers to IEC 60947-2 state an ultimate breaking capacity I<sub>cu</sub>, a service breaking capacity I<sub>cs</sub> (as a % of I<sub>cu</sub>) and, for selective (category B) breakers, I<sub>cw</sub>.</p>`,
+  tips:["Use the maximum short-circuit current (c<sub>max</sub>, all sources and motors) for this check, and the IEC 60909 or IEC 61363 page to find it.","Near generators the AC component decays but the DC component can make the current zero-crossings late (delayed current zeros) — a known problem for generator breakers (IEC/IEEE 62271-37-013).","Switchboard busbars need the same I<sub>cw</sub> and peak withstand as the breakers."]
+},
+/* ---------------- CABLES (extended) ---------------- */
+{
+  id:"cable-selection", g:"Cables", t:"Cable Selection (All Criteria)",
+  kw:"cable selection sizing complete current carrying capacity ampacity voltage drop short circuit withstand disconnection loop impedance protective conductor pe iec 60364 method c e pvc xlpe one page",
+  intro:"Choose the cross-section of a low-voltage copper cable on one page: current-carrying capacity with derating and coordination with the protective device, voltage drop, short-circuit withstand and disconnection time — the largest requirement wins.",
+  f:[
+    ["I<sub>B</sub> ≤ I<sub>n</sub> ≤ I<sub>z</sub> &nbsp;&nbsp; I<sub>2</sub> ≤ 1.45 · I<sub>z</sub> &nbsp;&nbsp; I<sub>z</sub> = I<sub>0</sub> · k<sub>θ</sub> · k<sub>g</sub>","Overload coordination (IEC 60364-4-43)"],
+    ["k<sub>θ</sub> = √((θ<sub>max</sub> − θ<sub>a</sub>) / (θ<sub>max</sub> − θ<sub>ref</sub>))","Ambient temperature factor"],
+    ["ΔU = √3 · I<sub>B</sub> · L · (R′ cos φ + X′ sin φ) ≤ ΔU<sub>max</sub>","Voltage drop"],
+    ["S ≥ √(I<sub>k</sub>² · t) / k","Short-circuit (adiabatic) withstand"],
+    ["Z<sub>s</sub> = Z<sub>e</sub> + (R<sub>ph</sub> + R<sub>PE</sub>) ≤ U<sub>0</sub> / I<sub>a</sub>","Automatic disconnection in TN systems"]
+  ],
+  vars:[["I<sub>B</sub>","Design current","A"],["I<sub>n</sub>","Rated current of the protective device","A"],["I<sub>0</sub>, I<sub>z</sub>","Tabulated and corrected current-carrying capacity","A"],["I<sub>2</sub>","Conventional operating current (1.45 I<sub>n</sub> breakers, 1.6 I<sub>n</sub> gG fuses)","A"],["k<sub>θ</sub>, k<sub>g</sub>","Ambient and grouping factors","—"],["k","Adiabatic factor: 115 PVC, 143 XLPE (Cu)","A√s/mm²"],["Z<sub>e</sub>","External earth-fault loop impedance","Ω"],["I<sub>a</sub>","Current causing disconnection within the required time","A"]],
+  calc:{
+    hint:"Copper conductors, three-phase TN system, PE conductor sized per IEC 60364-5-54 Table 54.2. Tabulated capacities are typical values from IEC 60364-5-52 — check against the edition you work to.",
+    inputs:[
+      {k:"U",label:"Nominal voltage (line-to-line)",unit:"V",def:400},
+      {k:"IB",label:"Design current I<sub>B</sub>",unit:"A",def:80},
+      {k:"dev",label:"Protective device",type:"select",options:[["gG","gG fuse"],["B","MCB type B (5 · I<sub>n</sub>)"],["C","MCB type C (10 · I<sub>n</sub>)"],["D","MCB type D (20 · I<sub>n</sub>)"],["CB","Breaker with adjustable trip (enter I<sub>a</sub>)"]],def:"gG"},
+      {k:"In",label:"Device rated current I<sub>n</sub>",unit:"A",def:100},
+      {k:"Ia",show:v=>v.dev==="gG"||v.dev==="CB",label:"Disconnection current I<sub>a</sub>",unit:"A",def:550,hint:"Current for disconnection within 5 s (distribution) or 0.4 s (final circuits), from the device curve"},
+      {k:"meth",label:"Installation (IEC 60364-5-52)",type:"select",options:[["CX","C — clipped direct, XLPE"],["CP","C — clipped direct, PVC"],["EX","E — free air / tray, XLPE"],["EP","E — free air / tray, PVC"]],def:"CX"},
+      {k:"amb",label:"Ambient temperature",unit:"°C",p:false,def:30},
+      {k:"kg",label:"Grouping factor k<sub>g</sub>",p:false,def:1},
+      {k:"L",label:"Length",unit:"m",p:false,def:120},
+      {k:"pf",label:"Power factor cos φ",p:false,def:0.85},
+      {k:"vd",label:"Maximum voltage drop",unit:"%",p:false,def:4},
+      {k:"Ze",label:"External loop impedance Z<sub>e</sub>",unit:"Ω",p:false,def:0.05},
+      {k:"Ik",label:"Maximum fault current at the origin",unit:"A",def:"15k"},
+      {k:"tk",label:"Clearing time for that fault",unit:"s",p:false,def:0.1}
+    ],
+    compute(v){
+      for(const k of ["U","IB","In","L","vd","Ik","tk","kg"]) if(!(v[k]>0)) fail("Enter positive values.");
+      pfCheck(v.pf); if(!(v.Ze>=0)) fail("Z<sub>e</sub> cannot be negative.");
+      if(v.In<v.IB) fail("The device rating must be at least the design current (I<sub>B</sub> ≤ I<sub>n</sub>).");
+      const SZ=[1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300];
+      const TAB={CP:[17.5,24,32,41,57,76,96,119,144,184,223,259,299,341,403,464],CX:[22,30,40,51,70,94,119,148,180,232,282,328,379,434,514,593],
+                 EP:[18.5,25,34,43,60,80,101,126,153,196,238,276,319,364,430,497],EX:[23,32,42,54,75,100,127,158,192,246,298,346,399,456,538,621]}[v.meth];
+      const xl=v.meth[1]==="X", tmax=xl?90:70, k=xl?143:115;
+      if(!(v.amb<tmax-5)) fail("Ambient temperature too high for this insulation.");
+      const kt=Math.sqrt((tmax-v.amb)/(tmax-30)), kk=kt*v.kg, I2=v.dev==="gG"?1.6*v.In:1.45*v.In, Izreq=Math.max(v.In,I2/1.45);
+      const Ia=v.dev==="B"?5*v.In:v.dev==="C"?10*v.In:v.dev==="D"?20*v.In:v.Ia; if(!(Ia>0)) fail("Enter the disconnection current I<sub>a</sub>.");
+      const U0=v.U/SQ3, pe=S=>S<=16?S:S<=35?16:S/2, rT=rhoT("cu",tmax);
+      const first=f=>{ const i=SZ.findIndex(f); return i<0?null:SZ[i]; };
+      const sA=first((S,i)=>TAB[i]*kk>=Izreq);
+      const sV=first(S=>vdrop({sys:"3",U:v.U,I:v.IB,L:v.L,m:"cu",pf:v.pf,th:tmax,x:0.08},S)/v.U*100<=v.vd);
+      const sK=first(S=>S>=Math.sqrt(v.Ik*v.Ik*v.tk)/k);
+      const zs=S=>v.Ze+rT*v.L*(1/S+1/pe(S))*1.0, sD=first(S=>zs(S)<=U0/Ia);
+      const need=[sA,sV,sK,sD]; if(need.some(x=>x==null)) fail("No standard size up to 300 mm² meets every criterion — use parallel cables, a shorter route or a different device.");
+      const S=Math.max(...need), Iz=TAB[SZ.indexOf(S)]*kk, du=vdrop({sys:"3",U:v.U,I:v.IB,L:v.L,m:"cu",pf:v.pf,th:tmax,x:0.08},S);
+      const gov=["current capacity","voltage drop","short-circuit withstand","disconnection"][need.indexOf(S)];
+      const out=[{l:"Selected cross-section",v:`${S} mm² Cu (PE ${pe(S)} mm²)`,b:1},{l:"Governing criterion",v:gov,b:1},
+        {l:"1. Current capacity",v:`≥ ${sA} mm² — I<sub>z</sub> needed ${fmt(Izreq,"A")} (k<sub>θ</sub> ${kt.toFixed(2)}, k<sub>g</sub> ${v.kg})`},
+        {l:"2. Voltage drop",v:`≥ ${sV} mm² — limit ${v.vd} %`},{l:"3. Short-circuit withstand",v:`≥ ${sK} mm² — √(I²t)/k = ${(Math.sqrt(v.Ik*v.Ik*v.tk)/k).toFixed(1)} mm²`},
+        {l:"4. Disconnection",v:`≥ ${sD} mm² — Z<sub>s</sub> ≤ ${fmt(U0/Ia,"Ω")} (I<sub>a</sub> ${fmt(Ia,"A")})`},
+        {l:"Result with "+S+" mm²",v:`I<sub>z</sub> ${fmt(Iz,"A")}, ΔU ${(du/v.U*100).toFixed(2)} %, Z<sub>s</sub> ${fmt(zs(S),"Ω")}`}];
+      out.plot={rows:[["Current capacity",sA],["Voltage drop",sV],["Short circuit",sK],["Disconnection",sD]],S};
+      return out;
+    }
+  },
+  ex:`<p>A 400 V feeder carries 80 A over 120 m, protected by a 100 A gG fuse (I<sub>a</sub> = 550 A for 5 s). XLPE cable, method C, 30 °C, no grouping. Because a gG fuse's conventional current is 1.6 · I<sub>n</sub>, the cable needs I<sub>z</sub> ≥ 1.6 · 100 / 1.45 = 110 A → 25 mm² (119 A). The 4 % voltage drop limit also needs 25 mm² (3.3 %; 16 mm² would give 5.0 %).</p>
+  <p>The 15 kA / 0.1 s fault needs √(15 000² · 0.1)/143 = 33.2 mm² → 35 mm², and disconnection needs Z<sub>s</sub> ≤ 230 V / 550 A = 0.42 Ω, which even 16 mm² meets. The short-circuit criterion governs: <b>35 mm²</b> with a 16 mm² PE, giving I<sub>z</sub> = 148 A, 2.39 % voltage drop and Z<sub>s</sub> = 0.29 Ω.</p>`,
+  text:`<p>A cable must satisfy four independent requirements, and the largest cross-section any of them demands is the answer. <b>Current-carrying capacity</b> keeps the insulation below its maximum temperature in normal service; it depends on the installation method, ambient temperature and grouping with other circuits, and it must be coordinated with the protective device so that overloads are cleared before the cable is damaged.</p>
+  <p><b>Voltage drop</b> keeps the equipment voltage within tolerance (typically 3–5 % for lighting and power). The <b>short-circuit withstand</b> limits the temperature reached during the fault current until the device clears it — a concern for small cables close to large transformers. <b>Disconnection</b> ensures the earth-fault loop impedance is low enough for the device to trip in time (0.4 s for final circuits, 5 s for distribution circuits in TN systems), which governs long, lightly loaded circuits.</p>
+  <p>For detailed checks of each criterion use the dedicated pages: Cable Ampacity & Derating, Voltage Drop – Short Cables, Cable Short-Circuit Withstand and Earth Fault Loop Impedance.</p>`,
+  tips:["The tabulated values are for copper with three loaded conductors; aluminium carries about 78 % of the copper current for the same size.","Short-circuit withstand often governs for small final circuits fed directly from a large switchboard — current-limiting devices reduce the I²t greatly.","Long feeders with fuses usually fail the disconnection check first: consider an RCD or a breaker with a lower magnetic setting."]
+},
+{
+  id:"cable-charging", g:"Cables", t:"MV Cable Capacitance & Charging Current",
+  kw:"mv cable capacitance charging current reactive power earth fault current isolated system screened single core radial field xlpe epr permittivity insulation thickness breaker cable charging breaking current iec 62271-100",
+  intro:"Capacitance, charging current and reactive power of a screened medium-voltage cable, and the capacitive earth-fault current it adds to an isolated or resistance-earthed system.",
+  f:[
+    ["C′ = 2π · ε<sub>0</sub> · ε<sub>r</sub> / ln(D / d)","Capacitance per metre of a screened (radial-field) cable"],
+    ["I<sub>C</sub> = (U / √3) · ω · C′ · L","Charging current per phase"],
+    ["Q<sub>C</sub> = U² · ω · C′ · L","Three-phase charging reactive power"],
+    ["I<sub>E</sub> = 3 · I<sub>C</sub>","Capacitive earth-fault current contributed in an isolated system"]
+  ],
+  vars:[["ε<sub>0</sub>","Permittivity of free space, 8.854 · 10⁻¹² F/m","F/m"],["ε<sub>r</sub>","Relative permittivity: XLPE 2.3–2.5, EPR 2.8–3.0, paper 3.5–4","—"],["d","Diameter over the conductor screen","mm"],["D","Diameter over the insulation (= d + 2 · insulation thickness)","mm"],["U","Line-to-line voltage","V"],["L","Cable length","km"],["C′","Capacitance per phase","µF/km"]],
+  calc:{
+    hint:"Single-core or three-core cable with an individual screen on each core.",
+    inputs:[
+      {k:"U",label:"System voltage U",unit:"V",def:"11k"},
+      {k:"f",label:"Frequency",unit:"Hz",p:false,def:()=>S.freq},
+      {k:"er",label:"Relative permittivity ε<sub>r</sub>",p:false,def:2.5},
+      {k:"d",label:"Diameter over conductor screen d",unit:"mm",p:false,def:19.2,hint:"≈ conductor diameter + 2 × 0.8 mm"},
+      {k:"t",label:"Insulation thickness",unit:"mm",p:false,def:3.4,hint:"XLPE: 3.4 mm (12 kV), 5.5 mm (24 kV), 8 mm (36 kV)"},
+      {k:"L",label:"Cable length L",unit:"km",p:false,def:5},
+      {k:"Ich",label:"Breaker rated cable-charging breaking current",unit:"A",opt:1,def:25,hint:"IEC 62271-100 preferred values: 25 A (12 kV), 31.5 A (24 kV), 50 A (36 kV)"}
+    ],
+    compute(v){
+      for(const k of ["U","f","er","d","t","L"]) if(!(v[k]>0)) fail("Enter positive values.");
+      const D=v.d+2*v.t, Cm=2*Math.PI*8.854e-12*v.er/Math.log(D/v.d), C=Cm*1000*v.L, w=2*Math.PI*v.f, Ic=v.U/SQ3*w*C, Q=v.U*v.U*w*C;
+      const out=[{l:"Capacitance per phase C′",v:(Cm*1e9).toFixed(3)+" µF/km",b:1},{l:"Total capacitance per phase",v:C,u:"F"},{l:"Charging current per phase I<sub>C</sub>",v:Ic,u:"A",b:1},
+        {l:"Charging reactive power Q<sub>C</sub>",v:Q,u:"var"},{l:"Capacitive earth-fault current (isolated system)",v:3*Ic,u:"A",b:1},
+        {l:"Per km",v:`${fmt(Ic/v.L,"A")} charging current, ${fmt(3*Ic/v.L,"A")} earth-fault current`},
+        {l:"NGR for this cable alone (I<sub>R</sub> ≥ 3 · I<sub>C</sub>)",v:`≥ ${fmt(3*Ic,"A")}`},
+        {l:"Length with 10 A earth-fault current (self-extinguishing limit)",v:fmt(10/(3*Ic/v.L),"km")}];
+      if(v.Ich!=null) out.push({l:"Breaker cable-charging duty",v:`${fmt(Ic,"A")} vs ${fmt(v.Ich,"A")}`+(Ic<=v.Ich?" ✓":" ✗ above the rated cable-charging breaking current")});
+      out.plot={k:3*Ic/v.L,L:v.L};
+      return out;
+    }
+  },
+  ex:`<p>An 11 kV, 240 mm² XLPE cable has a diameter of 19.2 mm over the conductor screen and 3.4 mm insulation, so D = 26.0 mm. Its capacitance is 2π · 8.854 · 10⁻¹² · 2.5 / ln(26.0/19.2) = <b>0.459 µF/km</b> — in line with manufacturers' data of 0.4–0.5 µF/km.</p>
+  <p>A 5 km length draws (11 000/√3) · 2π · 50 · 2.30 µF = <b>4.58 A</b> per phase, or 87 kvar. In an isolated system it contributes 3 · 4.58 = <b>13.7 A</b> to an earth fault — already above the ≈ 10 A at which arcing earth faults stop extinguishing by themselves, so the system needs resistance or resonant earthing. The breaker's 25 A cable-charging rating is ample.</p>`,
+  text:`<p>A screened cable is a cylindrical capacitor: the conductor (with its semiconducting screen) is one electrode, the earthed insulation screen the other. Its capacitance per length depends only on the ratio of the diameters and the permittivity of the insulation — which is why MV cables have 30–50 times the capacitance of an overhead line.</p>
+  <p>The <b>charging current</b> flows whenever the cable is energised, even with no load. It matters for: the capacitive earth-fault current in isolated and resonant-earthed systems (and the size of NGRs and Petersen coils); the reactive power the cable supplies to the network, which raises voltage at light load; and the breaker's ability to switch an unloaded cable without restrikes (rated cable-charging breaking current in IEC 62271-100). For long and high-voltage cables (umbilicals, export cables), see Voltage Drop – Long Umbilical Cables.</p>`,
+  tips:["Take C′ from the cable data sheet where available — semiconducting screens and manufacturing tolerances shift it by several percent.","Three-core belted (unscreened) cables have a different field and need the manufacturer's operating capacitance.","Sum the charging currents of all galvanically connected cables and overhead lines for earth-fault calculations — see the Neutral Grounding pages."]
+},
+/* ---------------- TRANSFORMERS (extended) ---------------- */
+{
+  id:"transformer-inrush", g:"Transformers", t:"Transformer Inrush Current",
+  kw:"transformer inrush current magnetising energising remanence saturation flux density air-core reactance first peak decay second harmonic sympathetic inrush voltage dip",
+  intro:"Estimate the first peak and decay of the magnetising inrush current when a transformer is switched on, from its core flux densities and air-core reactance, and the voltage dip it causes.",
+  f:[
+    ["î<sub>1</sub> ≈ √2 · U<sub>ph</sub> · (2B<sub>n</sub> + B<sub>r</sub> − B<sub>s</sub>) / (B<sub>n</sub> · (X<sub>air</sub> + X<sub>s</sub>))","First inrush peak, switching at voltage zero (worst case)"],
+    ["î(t) ≈ î<sub>1</sub> · e<sup>−t/τ</sup>","Approximate decay of the peaks"],
+    ["ΔU ≈ (î<sub>1</sub>/√2) · X<sub>s</sub> / U<sub>ph</sub>","Approximate voltage dip at the supply bus (first cycle)"]
+  ],
+  vars:[["U<sub>ph</sub>","Phase voltage of the energised winding","V"],["B<sub>n</sub>","Rated peak flux density (1.5–1.75 T)","T"],["B<sub>r</sub>","Remanent flux density (0–80 % of B<sub>n</sub>)","T"],["B<sub>s</sub>","Saturation flux density (≈ 2.0–2.05 T)","T"],["X<sub>air</sub>","Air-core reactance of the energised winding","Ω"],["X<sub>s</sub>","Source reactance","Ω"],["τ","Decay time constant (0.1 s small … several seconds large)","s"]],
+  calc:{
+    hint:"Single-phase worst case at voltage zero with maximum remanence of the same polarity. Three-phase transformers show similar peaks in the worst phase.",
+    inputs:[
+      {k:"S",label:"Transformer rating S<sub>rT</sub>",unit:"VA",def:"10M"},
+      {k:"U",label:"Energised winding voltage",unit:"V",def:"33k"},
+      {k:"Bn",label:"Rated flux density B<sub>n</sub>",unit:"T",p:false,def:1.7},
+      {k:"Bs",label:"Saturation flux density B<sub>s</sub>",unit:"T",p:false,def:2.03},
+      {k:"br",label:"Remanence B<sub>r</sub>",unit:"% of B<sub>n</sub>",p:false,def:70},
+      {k:"xa",label:"Air-core reactance X<sub>air</sub>",unit:"% on rating",p:false,def:20,hint:"Outer (HV) winding: ≈ 15–30 %; inner winding lower → higher inrush"},
+      {k:"Sk",label:"Supply S″<sub>k</sub>",unit:"VA",def:"500M"},
+      {k:"tau",label:"Decay time constant τ",unit:"s",p:false,def:1}
+    ],
+    compute(v){
+      for(const k of ["S","U","Bn","Bs","xa","Sk","tau"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(!(v.br>=0&&v.br<=95)) fail("Remanence must be between 0 and 95 %.");
+      const Br=v.br/100*v.Bn, f=(2*v.Bn+Br-v.Bs)/v.Bn; if(f<=0) fail("No saturation is reached with these flux densities — no significant inrush.");
+      const Zb=v.U*v.U/v.S, Xa=v.xa/100*Zb, Xs=1.1*v.U*v.U/v.Sk, Uph=v.U/SQ3, ip=Math.SQRT2*Uph*f/(Xa+Xs), In=v.S/(SQ3*v.U), dip=ip/Math.SQRT2*Xs/Uph*100;
+      const out=[{l:"Rated current I<sub>r</sub>",v:In,u:"A"},{l:"First inrush peak î<sub>1</sub>",v:ip,u:"A",b:1},{l:"Multiple of rated peak current",v:(ip/(Math.SQRT2*In)).toFixed(1)+" ×",b:1},
+        {l:"Saturating flux excursion (2B<sub>n</sub> + B<sub>r</sub> − B<sub>s</sub>)/B<sub>n</sub>",v:f.toFixed(2)},{l:"Peak after 0.1 s / 0.5 s / 1 s",v:[0.1,0.5,1].map(t=>fmt(ip*Math.exp(-t/v.tau),"A")).join(" / ")},
+        {l:"Approximate voltage dip at the supply bus",v:dip.toFixed(1)+" %"},
+        {l:"Without remanence (B<sub>r</sub> = 0)",v:fmt(Math.SQRT2*Uph*Math.max(0,(2*v.Bn-v.Bs)/v.Bn)/(Xa+Xs),"A")},
+        {l:"Protection",v:"Differential: 2nd-harmonic blocking (inrush has 15–60 % 2nd harmonic). Overcurrent: high-set above the inrush peak, or with inrush blocking."}];
+      out.plot={ip,tau:v.tau,In};
+      return out;
+    }
+  },
+  ex:`<p>A 10 MVA, 33 kV transformer (rated current 175 A, rated peak 247 A) is designed for 1.7 T and saturates at 2.03 T; after a previous switch-off 70 % remanence (1.19 T) remains. Switched on at voltage zero, the flux would swing to 2 · 1.7 + 1.19 = 4.59 T, far beyond saturation: the excess (4.59 − 2.03)/1.7 = 1.51 of the rated flux must be driven through the air-core reactance.</p>
+  <p>With X<sub>air</sub> = 20 % of the base impedance (21.8 Ω) and a 500 MVA source (2.4 Ω), the first peak is √2 · 19 053 · 1.51 / 24.2 Ω ≈ <b>1.68 kA</b> — <b>6.8 ×</b> the rated peak current. It decays to about 1.0 kA after 0.5 s, and the dip at the 33 kV bus is about 15 %. Without remanence the peak would be only 0.9 kA.</p>`,
+  text:`<p>In normal service the core flux follows the voltage and stays below its rated value. At switch-on, the flux must start from the remanent value left at the previous switch-off — but the voltage demands a flux that is symmetrical about zero. Switching at voltage zero, the flux therefore rises to up to twice the rated peak <i>plus</i> the remanence. Above about 2 T the core saturates and behaves like air, and the current is limited only by the air-core reactance of the winding — the <b>inrush current</b>.</p>
+  <p>The inrush is unidirectional, rich in the 2nd harmonic, and decays as the winding resistance damps the DC flux offset — within a few cycles for small transformers, over seconds for large ones. It can trip overcurrent and differential relays, cause voltage dips, and even drive <b>sympathetic inrush</b> in transformers already in service on the same bus. Mitigations are pre-insertion resistors, point-on-wave (controlled) switching, pre-magnetisation and protection with harmonic blocking.</p>`,
+  tips:["Rule of thumb for the first peak: 10–15 × rated peak for small (< 1 MVA), 6–10 × for medium and 3–6 × for large transformers.","Energising from the inner (LV) winding gives a higher inrush than from the outer winding, because its air-core reactance is smaller.","Controlled switching that closes each phase at the optimum point on wave can practically eliminate inrush."]
+},
+{
+  id:"transformer-parallel", g:"Transformers", t:"Parallel Operation of Transformers",
+  kw:"parallel transformers load sharing impedance voltage uk circulating current ratio mismatch tap difference rating ratio conditions vector group",
+  intro:"Load sharing between two transformers in parallel with different ratings and impedances, the largest load without overloading either, and the circulating current caused by a voltage-ratio difference.",
+  f:[
+    ["S<sub>i</sub> = S<sub>load</sub> · (S<sub>r,i</sub> / u<sub>k,i</sub>) / Σ (S<sub>r,j</sub> / u<sub>k,j</sub>)","Load share of each transformer (similar X/R)"],
+    ["S<sub>max</sub> = min<sub>i</sub> [ S<sub>r,i</sub> · Σ(S<sub>r,j</sub>/u<sub>k,j</sub>) / (S<sub>r,i</sub>/u<sub>k,i</sub>) ]","Largest total load without overloading either unit"],
+    ["I<sub>circ</sub> / I<sub>r1</sub> = Δu / (u<sub>k1</sub> + u<sub>k2</sub> · S<sub>r1</sub>/S<sub>r2</sub>)","Circulating current from a voltage-ratio difference Δu (in %)"]
+  ],
+  vars:[["S<sub>r,i</sub>","Rated power of transformer i","VA"],["u<sub>k,i</sub>","Short-circuit voltage","%"],["S<sub>load</sub>","Total load","VA"],["Δu","Difference of no-load secondary voltages (ratio or tap mismatch)","%"],["I<sub>circ</sub>","Circulating current at no load","A"]],
+  calc:{
+    hint:"Same vector group is assumed (otherwise parallel operation is impossible). Load sharing assumes similar X/R ratios.",
+    inputs:[
+      {k:"S1",label:"T1 rating S<sub>r1</sub>",unit:"VA",def:"2.5M"},
+      {k:"u1",label:"T1 u<sub>k1</sub>",unit:"%",p:false,def:6},
+      {k:"S2",label:"T2 rating S<sub>r2</sub>",unit:"VA",def:"1.6M"},
+      {k:"u2",label:"T2 u<sub>k2</sub>",unit:"%",p:false,def:5.5},
+      {k:"SL",label:"Total load S<sub>load</sub>",unit:"VA",def:"3.8M"},
+      {k:"U",label:"Secondary voltage",unit:"V",def:400},
+      {k:"du",label:"Voltage-ratio difference Δu",unit:"%",p:false,def:0.5,hint:"e.g. one tap step apart: 2.5 %"}
+    ],
+    compute(v){
+      for(const k of ["S1","u1","S2","u2","SL","U"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(!(v.du>=0)) fail("Δu cannot be negative.");
+      const y1=v.S1/v.u1, y2=v.S2/v.u2, Y=y1+y2, L1=v.SL*y1/Y, L2=v.SL*y2/Y, Smax=Math.min(v.S1*Y/y1,v.S2*Y/y2), ic=v.du/(v.u1+v.u2*v.S1/v.S2), I1=v.S1/(SQ3*v.U);
+      const rr=Math.max(v.S1,v.S2)/Math.min(v.S1,v.S2), dev=Math.abs(v.u1-v.u2)/Math.min(v.u1,v.u2)*100;
+      const out=[{l:"T1 load",v:`${fmt(L1,"VA")} = ${(L1/v.S1*100).toFixed(0)} % of rating`+(L1>v.S1?" ✗ overloaded":""),b:1},{l:"T2 load",v:`${fmt(L2,"VA")} = ${(L2/v.S2*100).toFixed(0)} % of rating`+(L2>v.S2?" ✗ overloaded":""),b:1},
+        {l:"Largest load without overload",v:`${fmt(Smax,"VA")} (${(Smax/(v.S1+v.S2)*100).toFixed(0)} % of the installed ${fmt(v.S1+v.S2,"VA")})`,b:1},
+        {l:"Circulating current",v:`${fmt(ic*I1,"A")} = ${(ic*100).toFixed(1)} % of T1 rated current`},
+        {l:"u<sub>k</sub> difference",v:dev.toFixed(0)+" %"+(dev<=10?" ✓ within ±10 % (IEC 60076-8)":" ⚠ above 10 % — poor load sharing")},
+        {l:"Rating ratio",v:rr.toFixed(1)+" : 1"+(rr<=3?" ✓ ≤ 3:1":" ⚠ above 3:1 — not recommended")},
+        {l:"Ratio difference",v:v.du+" %"+(v.du<=0.5?" ✓ ≤ 0.5 %":" ⚠ above 0.5 % — circulating current loads both units at no load")}];
+      out.plot={rows:[["T1",L1/v.S1*100],["T2",L2/v.S2*100]],Smax};
+      return out;
+    }
+  },
+  ex:`<p>A 2.5 MVA (u<sub>k</sub> = 6 %) and a 1.6 MVA (u<sub>k</sub> = 5.5 %) transformer share a 3.8 MVA load. The admittances are 2.5/6 = 0.417 and 1.6/5.5 = 0.291, so T1 takes 59 % of the load (2.24 MVA, <b>90 %</b> of its rating) and T2 41 % (1.56 MVA, <b>98 %</b>). Because T2 has the lower impedance it reaches full load first: the pair can carry at most <b>3.89 MVA</b> — 95 % of the installed 4.1 MVA.</p>
+  <p>A 0.5 % difference in voltage ratio drives a circulating current of 0.5 / (6 + 5.5 · 2.5/1.6) = 3.4 % of T1's rated current (124 A at 400 V) even at no load. Both the u<sub>k</sub> difference (9 %) and the rating ratio (1.6:1) are within the usual limits.</p>`,
+  text:`<p>Transformers in parallel share the load in inverse proportion to their impedances, not in proportion to their ratings. Only when the per-unit impedances (u<sub>k</sub>) are equal does each transformer carry the same fraction of its rating; otherwise the one with the lower u<sub>k</sub> is overloaded first and the installed capacity cannot be fully used.</p>
+  <table><tr><th>Condition for parallel operation</th><th>Why</th></tr><tr><td>Same vector group (phase shift)</td><td>Otherwise huge circulating currents — a short circuit</td></tr><tr><td>Same voltage ratio (≤ 0.5 %)</td><td>Ratio differences drive circulating current at any load</td></tr><tr><td>u<sub>k</sub> within ±10 %</td><td>Fair load sharing</td></tr><tr><td>Ratings within 3:1</td><td>Similar X/R, so the currents add in phase</td></tr></table>
+  <p>On-load tap changers on parallel units must be kept in step — by master–follower control or circulating-current minimisation — or the tap difference acts as a ratio difference.</p>`,
+  tips:["Parallel transformers double the short-circuit current on the secondary bus — check the switchgear rating.","If one unit has a much lower u<sub>k</sub>, a series reactor or an open bus section may be better than parallel operation.","Check load sharing at the tap positions you actually use; u<sub>k</sub> changes with the tap."]
+},
+{
+  id:"transformer-harmonic-derating", g:"Transformers", t:"Transformer Derating for Harmonics",
+  kw:"transformer harmonic derating k-factor fhl harmonic loss factor ieee c57.110 eddy current loss stray loss nonlinear load vfd rectifier capacity reduction",
+  intro:"How much a transformer must be derated when it feeds non-linear loads such as drives and rectifiers: harmonic loss factor and maximum load to IEEE C57.110, and the K-factor rating to specify instead.",
+  f:[
+    ["F<sub>HL</sub> = Σ (I<sub>h</sub>/I<sub>1</sub>)² · h² / Σ (I<sub>h</sub>/I<sub>1</sub>)²","Harmonic loss factor for winding eddy-current losses"],
+    ["K = Σ (I<sub>h</sub>/I)² · h²","K-factor (UL 1561), I = total rms current"],
+    ["I<sub>max</sub> / I<sub>r</sub> = √( (1 + P<sub>EC-R</sub>) / (1 + F<sub>HL</sub> · P<sub>EC-R</sub>) )","Permissible rms load current (IEEE C57.110, eddy losses only)"]
+  ],
+  vars:[["h","Harmonic order","—"],["I<sub>h</sub>/I<sub>1</sub>","Harmonic current relative to the fundamental","—"],["F<sub>HL</sub>","Harmonic loss factor","—"],["K","K-factor","—"],["P<sub>EC-R</sub>","Rated winding eddy-current loss, per unit of the I²R loss (≈ 0.05–0.15 dry type, 0.02–0.05 oil)","p.u."],["I<sub>max</sub>","Maximum permissible rms load current","A"]],
+  calc:{
+    hint:"Enter the harmonic orders and their currents in % of the fundamental (e.g. from the Harmonic Distortion page or a drive data sheet).",
+    inputs:[
+      {k:"h",label:"Harmonic orders h",type:"list",def:"5, 7, 11, 13, 17, 19, 23, 25"},
+      {k:"ih",label:"Harmonic currents (% of fundamental)",type:"list",def:"35, 12, 7, 5, 3, 2, 1.5, 1.2"},
+      {k:"pec",label:"Rated eddy-current loss P<sub>EC-R</sub>",unit:"p.u.",p:false,def:0.1},
+      {k:"S",label:"Transformer rating",unit:"VA",def:"1M"}
+    ],
+    compute(v){
+      if(v.h.length!==v.ih.length) fail("Give one current for each harmonic order.");
+      if(v.h.some(x=>!(x>1))||v.ih.some(x=>!(x>=0))) fail("Orders must be above 1 and currents non-negative.");
+      if(!(v.pec>0&&v.S>0)) fail("Enter positive values.");
+      const a=[[1,1],...v.h.map((h,k)=>[h,v.ih[k]/100])], s2=a.reduce((s,[h,i])=>s+i*i,0), sh=a.reduce((s,[h,i])=>s+i*i*h*h,0);
+      const FHL=sh/s2, K=sh/s2, thd=Math.sqrt(s2-1)*100, Imax=Math.sqrt((1+v.pec)/(1+FHL*v.pec));
+      const kr=[1,4,9,13,20,30,40,50].find(x=>x>=K)||"> 50";
+      const out=[{l:"THD<sub>I</sub>",v:thd.toFixed(1)+" %"},{l:"Harmonic loss factor F<sub>HL</sub>",v:FHL.toFixed(2),b:1},{l:"K-factor",v:K.toFixed(2)},
+        {l:"Maximum load current",v:`${(Imax*100).toFixed(1)} % of rated current`,b:1},{l:"Usable capacity",v:fmt(Imax*v.S,"VA"),b:1},
+        {l:"K-rated transformer to specify instead",v:`K-${kr}`},{l:"Note",v:"For oil-immersed transformers also check the other stray losses (structural parts, F<sub>HL-STR</sub> with h<sup>0.8</sup>), which govern top-oil temperature."}];
+      out.plot={rows:a.slice(1).map(([h,i])=>[ORD(h),i*i*h*h/s2*100])};
+      return out;
+    }
+  },
+  ex:`<p>A 1 MVA dry-type transformer (P<sub>EC-R</sub> = 0.10) feeds 6-pulse drives with chokes: 35 % 5th, 12 % 7th, 7 % 11th, 5 % 13th and smaller higher orders. The current THD is 38.2 %. Weighted by h², the harmonics raise the eddy losses strongly: F<sub>HL</sub> = <b>5.58</b> — the 5th harmonic alone contributes 0.35² · 25 = 3.06.</p>
+  <p>The permissible load is √(1.10 / (1 + 5.58 · 0.10)) = <b>84.0 %</b> of rated current, so the transformer can supply only about 840 kVA of this load. Alternatively a K-9 rated transformer would carry the full load.</p>`,
+  text:`<p>Harmonic currents heat a transformer more than their rms value suggests. The I²R loss rises only with the total rms current, but the <b>eddy-current losses</b> in the windings grow with the square of the frequency, i.e. with h². A 5th harmonic of 35 % therefore adds 0.35² · 25 ≈ 3 times its "share" of eddy losses. Since eddy losses are concentrated at the ends of the windings, they create hot spots.</p>
+  <p>IEEE C57.110 calculates how far the load current must be reduced so that the total winding losses with harmonics do not exceed the rated losses. The <b>K-factor</b> (UL 1561) expresses the same idea as a rating: a K-rated transformer is designed to carry its rated current with a spectrum of that K value. F<sub>HL</sub> and K are numerically equal; they differ only in how they are normalised.</p>`,
+  tips:["Ask the manufacturer for P<sub>EC-R</sub>; it varies widely with conductor size and winding design.","Drives with 12-pulse or active front ends have much lower F<sub>HL</sub> — compare the derating with the extra cost of a better front end.","Neutral conductors in LV distribution can carry triplen harmonics from single-phase loads; check them separately."]
+},
+/* ---------------- ENERGY (extended) ---------------- */
+{
+  id:"battery-sizing", g:"Energy & Renewables", t:"Battery Sizing (IEEE 485)",
+  kw:"battery sizing ieee 485 duty cycle station battery dc system ups lead acid vrla capacity rating factor kt aging factor temperature correction design margin number of cells end voltage float boost",
+  intro:"Size a stationary battery for a DC load duty cycle with the IEEE 485 section method: required ampere-hours with temperature, design and ageing factors, and the number of cells for the allowed voltage window.",
+  f:[
+    ["F<sub>S</sub> = Σ<sub>p=1…S</sub> (A<sub>p</sub> − A<sub>p−1</sub>) · K<sub>t</sub>(t<sub>p→S</sub>)","Capacity needed for section S (periods 1 to S); the largest section governs"],
+    ["C = max(F<sub>S</sub>) · T<sub>c</sub> · D<sub>m</sub> · A<sub>f</sub>","Required rated capacity with temperature, design-margin and ageing factors"],
+    ["K<sub>t</sub> = t / c(t)","Capacity rating factor: rated Ah needed per ampere for a discharge of duration t"],
+    ["n = ⌊U<sub>max</sub> / U<sub>cell,boost</sub>⌋ &nbsp;&nbsp; U<sub>end</sub> = U<sub>min</sub> / n","Number of cells and end-of-discharge voltage per cell"]
+  ],
+  vars:[["A<sub>p</sub>","Current of period p (A<sub>0</sub> = 0)","A"],["t<sub>p→S</sub>","Time from the start of period p to the end of section S","min"],["c(t)","Fraction of the 10-hour capacity a battery delivers when discharged in time t","—"],["T<sub>c</sub>","Temperature correction (1.0 at 25 °C, ≈ 1.11 at 15 °C, ≈ 1.19 at 10 °C for lead-acid)","—"],["D<sub>m</sub>","Design margin (1.1–1.15)","—"],["A<sub>f</sub>","Ageing factor (1.25 for lead-acid: replace at 80 % capacity)","—"],["U<sub>max</sub>, U<sub>min</sub>","Highest and lowest allowed DC system voltage","V"]],
+  calc:{
+    hint:"K_t uses a typical VRLA curve (to 1.75 V/cell, rated at the 10-hour rate). Use the K_t values of the chosen cell type for the final design.",
+    inputs:[
+      {k:"A",label:"Period currents A<sub>1</sub>, A<sub>2</sub>, …",unit:"A",type:"list",def:"40, 15, 30"},
+      {k:"M",label:"Period durations",unit:"min",type:"list",def:"1, 118, 1"},
+      {k:"Tc",label:"Temperature correction T<sub>c</sub>",p:false,def:1.0},
+      {k:"Dm",label:"Design margin D<sub>m</sub>",p:false,def:1.1},
+      {k:"Af",label:"Ageing factor A<sub>f</sub>",p:false,def:1.25},
+      {k:"Un",label:"Nominal DC system voltage",unit:"V",def:110},
+      {k:"umax",label:"Maximum voltage",unit:"%",p:false,def:110},
+      {k:"umin",label:"Minimum voltage",unit:"%",p:false,def:88},
+      {k:"vb",label:"Cell charging (boost) voltage",unit:"V/cell",p:false,def:2.35,hint:"VRLA ≈ 2.27 float, 2.35 boost; NiCd ≈ 1.45 / 1.55"}
+    ],
+    compute(v){
+      if(v.A.length!==v.M.length||!v.A.length) fail("Give one duration for each period current.");
+      if(v.A.some(x=>!(x>=0))||v.M.some(x=>!(x>0))) fail("Currents must be ≥ 0 and durations positive.");
+      for(const k of ["Tc","Dm","Af","Un","umax","umin","vb"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(v.umin>=v.umax) fail("The minimum voltage must be below the maximum.");
+      const TT=[[1,0.07],[5,0.22],[15,0.38],[30,0.5],[60,0.62],[180,0.8],[300,0.88],[480,0.97],[600,1.0],[1200,1.05]];
+      const cf=t=>{ if(t<=TT[0][0]) return TT[0][1]; for(let i=1;i<TT.length;i++) if(t<=TT[i][0]){ const [a,ya]=TT[i-1],[b,yb]=TT[i], r=Math.log(t/a)/Math.log(b/a); return ya+(yb-ya)*r; } return TT[TT.length-1][1]; };
+      const Kt=tm=>tm/60/cf(tm);
+      const F=[]; for(let s=0;s<v.A.length;s++){ let sum=0; for(let p=0;p<=s;p++){ let t=0; for(let q=p;q<=s;q++) t+=v.M[q]; sum+=(v.A[p]-(p?v.A[p-1]:0))*Kt(t); } F.push(sum); }
+      const Fm=Math.max(...F), Smax=F.indexOf(Fm)+1, C=Fm*v.Tc*v.Dm*v.Af, Ah=v.A.reduce((s,a,k)=>s+a*v.M[k]/60,0);
+      const Umax=v.Un*v.umax/100, Umin=v.Un*v.umin/100, n=Math.floor(Umax/v.vb), Ue=Umin/n; if(n<1) fail("The cell charging voltage is higher than the maximum system voltage — check the values.");
+      const std=[25,50,75,100,125,150,200,250,300,400,500,600,800,1000,1200,1500,2000].find(x=>x>=C);
+      const out=[{l:"Capacity per section F<sub>S</sub>",v:F.map((f,k)=>`S${k+1}: ${f.toFixed(1)} Ah`).join(" · ")},{l:"Governing section",v:`S${Smax} — ${Fm.toFixed(1)} Ah`},
+        {l:"Required rated capacity (10 h)",v:`${C.toFixed(1)} Ah`,b:1},{l:"Next standard size",v:std?`${std} Ah`:"> 2000 Ah — parallel strings",b:1},
+        {l:"Energy drawn in the duty cycle",v:`${Ah.toFixed(1)} Ah over ${v.M.reduce((s,x)=>s+x,0)} min`},
+        {l:"Number of cells",v:`${n} (max. ${fmt(Umax,"V")} / ${v.vb} V)`,b:1},{l:"End-of-discharge voltage per cell",v:`${Ue.toFixed(3)} V`+(v.vb>2?(Ue>=1.75?" ✓ ≥ 1.75 V (curve basis)":" ⚠ below 1.75 V — the K_t basis differs; cells will be discharged deeper"):"")}];
+      out.plot={A:v.A,M:v.M};
+      return out;
+    }
+  },
+  ex:`<p>A 110 V substation battery must supply 40 A for the first minute (breaker tripping and emergency loads), 15 A for the next 118 minutes and 30 A in the last minute (breaker closing). Section 1 needs 40 A · K<sub>t</sub>(1 min) = 9.5 Ah. Section 3, the whole cycle, needs 40 · K<sub>t</sub>(120) − 25 · K<sub>t</sub>(119) + 15 · K<sub>t</sub>(1) = 109.0 − 67.7 + 3.6 = <b>44.9 Ah</b> and governs — although the cycle only draws 30.7 Ah.</p>
+  <p>With a design margin of 1.1 and an ageing factor of 1.25, the battery must be rated <b>61.7 Ah</b> → a 75 Ah battery. With a charging voltage of 2.35 V/cell and a 121 V maximum, the string has 51 cells, which are discharged to 96.8 V / 51 = 1.898 V per cell.</p>`,
+  text:`<p>A stationary battery is sized for its <b>duty cycle</b>: the sequence of loads it must carry after the charger fails. Short, high currents (tripping, motor starting) need much more capacity than their ampere-hours suggest, because a battery delivers far less than its rated capacity at high rates. IEEE 485 handles this with the <b>capacity rating factor K<sub>t</sub></b> and the <b>section method</b>: each section from the start of the cycle to the end of a period is checked, and the worst one sets the size.</p>
+  <p>The result is then corrected for the lowest electrolyte temperature, a design margin for load growth, and an <b>ageing factor</b> of 1.25 — lead-acid batteries are replaced when they reach 80 % of rated capacity, so a new battery must be 25 % larger. The number of cells follows from the charging voltage and the highest voltage the loads accept; the lowest voltage then gives the end voltage per cell.</p>`,
+  tips:["Replace the typical K<sub>t</sub> curve with the manufacturer's data for the chosen cell, at the end voltage found here.","For nickel-cadmium batteries use IEEE 1115 and their own K<sub>t</sub> values; ageing factors are typically 1.25 as well.","Random loads (e.g. a breaker closing at an unknown time) are placed at the end of the cycle, where they need the most capacity."]
+},
+/* ---------------- POWER QUALITY (extended) ---------------- */
+{
+  id:"capacitor-switching", g:"Harmonics & Power Quality", t:"Capacitor Bank Switching Inrush",
+  kw:"capacitor bank switching inrush current back-to-back energisation transient frequency current limiting reactor breaker capability iec 62271-100 iec 60871 peak",
+  intro:"Peak and frequency of the inrush current when a capacitor bank is switched on — alone (isolated) or next to banks already energised (back-to-back) — and the series reactor needed to limit it.",
+  f:[
+    ["î = √2 · I<sub>C</sub> · √(S″<sub>k</sub> / Q<sub>C</sub>) &nbsp;&nbsp; f = f<sub>1</sub> · √(S″<sub>k</sub> / Q<sub>C</sub>)","Single (isolated) bank energised from the network"],
+    ["î = √(2/3) · U · √(C<sub>eq</sub> / L<sub>b</sub>) &nbsp;&nbsp; C<sub>eq</sub> = C<sub>1</sub> · C<sub>2</sub> / (C<sub>1</sub> + C<sub>2</sub>)","Back-to-back: the energised bank discharges into the new one through the inductance between them"],
+    ["f<sub>bb</sub> = 1 / (2π · √(L<sub>b</sub> · C<sub>eq</sub>))","Back-to-back inrush frequency"],
+    ["L<sub>min</sub> = (2/3) · U² · C<sub>eq</sub> / î<sub>max</sub>² − L<sub>b</sub>","Additional series inductance to keep the peak below î<sub>max</sub>"]
+  ],
+  vars:[["U","System voltage (line-to-line)","V"],["Q<sub>C</sub>","Rating of the bank being switched","var"],["I<sub>C</sub>","Rated current of that bank","A"],["S″<sub>k</sub>","Short-circuit power at the bus","VA"],["C<sub>1</sub>, C<sub>2</sub>","Per-phase capacitance of energised and switched bank","F"],["L<sub>b</sub>","Inductance between the banks (busbars, cables: ≈ 0.5–1 µH/m)","H"],["î<sub>max</sub>","Permitted peak: breaker back-to-back rating (e.g. 20 kA) or 100 × I<sub>C</sub> (IEC 60871)","A"]],
+  calc:{
+    hint:"Star-connected (ungrounded) banks; damping neglected, so the peaks are upper bounds.",
+    inputs:[
+      {k:"U",label:"System voltage U",unit:"V",def:"11k"},
+      {k:"f",label:"Frequency",unit:"Hz",p:false,def:()=>S.freq},
+      {k:"Q2",label:"Bank being switched Q<sub>C</sub>",unit:"var",def:"3M"},
+      {k:"Q1",label:"Banks already energised on the bus",unit:"var",def:"3M",hint:"0 = single (isolated) bank"},
+      {k:"Sk",label:"Short-circuit power S″<sub>k</sub>",unit:"VA",def:"250M"},
+      {k:"Lb",label:"Inductance between the banks L<sub>b</sub>",unit:"H",def:"10µ"},
+      {k:"Imax",label:"Permitted peak î<sub>max</sub>",unit:"A",def:"20k",hint:"Breaker's rated back-to-back inrush peak (IEC 62271-100: 20 kA at 4250 Hz)"},
+      {k:"fmax",label:"Breaker's rated inrush frequency",unit:"Hz",def:4250}
+    ],
+    compute(v){
+      for(const k of ["U","f","Q2","Sk","Lb","Imax"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(!(v.Q1>=0)) fail("Energised banks cannot be negative.");
+      const w=2*Math.PI*v.f, C2=v.Q2/(w*v.U*v.U), Ic=v.Q2/(SQ3*v.U), is=Math.SQRT2*Ic*Math.sqrt(v.Sk/v.Q2), fs=v.f*Math.sqrt(v.Sk/v.Q2);
+      const out=[{l:"Rated bank current I<sub>C</sub>",v:Ic,u:"A"},{l:"Capacitance per phase",v:C2,u:"F"},{l:"Isolated energisation: peak / frequency",v:`${fmt(is,"A")} (${(is/(Math.SQRT2*Ic)).toFixed(1)} × rated peak) at ${fmt(fs,"Hz")}`}];
+      let ib=null,fb=null,Ce=null;
+      if(v.Q1>0){ const C1=v.Q1/(w*v.U*v.U); Ce=C1*C2/(C1+C2); ib=Math.sqrt(2/3)*v.U*Math.sqrt(Ce/v.Lb); fb=1/(2*Math.PI*Math.sqrt(v.Lb*Ce));
+        out.push({l:"Back-to-back inrush peak",v:`${fmt(ib,"A")} (${(ib/(Math.SQRT2*Ic)).toFixed(0)} × rated peak)`,b:1},{l:"Back-to-back frequency",v:fb,u:"Hz",b:1}); }
+      if(!(v.fmax>0)) fail("Enter the breaker's rated inrush frequency.");
+      const ipk=ib??is, fr=fb??fs, lim=Math.min(v.Imax,100*Math.SQRT2*Ic), okI=ipk<=lim, okF=fr<=v.fmax;
+      out.push({l:"Peak check",v:okI?`✓ ${fmt(ipk,"A")} within ${fmt(lim,"A")} (breaker / 100 × I<sub>C</sub> peak)`:`✗ ${fmt(ipk,"A")} exceeds ${fmt(lim,"A")}`,b:1},
+        {l:"Frequency check",v:okF?`✓ ${fmt(fr,"Hz")} ≤ ${fmt(v.fmax,"Hz")}`:`✗ ${fmt(fr,"Hz")} above the breaker's ${fmt(v.fmax,"Hz")}`,b:1});
+      if(ib!=null&&!(okI&&okF)){ const LI=2/3*v.U*v.U*Ce/(lim*lim), LF=1/((2*Math.PI*v.fmax)**2*Ce), Lad=Math.max(LI,LF)-v.Lb;
+        out.push({l:"Series reactor needed per phase",v:`${fmt(Lad,"H")} (gives ${fmt(Math.sqrt(2/3)*v.U*Math.sqrt(Ce/(v.Lb+Lad)),"A")} at ${fmt(1/(2*Math.PI*Math.sqrt((v.Lb+Lad)*Ce)),"Hz")})`}); }
+      out.push({l:"Transient overvoltage",v:"up to ≈ 2 p.u. at the bank on energisation; higher with restrikes at de-energisation"});
+      out.plot={ip:ipk,fr:fb??fs,f1:v.f};
+      return out;
+    }
+  },
+  ex:`<p>A 3 Mvar, 11 kV bank (rated current 157 A, C = 78.9 µF per phase) is switched on a 250 MVA bus. Energised alone, the inrush peak is √2 · 157 · √(250/3) = <b>2.0 kA</b> at about 456 Hz — harmless.</p>
+  <p>With an identical 3 Mvar bank already energised and only 10 µH between them, the charged bank discharges into the new one: C<sub>eq</sub> = 39.5 µF, peak √(2/3) · 11 kV · √(39.5 µF / 10 µH) = <b>17.8 kA</b> at <b>8.0 kHz</b>. The peak is within the breaker's 20 kA and the capacitor's 100 × I<sub>C</sub> (22.3 kA), but the frequency is almost twice the 4250 Hz the breaker is tested for. A series reactor of about 25 µH per phase lowers it to 4250 Hz and the peak to 9.5 kA.</p>`,
+  text:`<p>An uncharged capacitor is a short circuit at the moment of switching. Energised from the network, its inrush is limited by the network's short-circuit impedance: typically 5–20 × the rated peak current at a few hundred hertz. <b>Back-to-back</b> switching is far more severe: a bank already charged to the network voltage discharges into the new one through only the busbar inductance — tens of kiloamperes at several kilohertz.</p>
+  <p>These currents stress the breaker contacts, the capacitor units and their fuses, and can couple into control and CT circuits. Breakers for capacitor switching have a rated back-to-back inrush (IEC 62271-100: 20 kA peak at 4250 Hz as a preferred value), and IEC 60871 limits the capacitor peak to about 100 × its rated rms current. Small air-core reactors in series with each bank, or controlled (synchronous) switching at voltage zero, are the usual remedies.</p>`,
+  tips:["Busbar and cable inductance is roughly 0.5–1 µH per metre; a few metres between banks is not enough to limit back-to-back inrush.","Detuning reactors of harmonic filters also limit the inrush — tuned banks rarely need separate inrush reactors.","De-energising capacitors is the harder duty for the breaker: restrikes can escalate the voltage to 3 p.u. or more."]
+},
+{
+  id:"voltage-sag", g:"Harmonics & Power Quality", t:"Voltage Sags from Remote Faults",
+  kw:"voltage sag dip remote fault voltage divider model critical distance area of vulnerability itic cbemas semi f47 ride through iec 61000-4-34 retained voltage duration",
+  intro:"Retained voltage at a busbar during a fault on a nearby feeder, the critical distance within which faults trip sensitive equipment, and a check against ride-through curves (ITIC, SEMI F47).",
+  f:[
+    ["U<sub>sag</sub> = |Z<sub>F</sub>| / |Z<sub>S</sub> + Z<sub>F</sub>| · U<sub>pre</sub> &nbsp;&nbsp; Z<sub>F</sub> = z′ · d","Voltage-divider model for a three-phase fault at distance d"],
+    ["d<sub>crit</sub> ≈ (Z<sub>S</sub> / z′) · V / (1 − V)","Critical distance: faults closer than this give a sag below V (p.u.)"],
+    ["Z<sub>S</sub> = c · U² / S″<sub>k</sub>","Source impedance at the busbar"]
+  ],
+  vars:[["Z<sub>S</sub>","Source impedance at the monitored bus","Ω"],["z′","Feeder impedance per km","Ω/km"],["d","Distance from the bus to the fault","km"],["V","Retained voltage threshold of the equipment","p.u."],["t","Sag duration = fault clearing time","s"]],
+  calc:{
+    hint:"Three-phase fault, no load current, pre-fault voltage 1 p.u. Single-phase faults give shallower sags on the other phases, depending on the transformer connections.",
+    inputs:[
+      {k:"U",label:"System voltage",unit:"V",def:"11k"},
+      {k:"Sk",label:"Short-circuit power at the bus S″<sub>k</sub>",unit:"VA",def:"200M"},
+      {k:"rx",label:"Source R/X",p:false,def:0.1},
+      {k:"r",label:"Feeder R′",unit:"Ω/km",p:false,def:0.2},
+      {k:"x",label:"Feeder X′",unit:"Ω/km",p:false,def:0.35},
+      {k:"d",label:"Distance to the fault d",unit:"km",p:false,def:5},
+      {k:"t",label:"Fault clearing time",unit:"s",p:false,def:0.15},
+      {k:"V",label:"Equipment threshold",unit:"%",p:false,def:70,hint:"Retained voltage below which equipment trips"},
+      {k:"cv",label:"Ride-through curve",type:"select",options:[["itic","ITIC (CBEMA) — IT equipment"],["semi","SEMI F47 — semiconductor tools"]],def:"itic"}
+    ],
+    compute(v){
+      for(const k of ["U","Sk","t"]) if(!(v[k]>0)) fail("Enter positive values.");
+      if(!(v.d>=0&&v.r>=0&&v.x>0&&v.rx>=0)) fail("Check the feeder data and distance.");
+      if(!(v.V>0&&v.V<100)) fail("The threshold must be between 0 and 100 %.");
+      const Zs=1.1*v.U*v.U/v.Sk, Xs=Zs/Math.sqrt(1+v.rx**2), Rs=v.rx*Xs, Vs=d=>Math.hypot(v.r*d,v.x*d)/Math.hypot(Rs+v.r*d,Xs+v.x*d);
+      const Vp=v.V/100; let lo=0,hi=1e4; for(let i=0;i<80;i++){ const m=(lo+hi)/2; if(Vs(m)<Vp) lo=m; else hi=m; } const dc=(lo+hi)/2;
+      const u=Vs(v.d), t=v.t;
+      const lim=v.cv==="itic"?(t<=0.02?0:t<=0.5?0.7:t<=10?0.8:0.9):(t<=0.05?0:t<=0.2?0.5:t<=0.5?0.7:t<=1?0.8:0.9);
+      const out=[{l:"Source impedance at the bus",v:`${fmt(Rs,"Ω")} + j${fmt(Xs,"Ω")}`},{l:"Retained voltage during the fault",v:(u*100).toFixed(1)+" %",b:1},{l:"Sag duration",v:t,u:"s"},
+        {l:`Critical distance for ${v.V} %`,v:fmt(dc,"km"),b:1},{l:`Ride-through (${v.cv==="itic"?"ITIC":"SEMI F47"})`,v:u>=lim?`✓ ${(u*100).toFixed(0)} % ≥ ${(lim*100).toFixed(0)} % required for ${fmt(t,"s")}`:`✗ ${(u*100).toFixed(0)} % below the ${(lim*100).toFixed(0)} % the curve requires for ${fmt(t,"s")}`,b:1},
+        {l:"Equipment with "+v.V+" % threshold",v:u>=Vp?"✓ rides through":"✗ trips — faster clearing, a stronger supply or ride-through support (UPS, DVR) needed"}];
+      out.plot={Vs,d:v.d,dc,V:Vp,u};
+      return out;
+    }
+  },
+  ex:`<p>An 11 kV bus with S″<sub>k</sub> = 200 MVA (source impedance 0.066 + j0.662 Ω) feeds overhead lines with z′ = 0.2 + j0.35 Ω/km. A three-phase fault 5 km away leaves <b>76.4 %</b> voltage at the bus for the 0.15 s clearing time — within the ITIC curve (70 % for up to 0.5 s).</p>
+  <p>Equipment that trips below 70 % is affected by every three-phase fault closer than the <b>critical distance of 3.6 km</b>. Faster protection shortens the dip but does not make it shallower; SEMI F47 tools (50 % for 0.2 s) would ride through the same sag even at 2 km.</p>`,
+  text:`<p>Most voltage dips are caused by faults elsewhere in the network. During the fault the busbar voltage is set by the voltage divider between the source impedance and the impedance from the bus to the fault: close faults give deep dips, distant ones shallow dips. The <b>duration</b> is the fault clearing time of the protection, typically 0.05–0.5 s.</p>
+  <p>The <b>critical distance</b> and the resulting "area of vulnerability" let you estimate how often sensitive equipment will trip: multiply the line length inside the critical distance by the fault rate per km and year. Equipment immunity is described by ride-through curves — ITIC/CBEMA for IT equipment, SEMI F47 for semiconductor tools, and the test levels of IEC 61000-4-11/-34. Drives, contactors and PLC power supplies are often the weakest links.</p>`,
+  tips:["Contactors drop out at about 50–70 % voltage within a cycle — use DC coils, delayed dropout or electronic latching for critical motors.","Faults on parallel feeders are cleared by their own protection; faster protection shortens the dip but does not make it shallower.","Single-phase faults are more frequent; with Dyn transformers, the LV sag is shallower and shared between two phases."]
+},
 /* ---------------- LOAD FLOW (IEEE 3002.2) ---------------- */
 {
   id:"lf-two-bus", g:"Load Flow", t:"Two-Bus Power Flow & Voltage Stability",
@@ -3913,8 +4649,13 @@ const SEC_G={"three-phase":"AC Circuits","transformer":"Transformers","lf-tap":"
   "energy-cost":"Energy & Renewables","battery":"Energy & Renewables","vfd-savings":"Energy & Renewables","pv-string":"Energy & Renewables","ev-charging":"Energy & Renewables"};
 const CAT_ORDER=["Fundamentals","Capacitors & Inductors","AC Circuits","Cables","Voltage Drop","Load Flow","Short Circuit","Arc Flash","Protection","Motor Starting",
   "Harmonics & Power Quality","Grounding & Earthing","Transformers","Generators","Drives","Energy & Renewables","Reference"];
-const SEC_ORDER=["vd-short-cable","cable-size","vd-umbilical","vd-transformer","transformer","transformer-2w","transformer-3w","lf-tap","transformer-loading",
-  "generator-capability","generator-step-load","generator-droop","generator-stability","protection-coordination","protection-siprotec5","loop-impedance"];
+const SEC_ORDER=["cable-selection","cable-ampacity","cable-adiabatic","cable-charging",
+  "vd-short-cable","cable-size","vd-umbilical","vd-transformer",
+  "sc-estimate","iec-60909","sc-unbalanced","iec-61363","per-unit","busbar-forces","dc-short-circuit","breaker-rating",
+  "protection-coordination","protection-siprotec5","earth-fault-protection","transformer-differential","motor-protection","selectivity","ct-sizing","loop-impedance",
+  "transformer","transformer-2w","transformer-3w","transformer-parallel","lf-tap","transformer-loading","transformer-harmonic-derating","transformer-inrush",
+  "generator-capability","generator-step-load","generator-droop","generator-stability",
+  "energy-cost","battery","battery-sizing","vfd-savings","pv-string","ev-charging"];
 (()=>{ const idx=new Map(SECTIONS.map((x,k)=>[x,k]));
   const keep=SECTIONS.filter(x=>!SEC_REMOVED[x.id]); keep.forEach(x=>{ if(SEC_G[x.id]) x.g=SEC_G[x.id]; });
   const ci=g=>{ const k=CAT_ORDER.indexOf(g); return k<0?999:k; }, oi=x=>{ const k=SEC_ORDER.indexOf(x.id); return k<0?500+idx.get(x):k; };
@@ -3945,6 +4686,21 @@ const STDS={
 "cable-ampacity":[["IEC 60364-5-52","Low-voltage electrical installations – Selection and erection of electrical equipment – Wiring systems","Current-carrying capacity tables and correction factors"],["IEC 60364-4-43","Low-voltage electrical installations – Protection for safety – Protection against overcurrent","I_B ≤ I_n ≤ I_z and I₂ ≤ 1.45 · I_z"],["IEC 60287 series","Electric cables – Calculation of the current rating","Ampacity by calculation for any installation"],["IEC 60898-1 / IEC 60269-1","Circuit-breakers for household and similar installations / Low-voltage fuses – General requirements","Conventional tripping and fusing currents (I₂)"],["IEEE 835","IEEE Standard Power Cable Ampacity Tables","Ampacity tables for many installation conditions"]],
 "cable-adiabatic":[["IEC 60364-4-43","Low-voltage electrical installations – Protection against overcurrent","Requirement that faults are interrupted before conductors reach their limit temperature"],["IEC 60364-5-54","Low-voltage electrical installations – Earthing arrangements and protective conductors","k factors and sizing of protective conductors"],["IEC 60949","Calculation of thermally permissible short-circuit currents, taking into account non-adiabatic heating effects","Derivation of k and non-adiabatic corrections"],["IEC 60724","Short-circuit temperature limits of electric cables with rated voltages of 1 kV and 3 kV","Permitted final temperatures θ_f"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Thermal effects of short-circuit currents"]],
 "loop-impedance":[["IEC 60364-4-41","Low-voltage electrical installations – Protection for safety – Protection against electric shock","Automatic disconnection, Zs · Ia ≤ U0 and maximum disconnection times"],["IEC 60364-6","Low-voltage electrical installations – Verification","Measuring earth fault loop impedance at commissioning"],["IEC 60898-1","Circuit-breakers for overcurrent protection for household and similar installations","Instantaneous tripping ranges of type B, C and D"],["IEC 60269-1","Low-voltage fuses – General requirements","Time–current characteristics of fuses"],["IEC 61008 / IEC 61009","Residual current operated circuit-breakers (RCCB / RCBO)","RCD protection when loop impedance is too high"],["IEC 61557-3","Electrical safety in low voltage distribution systems – Loop impedance","Loop impedance test instruments"]],
+"ct-sizing":[["IEC 61869-2","Instrument transformers – Additional requirements for current transformers","Accuracy classes 5P, 10P, PX, TPX/TPY/TPZ, ALF and burden"],["IEC 61869-100","Instrument transformers – Guidance for application of current transformers in power system protection","Dimensioning of protection CTs, transient factors"],["IEEE C57.13","IEEE Standard Requirements for Instrument Transformers","C-class ratings (North American practice)"],["IEEE C37.110","IEEE Guide for the Application of Current Transformers Used for Protective Relaying Purposes","Saturation, time to saturate and burden calculation"]],
+"earth-fault-protection":[["IEC 60255-151","Measuring relays and protection equipment – Functional requirements for over/under current protection","Earth-fault overcurrent stages"],["IEEE 142","IEEE Recommended Practice for Grounding of Industrial and Commercial Power Systems (Green Book)","System earthing and its effect on earth-fault protection"],["IEEE 242","IEEE Recommended Practice for Protection and Coordination of Industrial and Commercial Power Systems (Buff Book)","Ground-fault protection settings and coordination"],["IEC 61869-2","Instrument transformers – Additional requirements for current transformers","Core-balance and residual CT arrangements"]],
+"transformer-differential":[["IEC 60255-187-1","Measuring relays and protection equipment – Functional requirements for biased (percentage) differential protection – Transformers","Bias characteristic, harmonic restraint, performance"],["IEEE C37.91","IEEE Guide for Protecting Power Transformers","Differential, inrush and overexcitation"],["IEC 61869-100","Instrument transformers – Guidance for application of current transformers in power system protection","CT requirements for differential protection"]],
+"motor-protection":[["IEC 60255-149","Measuring relays and protection equipment – Functional requirements for thermal electrical relays","Thermal model and trip-time equation"],["IEEE C37.96","IEEE Guide for AC Motor Protection","Thermal, locked rotor, unbalance and short-circuit protection"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Motor ratings, duty and thermal classes"]],
+"selectivity":[["IEC 60269-2","Low-voltage fuses – Supplementary requirements for fuses for use by authorized persons","gG fuse characteristics and the 1.6:1 selectivity ratio"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","I_cu, I_cs, I_cw, selectivity categories A and B"],["IEC 60364-5-53","Low-voltage electrical installations – Switching and control devices","Selectivity requirements in installations"],["IEEE 242","IEEE Recommended Practice for Protection and Coordination of Industrial and Commercial Power Systems (Buff Book)","Coordination of LV devices"]],
+"sc-unbalanced":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Unbalanced faults and zero-sequence impedances"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples with Z₀"],["IEEE 142","IEEE Recommended Practice for Grounding of Industrial and Commercial Power Systems (Green Book)","System earthing and earth-fault currents"]],
+"breaker-rating":[["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","Rated breaking, making and short-time currents; 45 ms DC time constant"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","I_cu, I_cs, I_cm and I_cw of LV breakers"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Peak current, thermal equivalent current I_th"]],
+"cable-selection":[["IEC 60364-5-52","Low-voltage electrical installations – Selection and erection of electrical equipment – Wiring systems","Current-carrying capacities and correction factors"],["IEC 60364-4-43","Low-voltage electrical installations – Protection for safety – Protection against overcurrent","I_B ≤ I_n ≤ I_z and I_2 ≤ 1.45 I_z; adiabatic check"],["IEC 60364-4-41","Low-voltage electrical installations – Protection for safety – Protection against electric shock","Disconnection times and loop impedance"],["IEC 60364-5-54","Low-voltage electrical installations – Earthing arrangements and protective conductors","PE conductor size (Table 54.2)"]],
+"cable-charging":[["IEC 60502-2","Power cables with extruded insulation for rated voltages from 1 kV up to 30 kV","Insulation thicknesses of MV cables"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","Rated cable-charging breaking current"],["IEEE 142","IEEE Recommended Practice for Grounding of Industrial and Commercial Power Systems (Green Book)","Charging current and system earthing"]],
+"transformer-inrush":[["IEC 60076-1","Power transformers – General","Ratings and definitions"],["IEEE C37.91","IEEE Guide for Protecting Power Transformers","Inrush current and its effect on protection"],["IEC 60076-16","Power transformers – Transformers for wind turbine applications","Repeated energisation and inrush"]],
+"transformer-parallel":[["IEC 60076-8","Power transformers – Application guide","Conditions for parallel operation and load sharing"],["IEC 60076-1","Power transformers – General","Tolerances on ratio and impedance"]],
+"transformer-harmonic-derating":[["IEEE C57.110","IEEE Recommended Practice for Establishing Liquid-Immersed and Dry-Type Power and Distribution Transformer Capability When Supplying Nonsinusoidal Load Currents","Harmonic loss factor and derating"],["UL 1561","Dry-Type General Purpose and Power Transformers","K-factor rated transformers"],["IEC 60076-1","Power transformers – General","Rated losses"]],
+"battery-sizing":[["IEEE 485","IEEE Recommended Practice for Sizing Lead-Acid Batteries for Stationary Applications","Duty cycle, section method, K_t, temperature and ageing factors"],["IEEE 1115","IEEE Recommended Practice for Sizing Nickel-Cadmium Batteries for Stationary Applications","Equivalent method for NiCd"],["IEC 60896-21","Stationary lead-acid batteries – Valve regulated types – Methods of test","Capacity and performance tests of VRLA cells"]],
+"capacitor-switching":[["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","Capacitive current switching, back-to-back inrush ratings"],["IEC 60871-1","Shunt capacitors for a.c. power systems having a rated voltage above 1 000 V","Permissible inrush (≈ 100 × I_N peak) and overvoltage"],["IEEE C37.012","IEEE Guide for the Application of Capacitive Current Switching for AC High-Voltage Circuit Breakers","Inrush calculation and limiting reactors"],["IEEE 1036","IEEE Guide for the Application of Shunt Power Capacitors","Bank design and switching"]],
+"voltage-sag":[["IEEE 1159","IEEE Recommended Practice for Monitoring Electric Power Quality","Definitions of sags and swells"],["IEEE 1346","IEEE Recommended Practice for Evaluating Electric Power System Compatibility With Electronic Process Equipment","Area of vulnerability and sag studies"],["IEC 61000-4-34","EMC – Testing and measurement techniques – Voltage dips, short interruptions and voltage variations immunity tests for equipment with input current more than 16 A per phase","Immunity test levels"],["SEMI F47","Specification for Semiconductor Processing Equipment Voltage Sag Immunity","Ride-through curve for semiconductor tools"]],
 "rectifier":[["IEC 60146-1-1","Semiconductor converters – General requirements and line commutated converters","Definitions, U<sub>di0</sub>, commutation and the ratings of line-commutated rectifiers"],["IEEE 519","IEEE Standard for Harmonic Control in Electric Power Systems","Limits for the harmonic currents a rectifier may inject"],["IEC 61000-3-12","EMC – Limits for harmonic currents produced by equipment connected to public low-voltage systems (16–75 A)","Harmonic emission limits for equipment above 16 A"]],
 "inverter":[["IEC 60146-2","Semiconductor converters – Self-commutated semiconductor converters including direct DC converters","Ratings and tests of PWM inverters and DC/DC converters"],["IEC 61800-2","Adjustable speed electrical power drive systems – General requirements – Rating specifications for low voltage AC drives","Rated output voltage, current and overload of LV drives"],["IEC 62477-1","Safety requirements for power electronic converter systems and equipment","Insulation and protection of converters"]],
 "dc-dc-converter":[["IEC 60146-2","Semiconductor converters – Self-commutated semiconductor converters including direct DC converters","Covers direct DC converters (choppers)"],["IEC 62477-1","Safety requirements for power electronic converter systems and equipment","Insulation coordination and protection"]],
@@ -4657,6 +5413,70 @@ const STD_INFO=[
  "Specification standard for large AC drives: what the purchaser defines and what the supplier must guarantee.",
  "Input harmonics and power factor|Output waveform and motor compatibility|Efficiency, testing and documentation",
  "Widely used for MV drives in oil & gas and process industry."],
+["IEC 61869-100","IEC","Instrument transformers – Part 100: Guidance for application of current transformers in power system protection","P",
+ "Technical report explaining how to dimension protection CTs, including transient behaviour, remanence and the factors relay manufacturers specify.",
+ "Steady-state and transient dimensioning|Time to saturation and remanence|Requirements for different protection functions",
+ "The background to the K factor used on the CT Sizing page."],
+["IEEE C57.13","IEEE","IEEE Standard Requirements for Instrument Transformers","P",
+ "North American standard for current and voltage transformers, defining the C- and T-class relaying accuracy ratings.",
+ "C-class: secondary terminal voltage at 20 × rated current|Burden designations B-0.1 … B-8|Accuracy classes for metering",
+ "A C400 CT delivers 100 A secondary into a B-4 burden without exceeding 10 % error."],
+["IEEE C37.110","IEEE","IEEE Guide for the Application of Current Transformers Used for Protective Relaying Purposes","P",
+ "Guide to CT performance under fault conditions: saturation, DC offset, remanence and burden calculation.",
+ "Saturation voltage and time to saturate|Effect of X/R and remanence|Burden of leads and relays",
+ "Use with IEEE C57.13 ratings."],
+["IEC 60255-187-1","IEC","Measuring relays and protection equipment – Part 187-1: Functional requirements for restrained and unrestrained differential protection of motors, generators and transformers","P",
+ "Defines the functions and performance of differential relays: bias characteristic, harmonic restraint and unrestrained high-set stage.",
+ "Biased characteristic and its parameters|Inrush and overexcitation restraint|Performance testing",
+ "Basis for comparing 87T relays from different manufacturers."],
+["IEEE C37.91","IEEE","IEEE Guide for Protecting Power Transformers","P",
+ "Comprehensive guide to transformer protection: differential, restricted earth fault, overcurrent, inrush and through-fault behaviour.",
+ "Differential protection and CT requirements|Magnetising inrush and overexcitation|Through-fault capability and backup protection",
+ "Widely used reference for 87T settings."],
+["IEEE C37.96","IEEE","IEEE Guide for AC Motor Protection","M",
+ "Guide to protection of AC motors: thermal overload, locked rotor, unbalance, short circuit and abnormal conditions.",
+ "Thermal limit curves and safe stall time|Locked-rotor and stall protection|Negative-sequence and phase-loss protection",
+ "Companion to IEC 60255-149 thermal relays."],
+["IEC 60269-2","IEC","Low-voltage fuses – Part 2: Supplementary requirements for fuses for use by authorized persons (industrial application)","P",
+ "Industrial gG and aM fuse systems (NH, BS 88 types): time–current gates, I²t values and selectivity.",
+ "gG and aM characteristics|Pre-arcing and operating I²t|Selectivity at a 1.6:1 rated-current ratio",
+ "Fuses in a 1.6:1 ratio are selective without further checks."],
+["UL 1561","UL","Dry-Type General Purpose and Power Transformers","T",
+ "UL safety standard for dry-type transformers; includes the K-factor rating for transformers supplying non-linear loads.",
+ "K-factor definition and ratings (K-4, K-13, K-20 …)|Temperature rise tests|Construction requirements",
+ "K-factor and the IEEE C57.110 harmonic loss factor are equal for the same spectrum."],
+["IEC 60896-21","IEC","Stationary lead-acid batteries – Part 21: Valve regulated types – Methods of test","B",
+ "Test methods for VRLA batteries: capacity, high-rate discharge, float service and lifetime.",
+ "Capacity test at rated discharge time|Short-circuit current and internal resistance|Endurance and thermal runaway tests",
+ "Performance requirements are in IEC 60896-22."],
+["IEEE C37.012","IEEE","IEEE Guide for the Application of Capacitive Current Switching for AC High-Voltage Circuit Breakers","K",
+ "Application guide for switching capacitor banks and cables: inrush, back-to-back switching, restrikes and overvoltages.",
+ "Inrush current and frequency calculation|Current-limiting reactors|Restrike probability classes C1/C2",
+ "Gives the formulas used on the Capacitor Bank Switching page."],
+["IEC 61000-4-34","IEC","EMC – Part 4-34: Testing and measurement techniques – Voltage dips, short interruptions and voltage variations immunity tests for equipment with input current more than 16 A per phase","Q",
+ "Immunity test for equipment above 16 A against voltage dips and interruptions.",
+ "Test levels by environment class|Dip depths and durations|Three-phase dip test methods",
+ "IEC 61000-4-11 is the equivalent for equipment up to 16 A."],
+["IEC 61000-4-11","IEC","EMC – Part 4-11: Testing and measurement techniques – Voltage dips, short interruptions and voltage variations immunity tests for equipment with input current up to 16 A per phase","Q",
+ "Immunity test for small equipment against dips and interruptions.",
+ "Test levels 0 %, 40 %, 70 % residual voltage|Durations from 0.5 cycle to 300 cycles|Performance criteria",
+ "Used for most single-phase equipment."],
+["SEMI F47","SEMI","Specification for Semiconductor Processing Equipment Voltage Sag Immunity","Q",
+ "Industry specification requiring semiconductor tools to ride through defined voltage sags.",
+ "50 % for 200 ms|70 % for 500 ms|80 % for 1 s",
+ "Often applied to other sensitive process equipment too."],
+["IEC 61000-2-8","IEC","EMC – Part 2-8: Environment – Voltage dips and short interruptions on public electric power supply systems with statistical measurement results","Q",
+ "Describes the causes, characteristics and measured statistics of voltage dips in public networks.",
+ "Origin of dips in faults and switching|Statistical survey results|Dip characterisation by depth and duration",
+ "Background for expected dip rates."],
+["IEEE 1346","IEEE","IEEE Recommended Practice for Evaluating Electric Power System Compatibility With Electronic Process Equipment","Q",
+ "Method for comparing the expected voltage sag performance of a supply with the ride-through of process equipment.",
+ "Area of vulnerability|Expected trip rates from fault statistics|Mitigation options",
+ "The critical-distance method on the Voltage Sags page follows this approach."],
+["IEC 60076-16","IEC","Power transformers – Part 16: Transformers for wind turbine applications","T",
+ "Requirements for transformers in wind turbines, including frequent energisation, harmonics and vibration.",
+ "Repeated inrush and switching|Harmonic content of converter loads|Environmental conditions",
+ "Relevant wherever transformers are switched often."],
 ["IEC 60034-25","IEC","Rotating electrical machines – Part 25: AC electrical machines used in power drive systems – Application guide","M",
  "Guidance on the interaction of converters, cables and motors in variable-speed drives.",
  "Voltage stress at the motor terminals from fast switching and long cables|Bearing currents and their mitigation|Derating for converter supply",
@@ -5565,6 +6385,110 @@ FIGS["mv-drive"]={
       +BARS(p.hl.slice(0,6).map((h,k)=>[`${ORD(h)} harmonic`,100/h,"%",k<2]),`Input current harmonics of the ${p.p}-pulse rectifier in % of the fundamental (ideal).`);}
 };
 
+/* ---- Figures for the extended protection, short-circuit, cable, transformer, battery and power-quality pages ---- */
+const CTS=(x,y)=>`<circle class="w" cx="${x}" cy="${y}" r="9"/><circle class="w" cx="${x}" cy="${y}" r="5"/>`;
+const RLY=(x,y,t)=>`<rect class="w bg" x="${x-26}" y="${y-14}" width="52" height="28" rx="4"/>`+T(x,y+5,t,"ts");
+const CB=(x,y)=>`<rect class="w bg" x="${x-9}" y="${y-9}" width="18" height="18"/>`+P(`M${x-6} ${y+6}L${x+6} ${y-6}`);
+
+FIGS["ct-sizing"]={
+  fig:FIG(520,190,P("M30 60H490","bus")+CTS(110,60)+P("M110 69V120H170")+P("M110 120V150H170")+T(140,112,"leads ℓ, A","ts ta")+RLY(205,135,"relay")+P("M170 120H179M170 150H179")+
+    T(110,40,"CT  I_pn / I_sn","ts m")+T(110,170,"R_ct","ts")+T(330,90,"burden: R_b = leads + relay","ts ta","start")+T(330,110,"ALF′ = ALF · (R_ct + R_bn)/(R_ct + R_b)","ts","start")+T(330,130,"low burden → higher ALF′","ts m","start"),
+    "The CT must drive its secondary current through its own winding, the leads and the relay. The lower that total resistance, the higher the current it reproduces before saturating."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const lm=Math.max(4*p.L,200);
+    return XYPLOT({x:[0,lm],y:[0,Math.max(p.alfL(0),p.need)*1.15],xl:"lead length one way (m)",yl:"ALF′",curves:[[p.alfL,"a thick2","ALF′"]],hl:[[p.need,"required"]],pts:[[p.L,p.alf,p.alf.toFixed(1)]]},
+      "Effective accuracy limit factor against lead length. The CT is adequate where the curve is above the requirement.");}
+};
+FIGS["earth-fault-protection"]={
+  fig:FIG(520,200,P("M60 50H470","bus")+T(60,40,"bus","ts m","start")+[150,290,430].map((x,k)=>P(`M${x} 50V160`)+CTS(x,80)+T(x+14,84,k===0?"50N/51N":"","ts","start")+
+    [0,1,2].map(j=>P(`M${x-12+j*12} 150v10`,"thin")).join("")+T(x,185,k===0?"faulted feeder":"healthy feeder","ts m")).join("")+BOLT(150,130)+
+    AR(290,120,290,95,1)+AR(430,120,430,95,1)+T(305,120,"I_C,feeder","ts ta","start")+T(445,120,"I_C,feeder","ts ta","start")+`<rect class="w bg" x="40" y="88" width="14" height="34"/>`+T(25,108,"NGR","ts","end")+P("M47 50V88M47 122V140")+GND(47,140),
+    "During an earth fault the NGR current flows to the faulted feeder, while every healthy feeder's own capacitance discharges through its relay. The setting must lie between the two."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map((r,k)=>[r[0],r[1],"A",k===2]),"Currents seen by the relay and the setting window between the stability and sensitivity limits.");}
+};
+FIGS["transformer-differential"]={
+  fig:FIG(520,190,P("M30 90H170M350 90H490")+`<circle class="w" cx="240" cy="90" r="26"/><circle class="w" cx="280" cy="90" r="26"/>`+P("M170 90H214M306 90H350")+CTS(150,90)+CTS(370,90)+
+    P("M150 99V150H370V99","thin")+RLY(260,150,"87T")+T(150,70,"CT 1","ts m")+T(370,70,"CT 2","ts m")+T(260,40,"protected zone","ts ta")+P("M130 52H390","dash a")+P("M130 52V128M390 52V128","dash a"),
+    "The differential relay compares the currents into and out of the transformer; only a fault inside the zone between the CTs makes them unequal."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const xm=Math.max(p.rT*1.15,p.Ib*2,6);
+    return XYPLOT({x:[0,xm],y:[0,p.Iop(xm)*1.1],xl:"restraint current I_res (p.u.)",yl:"differential current I_diff (p.u.)",curves:[[p.Iop,"a thick2","operate threshold"],[r=>p.e*r,"dash","false differential"]],pts:[[1,p.e,"rated load"],[p.rT,p.e*p.rT,"through-fault"]]},
+      "Biased differential characteristic: the relay trips above the orange line. The dashed line is the false differential current from the tap changer and CT errors.");}
+};
+FIGS["motor-protection"]={
+  fig:FIG(520,180,P("M40 60H200")+CB(120,60)+CTS(170,60)+P("M200 60H330")+MOT(355,60)+P("M170 69V122")+`<rect class="w bg" x="124" y="122" width="92" height="30" rx="4"/>`+T(170,142,"49 · 46 · 50","ts")+T(120,40,"breaker","ts m")+T(355,105,"I_N, I_LR","ts m")+T(420,140,"thermal model:","ts m","end")+T(420,158,"hot / cold curves","ts m","end"),
+    "A motor relay models the motor's heating (49), detects unbalance (46), stalling (51LR) and short circuits (50)."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return LOGPLOT({x:[p.k*1.02,Math.max(p.klr*2,10)],y:[1,10000],xl:"current I/I_N",yl:"time (s)",curves:[[m=>p.th(m,0),"thick2","cold"],[m=>p.th(m,1),"a thick2","hot"]],pts:[[p.klr,p.ts,""],[p.klr,p.tE,""]]},
+    `Thermal trip curves (IEC 60255-149). The two dots at I_LR are the starting time (${fmt(p.ts,"s")}) and the safe stall time (${fmt(p.tE,"s")}); the hot curve must pass between them.`);}
+};
+FIGS["selectivity"]={
+  fig:FIG(520,190,P("M60 40H460","bus")+P("M160 40V150")+`<rect class="w bg" x="150" y="62" width="20" height="30" rx="3"/>`+T(185,82,"upstream","ts","start")+P("M160 120H330")+`<rect class="w bg" x="320" y="128" width="20" height="30" rx="3"/>`+P("M330 120V128M330 158V176")+T(345,148,"downstream","ts","start")+BOLT(330,182)+
+    T(460,90,"only the device nearest","ts m","end")+T(460,106,"the fault should open","ts m","end"),
+    "Selectivity: for a fault below the downstream device, only that device opens and the rest of the installation stays supplied."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["Selectivity limit",p.Is===Infinity?Math.max(p.Ik*2,1):p.Is,"A",true],["Max. fault current",p.Ik,"A",false]],p.Is===Infinity?"Total selectivity — no current limit.":"Selective only while the fault current stays below the selectivity limit.");}
+};
+FIGS["sc-unbalanced"]={
+  fig:FIG(520,200,["positive Z₁","negative Z₂","zero Z₀"].map((t,k)=>`<rect class="w bg" x="${60+k*140}" y="70" width="100" height="40" rx="4"/>`+T(110+k*140,95,t,"ts")).join("")+P("M160 90H200M300 90H340")+P("M60 90H40V150H460V90H440")+BOLT(250,160)+
+    T(250,40,"line-to-earth fault: the three sequence networks in series","ts ta")+T(250,190,"I_k1 = √3 · c · U / |Z₁ + Z₂ + Z₀|","ts m"),
+    "For a line-to-earth fault the positive-, negative- and zero-sequence networks are connected in series at the fault."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map((r,k)=>[r[0],r[1],"A",k===2]),"Fault currents for the four fault types.");}
+};
+FIGS["breaker-rating"]={
+  fig:FIG(520,190,(()=>{let d=""; for(let i=0;i<=240;i++){const t=i/240*0.1, y=Math.sin(2*Math.PI*50*t-Math.PI/2)+Math.exp(-t/0.045); d+=(i?"L":"M")+(60+i*1.7).toFixed(1)+" "+(110-y*42).toFixed(1);} return P(d,"a thick2");})()+P("M60 110H470","m")+P("M60 30V180","m")+
+    P("M145 30V180","dash")+T(150,40,"contact separation","ts ta","start")+T(64,28,"i_p","ts","start")+T(470,150,"time","ts m","end")+T(300,170,"AC component + decaying DC component","ts m"),
+    "An asymmetrical fault current: the first peak sets the making duty, the current at contact separation (with its remaining DC component) the breaking duty."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map(r=>[r[0],r[1],"%",r[1]>100]),"Utilisation of the breaker ratings in % (above 100 % = not adequate; DC: relative to the standard 45 ms time constant).");}
+};
+FIGS["cable-selection"]={
+  fig:FIG(520,180,["current capacity","voltage drop","short circuit","disconnection"].map((t,k)=>`<rect class="w bg" x="${30+k*120}" y="50" width="104" height="40" rx="4"/>`+T(82+k*120,75,t,"ts")).join("")+
+    [0,1,2,3].map(k=>AR(82+k*120,92,260,140)).join("")+`<rect class="w bg" x="190" y="140" width="140" height="30" rx="4"/>`+T(260,160,"largest size wins","ts ta"),
+    "Each criterion gives a minimum cross-section; the cable must meet all four, so the largest one is chosen."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map(r=>[r[0],r[1],"mm²",r[1]===p.S]),"Minimum cross-section required by each criterion (mm²); the highlighted one governs.");}
+};
+FIGS["cable-charging"]={
+  fig:FIG(520,190,`<circle class="w" cx="130" cy="95" r="60"/><circle class="w bg" cx="130" cy="95" r="40"/><circle class="a" cx="130" cy="95" r="24" style="fill:var(--accent);opacity:.25"/><circle class="w" cx="130" cy="95" r="24"/>`+
+    AR(130,95,154,95)+T(142,88,"d/2","ts")+AR(130,95,130,35)+T(136,60,"D/2","ts","start")+T(130,175,"screened MV cable","ts m")+
+    T(240,70,"C′ = 2π ε₀ εᵣ / ln(D/d)","tm","start")+T(240,100,"I_C = (U/√3) · ω · C′ · L","tm","start")+T(240,130,"earth fault (isolated): 3 · I_C","ts m","start"),
+    "The conductor and the earthed screen form a cylindrical capacitor; the insulation between them sets the capacitance."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const lm=Math.max(2*p.L,20);
+    return XYPLOT({x:[0,lm],y:[0,p.k*lm*1.1],xl:"cable length (km)",yl:"earth-fault current, isolated (A)",curves:[[l=>p.k*l,"a thick2"]],hl:[[10,"≈ 10 A self-extinguishing limit"]],pts:[[p.L,p.k*p.L,fmt(p.k*p.L,"A")]]},
+      "Capacitive earth-fault current against cable length. Above about 10 A arcing earth faults no longer extinguish by themselves.");}
+};
+FIGS["transformer-inrush"]={
+  fig:FIG(520,190,(()=>{let d=""; for(let i=0;i<=400;i++){const t=i/400*0.12, ph=2*Math.PI*50*t, fl=1-Math.cos(ph)+0.7, sat=Math.max(0,fl-1.2)*Math.exp(-t/0.08); d+=(i?"L":"M")+(60+i*1.0).toFixed(1)+" "+(160-sat*60).toFixed(1);} return P(d,"a thick2");})()+P("M60 160H470","m")+T(470,176,"time","ts m","end")+T(260,40,"unidirectional current pulses, decaying over cycles to seconds","ts ta"),
+    "Inrush current: when the core saturates in every half-cycle of one polarity, the current rises in large, one-sided pulses that decay as the flux offset dies away."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const tm=Math.max(3*p.tau,0.5);
+    return XYPLOT({x:[0,tm],y:[0,p.ip*1.1],xl:"time (s)",yl:"inrush peak (A)",curves:[[t=>p.ip*Math.exp(-t/p.tau),"a thick2"]],hl:[[Math.SQRT2*p.In,"rated peak"]],pts:[[0,p.ip,fmt(p.ip,"A")]]},"Approximate decay of the inrush peaks.");}
+};
+FIGS["transformer-parallel"]={
+  fig:FIG(520,190,P("M40 40H480","bus")+P("M40 160H480","bus")+[180,340].map((x,k)=>P(`M${x} 40V64M${x} 116V160`)+`<circle class="w" cx="${x}" cy="76" r="14"/><circle class="w" cx="${x}" cy="102" r="14"/>`+T(x+22,95,k?"T2: S_r2, u_k2":"T1: S_r1, u_k1","ts","start")).join("")+T(260,184,"load S_load shared in inverse proportion to u_k","ts m"),
+    "Two transformers on common busbars: the one with the lower per-unit impedance takes the larger share of the load."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map(r=>[r[0],r[1],"%",r[1]>100]),"Loading of each transformer in % of its rating.");}
+};
+FIGS["transformer-harmonic-derating"]={
+  fig:FIG(520,180,`<circle class="w" cx="120" cy="90" r="30"/><circle class="w" cx="160" cy="90" r="30"/>`+P("M40 90H90M190 90H280")+CONV(310,90,"~","=")+P("M338 90H400")+MOT(425,90)+T(140,150,"transformer","ts m")+T(310,150,"drive","ts m")+T(140,40,"I_h · h² → eddy losses","ts ta"),
+    "Non-linear loads draw harmonic currents whose eddy losses in the transformer windings grow with h²."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map((r,k)=>[r[0]+" harmonic",r[1],"%",k===0]),"Contribution of each harmonic to the h²-weighted losses, % of the fundamental's I²R loss.");}
+};
+FIGS["battery-sizing"]={
+  fig:FIG(520,180,(()=>{let s=""; for(let i=0;i<4;i++) s+=BAT(70+i*44,90); return s;})()+P("M54 90H38V140H230V90H218")+T(130,60,"n cells","ts m")+CONV(300,90,"~","=")+P("M228 90H272M328 90H400")+`<rect class="w bg" x="400" y="74" width="70" height="32" rx="4"/>`+T(435,95,"DC loads","ts")+T(300,140,"charger","ts m"),
+    "A station battery floats on the charger and supplies the DC loads through their duty cycle when the charger fails."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const T=p.M.reduce((s,x)=>s+x,0), st=[0]; p.M.forEach(m=>st.push(st[st.length-1]+m));
+    const cur=t=>{ for(let i=0;i<p.M.length;i++) if(t>=st[i]&&t<st[i+1]) return p.A[i]; return p.A[p.A.length-1]; };
+    return XYPLOT({x:[0,T],y:[0,Math.max(...p.A)*1.25],xl:"time (min)",yl:"current (A)",curves:[[cur,"a thick2"]]},"Load duty cycle (current against time).");}
+};
+FIGS["capacitor-switching"]={
+  fig:FIG(520,190,P("M40 40H480","bus")+[200,340].map((x,k)=>P(`M${x} 40V70`)+CB(x,82)+P(`M${x} 91V120M${x-14} 120H${x+14}M${x-14} 128H${x+14}M${x} 128V150`)+T(k?x+22:x-22,124,k?"switched bank C₂":"energised bank C₁","ts",k?"start":"end")).join("")+AR(215,60,325,60)+T(270,54,"L_b","ts ta"),
+    "Back-to-back switching: the charged bank C₁ discharges into the new bank C₂ through the small inductance L_b between them."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const T0=5/p.fr, tau=T0/2;
+    return XYPLOT({x:[0,T0*1e3],y:[-p.ip*1.1,p.ip*1.1],xl:"time (ms)",yl:"inrush current (A)",curves:[[t=>p.ip*Math.sin(2*Math.PI*p.fr*t/1e3)*Math.exp(-t/1e3/tau),"a thick2"],[()=>0,"m"]]},
+      `Inrush oscillation at ${fmt(p.fr,"Hz")} (damping illustrative).`);}
+};
+FIGS["voltage-sag"]={
+  fig:FIG(520,180,ACS(40,80)+P("M58 80H120")+RH(140,80)+T(140,60,"Z_S","ts")+P("M160 80H220","bus")+P("M220 60V100","bus")+T(220,120,"monitored bus","ts m")+P("M220 80H300")+RH(330,80)+T(330,60,"Z_F = z′ · d","ts")+P("M350 80H420")+BOLT(430,84)+T(320,150,"U_sag = Z_F / (Z_S + Z_F)","ts m"),
+    "During a remote fault the bus voltage is set by the voltage divider between the source impedance and the impedance to the fault."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const dm=Math.max(3*p.dc,2*p.d,5);
+    return XYPLOT({x:[0,dm],y:[0,1.05],xl:"distance to the fault (km)",yl:"retained voltage (p.u.)",yf:z=>z.toFixed(1),curves:[[d=>p.Vs(d),"a thick2"]],hl:[[p.V,"equipment threshold"]],pts:[[p.d,p.u,(p.u*100).toFixed(0)+" %"]]},
+      `Retained voltage against fault distance; faults closer than ${fmt(p.dc,"km")} trip the equipment.`);}
+};
 FIGS["per-unit"]={
   fig:FIG(520,190,ACS(50,80)+T(50,124,"network","ts m")+T(50,140,"S_k","ts ta")+P("M68 80H110")+`<circle class="w" cx="125" cy="80" r="16"/><circle class="w" cx="147" cy="80" r="16"/>`+T(136,124,"transformer","ts m")+T(136,140,"S_rT, u_k","ts ta")+
     P("M163 80H230")+P("M230 55V105","bus")+P("M230 80H300")+RH(320,80)+P("M340 80H400")+T(320,124,"cable","ts m")+T(320,140,"Z_L","ts ta")+BOLT(412,80)+T(412,124,"fault","ts m")+
@@ -6317,7 +7241,7 @@ function printPage(calcOnly){
 /* =====================================================================
    STANDARDS LIBRARY PAGE  (#standards, #std-<code>)
    ===================================================================== */
-const STD_BODIES=["IEC","IEEE","ISO","ISO/IEC","CENELEC","EU","NFPA","NEMA","CSA"];
+const STD_BODIES=["IEC","IEEE","ISO","ISO/IEC","CENELEC","EU","NFPA","NEMA","CSA","UL","SEMI"];
 function stdCard(e){
   const [code,body,title,topic,scope,keys,note]=e, used=[...(STD_USED[code]||[])].map(id=>SECTIONS.find(s=>s.id===id)).filter(Boolean);
   return `<article class="stdcard" id="${stdSlug(code)}" data-body="${esc(body)}" data-q="${esc((code+" "+title+" "+scope+" "+keys).toLowerCase())}">
