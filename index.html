@@ -799,6 +799,111 @@ function excSim(o){ // o={model,test,dV,Q,tstep,tend,xd,xdt,Tdo,TR, params}
   return {T,V,EF};
 }
 
+/* induction motor, per unit on its own kVA: single cage with rotor resistance rising with slip (deep-bar effect) */
+function motorModel(m){ // m={ILR, pflr, Tst (×TN), sr, kT (=η·cosφ), I0}
+  const Zlr=1/m.ILR, Rlr=Zlr*m.pflr, Xlr=Zlr*Math.sqrt(1-m.pflr**2);
+  let R2s=m.Tst*m.kT/m.ILR**2; if(R2s>0.85*Rlr) R2s=0.85*Rlr; const R1=Rlr-R2s, X1=Xlr/2, X2=Xlr/2, Xm=1/m.I0, R2r=m.sr/m.kT;
+  const R2=s=>R2r+(R2s-R2r)*Math.min(1,Math.abs(s));
+  const solve=(V,s)=>{ s=Math.max(Math.abs(s),1e-4)*Math.sign(s||1); const r2=R2(s)/s; // rotor branch r2+jX2 parallel jXm
+    const a=r2, b=X2, den=a*a+(b+Xm)**2, pr=(-Xm*b*0+Xm*Xm*a)/den, pi=(Xm*(a*a+b*(b+Xm)))/den; // (jXm)(a+jb)/(a+j(b+Xm))
+    const Zr=R1+pr, Zi=X1+pi, Z2=Zr*Zr+Zi*Zi, Ir=V*Zr/Z2, Ii=-V*Zi/Z2, I=Math.hypot(Ir,Ii);
+    const Var=V-(Ir*R1-Ii*X1), Vai=-(Ir*X1+Ii*R1), I2=Math.hypot(Var,Vai)/Math.hypot(a,b), Te=I2*I2*R2(s)/s;
+    return {Z:[Zr,Zi],I,Te,pf:Zr/Math.sqrt(Z2)}; };
+  return {solve,R2,R1,X1,X2,Xm};
+}
+/* motor on a bus fed from a source behind Zs (per unit on the motor rating); load torque TL(n) in p.u. of the motor kVA */
+function reaccSim(o){ // o={mot, H, TL(n), Zs:[R,X], Vs(t), tend}
+  const dt=0.001, n=Math.round(o.tend/dt), M=o.mot; let w=o.n0, T=[],W=[],I=[],U=[],TE=[]; const every=Math.max(1,Math.round(n/400));
+  for(let i=0;i<=n;i++){ const t=i*dt, Vs=o.Vs(t), s=1-w;
+    const r=M.solve(1,s), Zr=r.Z[0]+o.Zs[0], Zi=r.Z[1]+o.Zs[1], Im=Vs/Math.hypot(Zr,Zi), Vb=Im*Math.hypot(r.Z[0],r.Z[1]), Te=r.Te*Vb*Vb;
+    if(i%every===0){T.push(t);W.push(w);I.push(Im);U.push(Vb);TE.push(Te);}
+    w+=dt*(Te-o.TL(w))/(2*o.H); if(w<0) w=0; }
+  return {T,W,I,U,TE};
+}
+/* genset motor start: generator (E' behind x'd, field T'do), AVR (PI on Ut, ceiling), isochronous governor (PI + dead time, Pmax), swing, motor (quasi-static) and a base load */
+function gensetMotorSim(o){ // per unit on generator S_G; o.mot motor model on its base, o.km = S_M/S_G
+  const dt=0.0005, n=Math.round(o.tend/dt), M=o.mot, clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+  // base load as constant impedance at 1 p.u.: Y = (P - jQ)
+  const YL=[o.PL,-o.QL];
+  let E=null, Efd=null, w=1, nm=0, I_avr=0, I_gov=o.PL, buf=new Array(Math.max(1,Math.round(o.TD/dt))).fill(o.PL), Pm=o.PL;
+  const net=(Ep,on,nm,w)=>{ // solve: E' (angle ref) - j x'd I = Vt ; I = Vt*(YL + Ym) ; Vt -> motor through Zc
+    const kz=on?o.kz(nm/w):1; let Ym=[0,0]; if(on){ const r=M.solve(1,(w-nm)/w); const Zm=[r.Z[0]*kz/o.km+o.Zc[0], r.Z[1]*kz/o.km+o.Zc[1]], d=Zm[0]**2+Zm[1]**2; Ym=[Zm[0]/d,-Zm[1]/d]; }
+    const Y=[YL[0]+Ym[0],YL[1]+Ym[1]]; // Vt = Ep / (1 + j x'd Y)
+    const a=1-o.xdt*Y[1], b=o.xdt*Y[0], dd=a*a+b*b, Vt=[Ep*a/dd,-Ep*b/dd];
+    const I=[Vt[0]*Y[0]-Vt[1]*Y[1], Vt[0]*Y[1]+Vt[1]*Y[0]], Pe=Ep*I[0]; // Re(E' I*) with E' real
+    const Id=-I[1]; // reactive (lagging) component along E' quadrature
+    let Vm=0, Te=0; if(on){ const r=M.solve(1,(w-nm)/w), Zm=[r.Z[0]*kz/o.km,r.Z[1]*kz/o.km], Ztot=[Zm[0]+o.Zc[0],Zm[1]+o.Zc[1]], Vtm=Math.hypot(Vt[0],Vt[1]); Vm=Vtm*Math.hypot(Zm[0],Zm[1])/Math.hypot(Ztot[0],Ztot[1]); Te=r.Te*Vm*Vm/kz; }
+    return {Vt:Math.hypot(Vt[0],Vt[1]),Pe,Id,Vm,Te,Im:on?Math.hypot(I[0]-Vt[0]*YL[0]+Vt[1]*YL[1],I[1]-Vt[0]*YL[1]-Vt[1]*YL[0]):0};
+  };
+  // initial: base load only, Vt = 1 -> E' and Efd steady
+  { let Ep=1; for(let k=0;k<50;k++){ const s=net(Ep,false,0,1); Ep*=1/s.Vt; } E=Ep; const s=net(E,false,0,1); Efd=E+(o.xd-o.xdt)*s.Id; I_avr=Efd; }
+  const T=[],VT=[],VM=[],F=[],NM=[],IM=[],TEs=[]; const every=Math.max(1,Math.round(n/500)); let stall=false;
+  for(let i=0;i<=n;i++){ const t=i*dt, on=t>=o.ton, s=net(E,on,nm,w);
+    if(i%every===0){T.push(t);VT.push(s.Vt);VM.push(s.Vm);F.push(w);NM.push(nm);IM.push(s.Im);}
+    // AVR PI with ceiling
+    const e=1-s.Vt; I_avr=clamp(I_avr+dt*o.Ki*e,0,o.Emax); Efd=clamp(I_avr+o.Kp*e,0,o.Emax);
+    E+=dt*(Efd-E-(o.xd-o.xdt)*s.Id)/o.Tdo;
+    // governor PI isochronous with dead time
+    const ew=1-w; I_gov=clamp(I_gov+dt*o.Kig*ew,0,o.Pmax); const dem=clamp(I_gov+o.Kpg*ew,0,o.Pmax); buf.push(dem); Pm=buf.shift();
+    w+=dt*(Pm-s.Pe/w)/(2*o.H);
+    if(on){ const TL=o.TL(nm/w)*o.km; nm+=dt*(s.Te*o.km-TL)/(2*o.Hm*o.km); if(nm<0) nm=0; }
+    if(!isFinite(w)||!isFinite(E)) break;
+  }
+  return {T,VT,VM,F,NM,IM};
+}
+/* transient stability, classical single machine – infinite bus */
+function tsKron(xa,lines,flt){ // xa: x'd+Xt (p.u.), lines: [XL...] parallel between A and B; flt: null | {line:i, a:0..1} (a=0 at A) | "A"
+  // nodes: 0=E' internal, 1=A, 2=B (infinite), 3=F (fault point on a line, grounded if faulted)
+  if(flt==="A") return 0;
+  const N=flt?4:3, Y=Array.from({length:N},()=>new Array(N).fill(0)); const add=(i,j,x)=>{const y=1/x; Y[i][i]+=y; Y[j][j]+=y; Y[i][j]-=y; Y[j][i]-=y;};
+  add(0,1,xa); lines.forEach((x,k)=>{ if(flt&&k===flt.line){ const a=Math.min(Math.max(flt.a,1e-4),1-1e-4); add(1,3,x*a); add(3,2,x*(1-a)); } else add(1,2,x); });
+  if(flt) Y[3][3]+=1e9; // bolted fault to ground
+  // Kron-reduce nodes 1 and 3 (keep 0 and 2)
+  const keep=[0,2], elim=[...Array(N).keys()].filter(k=>!keep.includes(k));
+  let M=Y.map(r=>r.slice());
+  for(const k of elim){ const pk=M[k][k]; for(let i=0;i<N;i++) for(let j=0;j<N;j++) if(i!==k&&j!==k) M[i][j]-=M[i][k]*M[k][j]/pk; for(let i=0;i<N;i++){M[i][k]=0;M[k][i]=0;} }
+  return -M[0][2]; // transfer susceptance magnitude (1/X_transfer)
+}
+function tsSwing(o){ // o={P,E,V,H,f,D,bPre,bF,bPost,tc,tend}
+  const w0=2*Math.PI*o.f, dt=0.0005, n=Math.round(o.tend/dt); let d=o.d0, w=0; const T=[],Dg=[]; const every=Math.max(1,Math.round(n/400)); let dmax=d, unstable=false;
+  for(let i=0;i<=n;i++){ const t=i*dt, b=t<o.tc?o.bF:o.bPost, Pe=o.E*o.V*b*Math.sin(d);
+    if(i%every===0){T.push(t);Dg.push(d*180/Math.PI);} 
+    w+=dt*(o.P-Pe-o.D*w)/(2*o.H)*1; d+=dt*w0*w; dmax=Math.max(dmax,d); if(d>Math.PI*1.05){unstable=true; break;} }
+  return {T,Dg,dmax,unstable};
+}
+/* small-signal: single machine – infinite bus, flux-decay model, static exciter, PSS1A; disturbance = mechanical power step */
+function pssSim(o){ // o={P,Q,Vt,xd,xq,xdt,Tdo,Xe,H,D,f,KA,TA,TR,Emax,pss:{K,Tw,T1,T2,T3,T4,Vs},dPm,tend}
+  const wb=2*Math.PI*o.f, I=[o.P/o.Vt,-o.Q/o.Vt], Vt=[o.Vt,0], Vi=[Vt[0]+o.Xe*I[1],Vt[1]-o.Xe*I[0]], EQ=[Vt[0]-o.xq*I[1],Vt[1]+o.xq*I[0]];
+  const th=Math.atan2(EQ[1],EQ[0]), Vinf=Math.hypot(...Vi), thv=Math.atan2(Vi[1],Vi[0]); let d=th-thv;
+  const rot=(z)=>{const a=-(th-Math.PI/2); return [z[0]*Math.cos(a)-z[1]*Math.sin(a), z[0]*Math.sin(a)+z[1]*Math.cos(a)];};
+  const id0=rot(I)[0], vq0=rot(Vt)[1]; let Eq=vq0+o.xdt*id0, Efd=Eq+(o.xd-o.xdt)*id0, Vm=o.Vt; const Vref=o.Vt+Efd/o.KA, Pm0=o.P;
+  const net=(d,Eq)=>{ const id=(Eq-Vinf*Math.cos(d))/(o.xdt+o.Xe), iq=Vinf*Math.sin(d)/(o.xq+o.Xe), vd=o.xq*iq, vq=Eq-o.xdt*id; return {id,iq,Pe:vd*id+vq*iq,Vt:Math.hypot(vd,vq)}; };
+  let w=0, x1=0,x2=0,x3=0; const dt=0.001, n=Math.round(o.tend/dt), T=[],W=[],VS=[],VT=[],DL=[]; const every=Math.max(1,Math.round(n/600)), ps=o.pss;
+  for(let i=0;i<=n;i++){ const t=i*dt, Pm=Pm0+(t>=0.5?o.dPm:0), s=net(d,Eq);
+    let Vs=0; if(ps){ const y1=ps.K*(w-x1), y2=(ps.T1/ps.T2)*y1+(1-ps.T1/ps.T2)*x2, y3=(ps.T3/ps.T4)*y2+(1-ps.T3/ps.T4)*x3; Vs=Math.max(-ps.Vs,Math.min(ps.Vs,y3));
+      x1+=dt*(w-x1)/ps.Tw; x2+=dt*(y1-x2)/ps.T2; x3+=dt*(y2-x3)/ps.T4; }
+    if(i%every===0){T.push(t);W.push(w);VS.push(Vs);VT.push(s.Vt);DL.push(d);}
+    Vm+=dt*(s.Vt-Vm)/Math.max(o.TR,dt); Efd+=dt*(o.KA*(Vref-Vm+Vs)-Efd)/Math.max(o.TA,dt); Efd=Math.max(-o.Emax,Math.min(o.Emax,Efd));
+    Eq+=dt*(Efd-Eq-(o.xd-o.xdt)*s.id)/o.Tdo; w+=dt*(Pm-s.Pe-o.D*w)/(2*o.H); d+=dt*wb*w; if(!isFinite(d)||Math.abs(d)>20) break; }
+  return {T,W,VS,VT,DL,d0:th-thv,Vinf};
+}
+function dampEst(T,W,t0){ // frequency and damping ratio from successive positive peaks of W after t0
+  const pk=[]; for(let i=1;i<W.length-1;i++) if(T[i]>t0&&W[i]>W[i-1]&&W[i]>=W[i+1]&&W[i]>0) pk.push([T[i],W[i]]);
+  if(pk.length<3) return null; const k=Math.min(pk.length-1,4); const Tp=(pk[k][0]-pk[0][0])/k, sig=Math.log(pk[0][1]/pk[k][1])/(pk[k][0]-pk[0][0]), wd=2*Math.PI/Tp;
+  return {f:1/Tp, zeta:sig/Math.hypot(sig,wd)};
+}
+/* under-frequency load shedding on an island: lumped generation (first-order governor with droop, limited by capacity), staged shedding */
+function uflsSim(o){ // MW: Sr remaining capacity, P0 load, Pg0 remaining output; Hr on Sr; R droop p.u.; Tg; D; stages [[fth,td,pct]]; tbr breaker+relay
+  const dt=0.001, n=Math.round(o.tend/dt); let df=0, Pm=o.Pg0, shed=0; const st=o.stages.map(s=>({f:s[0],td:s[1],p:s[2],tin:null,done:null}));
+  const T=[],F=[],PM=[],PL=[]; const every=Math.max(1,Math.round(n/500)), log=[];
+  for(let i=0;i<=n;i++){ const t=i*dt, f=o.f*(1+df);
+    for(const s of st){ if(s.done!==null) continue; if(f<s.f){ if(s.tin===null) s.tin=t; if(t-s.tin>=s.td+o.tbr){ s.done=t; shed+=s.p/100*o.P0; log.push([s.f,t,s.p/100*o.P0]); } } else if(s.tin!==null&&t-s.tin<s.td) s.tin=null; }
+    const PLd=(o.P0-shed)*(1+o.D*df);
+    if(i%every===0){T.push(t);F.push(f);PM.push(Pm);PL.push(PLd);}
+    const target=Math.min(o.Sr,Math.max(0,o.Pg0-df/o.R*o.Sr)); Pm+=dt*(target-Pm)/o.Tg;
+    df+=dt*(Pm-PLd)/(2*o.Hr*o.Sr); if(f<30) break; }
+  return {T,F,PM,PL,log,shed};
+}
 const SECTIONS = [
 /* ---------------- FUNDAMENTALS ---------------- */
 {
@@ -4876,6 +4981,533 @@ const SECTIONS = [
   tips:["A higher ceiling (field forcing) shortens the recovery after large load steps; higher gain mainly shortens small-signal response.","Overshoot above about 15 % in the open-circuit step usually means too much gain or too little derivative/rate feedback.","For motor starting, the dip seen by the motor also includes the cable and transformer — see the Motor Starting and Generator Step Load pages.","Many AVRs also have a volts-per-hertz (U/f) function that lowers the voltage when the engine slows down after a large load step — it is not included here."]
 },
 {
+  id:"motor-reacceleration", g:"Motor Starting", t:"Motor Re-acceleration after a Voltage Dip",
+  kw:"motor reacceleration re-acceleration voltage dip sag interruption ride through induction motor stall speed drop restart torque speed curve inertia critical dip duration auto transfer bus transfer",
+  intro:"Whether running induction motors ride through a voltage dip or short interruption and re-accelerate when the voltage returns — speed drop, re-acceleration current, the bus voltage during recovery and the longest dip the motor survives.",
+  f:[
+    ["2H · dn/dt = T<sub>e</sub>(s, U) − T<sub>L</sub>(n) &nbsp;&nbsp; s = 1 − n","Motor and load speed (per unit), H for motor plus driven load on the motor rating"],
+    ["T<sub>e</sub> = |I<sub>2</sub>|<sup>2</sup> · R<sub>2</sub>(s)/s ∝ U<sup>2</sup>","Electrical torque from the equivalent circuit; it falls with the square of the voltage"],
+    ["Z<sub>m</sub>(s) = R<sub>1</sub> + jX<sub>1</sub> + jX<sub>m</sub> ∥ (R<sub>2</sub>(s)/s + jX<sub>2</sub>)","Motor impedance; R<sub>2</sub>(s) rises from its running to its starting value (deep-bar rotor)"],
+    ["U<sub>bus</sub> = U<sub>s</sub> · |Z<sub>m</sub>| / |Z<sub>m</sub> + Z<sub>s</sub>| &nbsp;&nbsp; Z<sub>s</sub> = S<sub>M</sub>/S<sub>k</sub>","Bus voltage with the source impedance — low-speed motors draw high current and hold the voltage down"],
+    ["T<sub>L</sub>(n) = T<sub>L,r</sub> · [a + (1 − a) · n<sup>2</sup>] (pump/fan) &nbsp; or &nbsp; T<sub>L,r</sub> (constant)","Load torque against speed, with breakaway fraction a"],
+    ["H = J · ω<sub>m</sub><sup>2</sup> / (2 · S<sub>M</sub>)","Inertia constant from the moment of inertia J (motor + load)"]
+  ],
+  vars:[["n, s","Speed and slip","p.u."],["T<sub>e</sub>, T<sub>L</sub>","Motor and load torque","p.u."],["H","Inertia constant of motor plus load","s"],["I<sub>LR</sub>/I<sub>N</sub>, cos φ<sub>LR</sub>","Locked-rotor current and power factor","—"],["T<sub>LR</sub>/T<sub>N</sub>","Locked-rotor (starting) torque","—"],["S<sub>M</sub>","Motor input kVA, P/(η · cos φ)","VA"],["S<sub>k</sub>","Short-circuit power at the motor bus","VA"],["U<sub>d</sub>, t<sub>d</sub>","Residual voltage and duration of the dip","%, s"]],
+  calc:{
+    hint:"One motor or a group of identical motors (enter the total power). The model is quasi-static: the motor's own flux decay during the dip is ignored, which is slightly conservative for re-acceleration current and fine for speed.",
+    inputs:[
+      {k:"P",label:"Motor rated output (total)",unit:"W",def:"500k"},
+      {k:"U",label:"Rated voltage",unit:"V",def:"6.6k"},
+      {k:"eta",label:"Efficiency η",unit:"%",p:false,def:95},
+      {k:"pf",label:"Power factor cos φ",p:false,def:0.88},
+      {k:"lr",label:"Locked-rotor current I<sub>LR</sub>/I<sub>N</sub>",p:false,def:6},
+      {k:"pflr",label:"Locked-rotor power factor",p:false,def:0.3},
+      {k:"Tst",label:"Locked-rotor torque T<sub>LR</sub>/T<sub>N</sub>",p:false,def:1.2},
+      {k:"sr",label:"Rated slip",unit:"%",p:false,def:1.5},
+      {k:"H",label:"Inertia constant H (motor + load)",unit:"s",p:false,def:0.5,hint:"Pumps 0.2–1 s, fans 1–5 s; H = J·ω²/(2S)"},
+      {k:"TL",label:"Load torque at rated speed",unit:"% of T<sub>N</sub>",p:false,def:80},
+      {k:"lt",label:"Load characteristic",type:"select",options:[["q","Quadratic — pump, fan"],["c","Constant — conveyor, compressor, mill"]],def:"q"},
+      {k:"Sk",label:"Short-circuit power at the bus S<sub>k</sub>",unit:"VA",def:"25M"},
+      {k:"xr",label:"Source X/R",p:false,def:10},
+      {k:"Ud",label:"Residual voltage during the dip",unit:"%",p:false,def:30,hint:"0 % for an interruption or close fault"},
+      {k:"td",label:"Dip duration",unit:"s",def:"300m"},
+      {k:"te",label:"Simulated time",unit:"s",p:false,def:5}
+    ],
+    compute(v){
+      if(!(v.P>0&&v.U>0&&v.Sk>0)) fail("Power, voltage and short-circuit power must be greater than zero."); pfCheck(v.pf); pfCheck(v.pflr,"Locked-rotor power factor");
+      if(!(v.eta>0&&v.eta<=100)) fail("Efficiency must be between 0 and 100 %.");
+      if(!(v.lr>=2&&v.lr<=12&&v.Tst>0&&v.sr>0&&v.sr<20&&v.H>0&&v.TL>=0&&v.xr>0)) fail("Check the motor data: I<sub>LR</sub>/I<sub>N</sub> 2–12, positive torque, slip below 20 % and H above 0.");
+      if(!(v.Ud>=0&&v.Ud<100&&v.td>0&&v.te>v.td+0.2&&v.te<=60)) fail("Enter a residual voltage below 100 %, a positive dip duration and a simulated time longer than the dip (up to 60 s).");
+      const kT=v.eta/100*v.pf, S=v.P/kT, In=S/(SQ3*v.U), M=motorModel({ILR:v.lr,pflr:v.pflr,Tst:v.Tst,sr:v.sr/100,kT,I0:0.3});
+      const z=S/v.Sk, Zs=[z/Math.hypot(1,v.xr),z*v.xr/Math.hypot(1,v.xr)], tl=v.TL/100*kT, TL=v.lt==="q"?(w=>tl*(0.1+0.9*w*w)):(w=>tl);
+      const Ub=w=>{ const r=M.solve(1,1-w), Zr=r.Z[0]+Zs[0], Zi=r.Z[1]+Zs[1]; return Math.hypot(r.Z[0],r.Z[1])/Math.hypot(Zr,Zi); };
+      const Te=w=>M.solve(1,1-w).Te*Ub(w)**2;
+      let lo=0.5,hi=0.99999; if(Te(lo)<TL(lo)) fail("The motor cannot carry this load at full voltage — lower the load torque."); for(let k=0;k<60;k++){const m=(lo+hi)/2; if(Te(m)>TL(m)) lo=m; else hi=m;} const n0=lo;
+      const t0=0.1, sim=td=>reaccSim({mot:M,H:v.H,TL,Zs,Vs:t=>(t>=t0&&t<t0+td)?v.Ud/100:1,tend:v.te,n0}), r=sim(v.td), tr=t0+v.td;
+      const ok=x=>Math.abs(x.W[x.W.length-1]-n0)<0.01;
+      const wmin=Math.min(...r.W), after=r.T.map((t,i)=>i).filter(i=>r.T[i]>tr+0.005), Imax=Math.max(...after.map(i=>r.I[i])), Umin=Math.min(...after.map(i=>r.U[i]));
+      let trec=null; if(ok(r)){ trec=0; r.W.forEach((x,i)=>{ if(r.T[i]>tr&&Math.abs(x-n0)>0.01) trec=r.T[i]-tr; }); }
+      let a=0,b=Math.min(v.te-0.3,10); if(!ok(sim(b))){ for(let k=0;k<22;k++){const m=(a+b)/2; if(ok(sim(m))) a=m; else b=m;} } else a=null;
+      const out=[{l:"Motor input S<sub>M</sub> / rated current",v:`${fmt(S,"VA")} / ${fmt(In,"A")}`},{l:"Speed before the dip",v:n0*100,u:"%",e:0},
+        {l:"Lowest speed",v:wmin*100,u:"%",e:0,b:1},{l:"Re-accelerates?",v:ok(r)?`✓ Yes — back within 1 % of the speed after ${fmt(trec,"s")}`:"✗ No — the motor stalls or stays at low speed",b:1},
+        {l:"Peak current after the voltage returns",v:`${fmt(Imax*In,"A")} (${fmt(Imax,"",false)} × I<sub>N</sub>)`},{l:"Lowest bus voltage during re-acceleration",v:Umin*100,u:"%",e:0,b:1},
+        {l:`Longest dip to ${fmt(v.Ud,"%",0)} the motor survives`,v:a==null?"— longer than "+fmt(Math.min(v.te-0.3,10),"s"):a,u:a==null?"":"s",e:0,b:1}];
+      if(ok(r)&&Umin<0.8) out.push({l:"Note",v:"The bus voltage stays below 80 % while the motor re-accelerates — other motors on the bus may also slow down, and undervoltage relays or contactors may drop out."});
+      out.plot={r,n0,tr,t0,Ud:v.Ud,TL,M,Ub,kT,tl};
+      return out;
+    }
+  },
+  ex:`<p>A 500 kW, 6.6 kV pump motor (η 95 %, cos φ 0.88, I<sub>LR</sub> = 6 × I<sub>N</sub>, cos φ<sub>LR</sub> 0.3, T<sub>LR</sub> = 1.2 × T<sub>N</sub>, slip 1.5 %), H = 0.5 s, pump load 80 % of T<sub>N</sub>, on a bus with S<sub>k</sub> = 25 MVA, X/R 10. A dip to 30 % for 300 ms:</p>
+  <p>The motor slows from 98.7 % to <b>87.1 %</b> of synchronous speed. When the voltage returns it draws up to <b>191 A</b> (3.6 × I<sub>N</sub>) and the bus voltage sags to 93.5 %, but it re-accelerates within 0.08 s. The longest dip to 30 % that it survives is <b>4.3 s</b> — with a pump load the motor settles at a lower speed rather than stalling.</p>`,
+  text:`<p>During a voltage dip the motor torque falls with the square of the voltage, so the motor slows down. When the voltage returns, the motor draws a high current, close to its starting current at low speed. That current, through the source impedance, holds the bus voltage down — and if many motors re-accelerate together the voltage can stay so low that they never recover. This is the classic <b>motor re-acceleration</b> problem after faults, auto-reclosing and bus transfers.</p>
+  <p>The simulation integrates the motor speed through the dip and the recovery, with the motor impedance changing with slip. It finds whether the motor gets back to speed and the <b>longest dip it survives</b> — useful for setting undervoltage protection and deciding on restart schemes.</p>
+  <p>High inertia and a falling load torque (pumps, fans) help; constant-torque loads and weak supplies make re-acceleration hard.</p>`,
+  tips:["Model all motors on the bus as one group (enter the total power) — their re-acceleration currents add up and set the voltage.","If the motors cannot all re-accelerate, shed or restart them in stages (sequential restart), or let only critical motors ride through.","Contactor-fed motors may drop out on the dip itself (typically below 60–70 % for more than a few cycles); latched contactors or ride-through relays are used where restart is wanted.","For a fast bus transfer, the residual motor voltage and its phase angle matter too — this page does not model them."]
+},
+{
+  id:"genset-motor-start", g:"Motor Starting", t:"Motor Starting on a Generator",
+  kw:"genset motor starting generator voltage dip frequency dip avr governor combined simulation island diesel generator motor start dol star delta autotransformer run-up time stall iso 8528-5 step load",
+  intro:"Starting an induction motor on a generator set, with the generator, its AVR and its governor simulated together: the voltage dip at the generator and the motor, the frequency dip, the motor run-up time and whether the motor stalls.",
+  f:[
+    ["T′<sub>do</sub> · dE′/dt = E<sub>fd</sub> − E′ − (x<sub>d</sub> − x′<sub>d</sub>) · I<sub>d</sub> &nbsp;&nbsp; U<sub>t</sub> = E′ − jx′<sub>d</sub> · I","Generator: transient EMF behind x′<sub>d</sub>, field time constant T′<sub>do</sub>"],
+    ["E<sub>fd</sub> = K<sub>P</sub> · e + K<sub>I</sub> ∫e, &nbsp; e = 1 − U<sub>t</sub>, &nbsp; 0 ≤ E<sub>fd</sub> ≤ E<sub>max</sub>","AVR: PI regulator with field ceiling (forcing)"],
+    ["P<sub>m</sub>(t) = [K<sub>Pg</sub> · Δω + K<sub>Ig</sub> ∫Δω](t − T<sub>D</sub>), &nbsp; 0 ≤ P<sub>m</sub> ≤ P<sub>max</sub> &nbsp;&nbsp; 2H · dω/dt = P<sub>m</sub> − P<sub>e</sub>","Isochronous governor with engine dead time, and the swing equation"],
+    ["Z<sub>motor</sub>(s) · k<sub>z</sub> &nbsp;&nbsp; DOL k<sub>z</sub> = 1, star–delta k<sub>z</sub> = 3, autotransformer k<sub>z</sub> = 1/k<sup>2</sup>","Motor impedance from its equivalent circuit, scaled by the starting method until changeover"],
+    ["2H<sub>m</sub> · dn/dt = T<sub>e</sub> − T<sub>L</sub>(n) &nbsp;&nbsp; T<sub>e</sub> ∝ U<sub>motor</sub><sup>2</sup>","Motor run-up"]
+  ],
+  vars:[["S<sub>G</sub>","Generator rating","VA"],["x<sub>d</sub>, x′<sub>d</sub>","Synchronous and transient reactance","p.u."],["T′<sub>do</sub>","Open-circuit transient time constant","s"],["H, H<sub>m</sub>","Inertia constants of genset and of motor + load","s"],["K<sub>P</sub>, K<sub>I</sub>, E<sub>max</sub>","AVR gains and field ceiling","—, p.u."],["K<sub>Pg</sub>, K<sub>Ig</sub>, T<sub>D</sub>, P<sub>max</sub>","Governor gains, engine dead time and maximum power","—, s, p.u."],["U<sub>t</sub>, U<sub>motor</sub>","Generator and motor terminal voltage","p.u."],["k","Autotransformer tap","—"]],
+  calc:{
+    hint:"Per unit on the generator rating. The AVR and governor here are simple PI controllers with illustrative gains — for detailed models use the Excitation and Governor pages. The base load is constant impedance.",
+    inputs:[
+      {k:"SG",label:"Generator rating S<sub>G</sub>",unit:"VA",def:"2.5M"},
+      {k:"U",label:"Voltage",unit:"V",def:690},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"xd",label:"x<sub>d</sub>",unit:"p.u.",p:false,def:2.0},
+      {k:"xdt",label:"x′<sub>d</sub>",unit:"p.u.",p:false,def:0.25},
+      {k:"Tdo",label:"T′<sub>do</sub>",unit:"s",p:false,def:2.4},
+      {k:"H",label:"Genset inertia H",unit:"s",p:false,def:1.5},
+      {k:"PL",label:"Base load P",unit:"% of S<sub>G</sub>",p:false,def:30},
+      {k:"QL",label:"Base load Q",unit:"% of S<sub>G</sub>",p:false,def:15},
+      {k:"Kp",label:"AVR K<sub>P</sub>",p:false,def:20},
+      {k:"Ki",label:"AVR K<sub>I</sub>",p:false,def:20},
+      {k:"Emax",label:"Field ceiling E<sub>max</sub>",unit:"p.u.",p:false,def:4},
+      {k:"Kpg",label:"Governor K<sub>P</sub>",p:false,def:15},
+      {k:"Kig",label:"Governor K<sub>I</sub>",p:false,def:10},
+      {k:"TD",label:"Engine dead time T<sub>D</sub>",unit:"s",p:false,def:0.05},
+      {k:"Pmax",label:"Engine maximum",unit:"% of S<sub>G</sub>",p:false,def:80,hint:"Engine kWe rating relative to the generator kVA, often 80 %"},
+      {k:"P",label:"Motor rated output",unit:"W",def:"400k"},
+      {k:"eta",label:"Efficiency η",unit:"%",p:false,def:95},
+      {k:"pf",label:"Power factor cos φ",p:false,def:0.88},
+      {k:"lr",label:"Locked-rotor current I<sub>LR</sub>/I<sub>N</sub>",p:false,def:6},
+      {k:"pflr",label:"Locked-rotor power factor",p:false,def:0.3},
+      {k:"Tst",label:"Locked-rotor torque T<sub>LR</sub>/T<sub>N</sub>",p:false,def:1.2},
+      {k:"sr",label:"Rated slip",unit:"%",p:false,def:1.5},
+      {k:"Hm",label:"Motor + load inertia H<sub>m</sub>",unit:"s",p:false,def:0.5},
+      {k:"TL",label:"Load torque at rated speed",unit:"% of T<sub>N</sub>",p:false,def:80},
+      {k:"lt",label:"Load characteristic",type:"select",options:[["q","Quadratic — pump, fan"],["c","Constant — conveyor, compressor"]],def:"q"},
+      {k:"sm",label:"Starting method",type:"select",options:[["dol","Direct on line"],["yd","Star–delta (changeover at 85 % speed)"],["at","Autotransformer (changeover at 90 % speed)"]],def:"dol"},
+      {k:"tap",show:v=>v.sm==="at",label:"Autotransformer tap k",unit:"%",p:false,def:65},
+      {k:"Rc",label:"Feeder resistance",unit:"Ω",p:false,def:0.004},
+      {k:"Xc",label:"Feeder reactance",unit:"Ω",p:false,def:0.006},
+      {k:"te",label:"Simulated time",unit:"s",p:false,def:10},
+      {k:"cls",label:"Check against ISO 8528-5",type:"select",options:[["G2","Class G2"],["G3","Class G3"],["G1","Class G1"],["","No class check"]],def:"G2"}
+    ],
+    compute(v){
+      if(!(v.SG>0&&v.U>0&&v.f>0&&v.P>0)) fail("Ratings and voltage must be greater than zero."); pfCheck(v.pf); pfCheck(v.pflr,"Locked-rotor power factor");
+      if(!(v.xdt>0&&v.xdt<1&&v.xd>v.xdt&&v.xd<=6&&v.Tdo>0&&v.Tdo<=20&&v.H>0&&v.H<=30&&v.Hm>0&&v.Hm<=30)) fail("Enter 0 < x′<sub>d</sub> < 1 < x<sub>d</sub> ≤ 6 p.u., T′<sub>do</sub> up to 20 s and inertias up to 30 s.");
+      if(!(v.Kp<=1000&&v.Ki<=1000&&v.Emax<=20&&v.Kpg<=1000&&v.Kig<=1000&&v.TD<=1&&v.Rc>=0&&v.Xc>=0)) fail("Regulator gains up to 1000, ceiling up to 20 p.u., dead time up to 1 s and a non-negative feeder impedance.");
+      if(!(v.Kp>=0&&v.Ki>0&&v.Emax>1&&v.Kpg>=0&&v.Kig>0&&v.TD>=0&&v.Pmax>0)) fail("Enter positive regulator gains, a ceiling above 1 p.u. and a positive engine maximum.");
+      if(!(v.eta>0&&v.eta<=100&&v.lr>=2&&v.lr<=12&&v.Tst>0&&v.sr>0&&v.sr<20&&v.TL>=0)) fail("Check the motor data.");
+      if(!(v.PL>=0&&v.PL<v.Pmax)) fail("The base load must be below the engine maximum.");
+      if(!(v.te>=2&&v.te<=60)) fail("Simulated time must be between 2 and 60 s.");
+      const kT=v.eta/100*v.pf, SM=v.P/kT, km=SM/v.SG, Zb=v.U*v.U/v.SG, M=motorModel({ILR:v.lr,pflr:v.pflr,Tst:v.Tst,sr:v.sr/100,kT,I0:0.3});
+      const tl=v.TL/100*kT, TL=v.lt==="q"?(w=>tl*(0.1+0.9*w*w)):(w=>tl);
+      const kz=v.sm==="yd"?(n=>n<0.85?3:1):v.sm==="at"?(n=>n<0.9?1/(v.tap/100)**2:1):(n=>1);
+      if(v.sm==="at"&&!(v.tap>=30&&v.tap<100)) fail("The autotransformer tap must be between 30 and 100 %.");
+      const ton=0.5, r=gensetMotorSim({mot:M,km,Zc:[v.Rc/Zb,v.Xc/Zb],PL:v.PL/100,QL:v.QL/100,xd:v.xd,xdt:v.xdt,Tdo:v.Tdo,Kp:v.Kp,Ki:v.Ki,Emax:v.Emax,H:v.H,TD:v.TD,Kpg:v.Kpg,Kig:v.Kig,Pmax:v.Pmax/100,ton,tend:v.te,Hm:v.Hm,TL,kz});
+      if(!r.VT.every(isFinite)||!r.F.every(isFinite)) fail("The simulation became unstable — check the regulator gains.");
+      const idx=r.T.map((t,i)=>i).filter(i=>r.T[i]>=ton), vmin=Math.min(...idx.map(i=>r.VT[i])), vmm=Math.min(...idx.map(i=>r.VM[i])), fmin=Math.min(...idx.map(i=>r.F[i])), N=r.T.length;
+      let tup=null; idx.forEach(i=>{ if(tup===null&&r.NM[i]>=0.97*(1-v.sr/100)) tup=r.T[i]-ton; });
+      const vf=r.VT[N-1], ff=r.F[N-1]; let tv=0,tf=0; idx.forEach(i=>{ if(Math.abs(r.VT[i]-vf)>0.02) tv=r.T[i]-ton; if(Math.abs(r.F[i]-ff)>0.01) tf=r.T[i]-ton; });
+      const Imx=Math.max(...r.IM)*v.SG/(SQ3*v.U), stalled=tup===null, In=SM/(SQ3*v.U);
+      const out=[{l:"Motor kVA / generator kVA",v:km*100,u:"%",e:0},{l:"Motor starting kVA (DOL) / generator kVA",v:km*v.lr*100,u:"%",e:0},
+        {l:"Lowest generator terminal voltage",v:vmin*100,u:"%",e:0,b:1},{l:"Lowest motor terminal voltage",v:vmm*100,u:"%",e:0},
+        {l:"Frequency nadir",v:fmin*v.f,u:"Hz",e:0,b:1},{l:"Motor run-up time",v:stalled?"✗ did not reach speed — stalls or runs at low speed":tup,u:stalled?"":"s",e:0,b:1},
+        {l:"Peak motor starting current",v:`${fmt(Imx,"A")} (${fmt(Imx/In,"",false)} × I<sub>N</sub>)`},
+        {l:"Voltage recovery (within ±2 % of the final value)",v:tv,u:"s",e:0},{l:"Frequency recovery (within ±1 %)",v:tf,u:"s",e:0},{l:"Voltage overshoot when the motor reaches speed",v:Math.max(0,(Math.max(...r.VT)-1)*100),u:"%",e:0}];
+      const C={G1:[25,10,15,10],G2:[20,6,10,5],G3:[15,4,7,3]}[v.cls];
+      if(C){ const dv=(1-vmin)*100, df=(1-fmin)*100; out.push({l:`ISO 8528-5 class ${v.cls}`,v:`voltage dip ${fmt(dv,"%",false)} ≤ ${C[0]} % ${dv<=C[0]?"✓":"✗"} · ${fmt(tv,"s")} ≤ ${C[1]} s ${tv<=C[1]?"✓":"✗"} · frequency dip ${fmt(df,"%",false)} ≤ ${C[2]} % ${df<=C[2]?"✓":"✗"} · ${fmt(tf,"s")} ≤ ${C[3]} s ${tf<=C[3]?"✓":"✗"}`,b:1}); }
+      if(vmm<0.8&&!stalled) out.push({l:"Note",v:"The motor sees less than 80 % voltage at start — its torque is below 64 % of the full-voltage value; check the run-up against the motor's thermal limit (locked-rotor time)."});
+      out.plot={r,ton,f:v.f,tup,lsr:1-v.sr/100,C};
+      return out;
+    }
+  },
+  ex:`<p>A 2.5 MVA, 690 V generator (x<sub>d</sub> = 2.0, x′<sub>d</sub> = 0.25, T′<sub>do</sub> = 2.4 s, H = 1.5 s) with a 2 MW engine carries 30 % + j15 % base load. A 400 kW pump motor (I<sub>LR</sub> = 6 × I<sub>N</sub>) is started direct on line: its 478 kVA rating is 19 % of the generator, its starting kVA 115 %.</p>
+  <p>The generator voltage dips to <b>79.3 %</b> and the motor terminal voltage to 76.0 %; the frequency dips to <b>48.6 Hz</b>. The motor is up to speed after <b>0.98 s</b>, and the voltage is back within ±2 % after 1.9 s. The 20.7 % voltage dip just misses class G2 (−20 %); a star–delta start brings it down to 8.2 %, but the run-up then takes 3.2 s.</p>`,
+  text:`<p>Starting a large motor on a generator set disturbs both voltage and frequency. The starting current — five to seven times rated, at a low power factor — flows through the generator's transient reactance and causes an immediate voltage dip; the AVR then forces the field to bring the voltage back. The starting power, and the reduced torque of the other motors, also slow the engine, and the governor raises the fuel. The two interact: a deep voltage dip reduces the load power (and the motor torque), while a slow engine lowers the frequency and with it the voltage the AVR can hold if it has a U/f limit.</p>
+  <p>This page simulates all of it together — the generator field, a PI AVR with ceiling, an isochronous governor with engine dead time, the swing equation and the motor's slip-dependent impedance and run-up. It answers the practical questions: <b>does the motor start, how long does it take, and do the voltage and frequency stay within the limits</b> the other loads need?</p>
+  <p>Reduced-voltage starting (star–delta, autotransformer) or a soft starter or VFD lowers the dip — at the cost of starting torque. A rough rule: direct-on-line starting is usually acceptable when the motor kVA is below 15–20 % of the generator kVA.</p>`,
+  tips:["The instantaneous dip is set by x″<sub>d</sub>/x′<sub>d</sub> and the starting kVA; the AVR only decides how fast the voltage recovers.","Turbocharged engines respond slower to the sudden real-power step than this model's dead time suggests — check the engine's load acceptance (ISO 8528-5 BMEP steps).","If the motor stalls, the generator may also trip on undervoltage or overcurrent — check with the decrement curve and protection settings.","For reduced-voltage starting the changeover itself causes a second current and voltage step — visible in the charts."]
+},
+{
+  id:"transient-stability", g:"Generators", t:"Generator Transient Stability (Equal Area)",
+  kw:"transient stability equal area criterion critical clearing time cct critical clearing angle swing equation swing curve single machine infinite bus smib rotor angle pole slip first swing fault clearing power angle curve",
+  intro:"First-swing transient stability of a generator connected to a large grid: power–angle curves before, during and after a fault, the equal-area criterion, the critical clearing angle and time, and the swing curve for your clearing time.",
+  f:[
+    ["P<sub>e</sub> = E′ · U<sub>∞</sub> · sin δ / X &nbsp;&nbsp; P<sub>max</sub> = E′ · U<sub>∞</sub> / X","Power–angle curve; X is the transfer reactance before, during or after the fault"],
+    ["2H/ω<sub>0</sub> · d²δ/dt² = P<sub>m</sub> − P<sub>e</sub>(δ) − D · Δω","Swing equation"],
+    ["∫<sub>δ0</sub><sup>δc</sup> (P<sub>m</sub> − P<sub>max,f</sub> sin δ) dδ = ∫<sub>δc</sub><sup>δmax</sup> (P<sub>max,p</sub> sin δ − P<sub>m</sub>) dδ","Equal-area criterion: accelerating area A<sub>1</sub> = decelerating area A<sub>2</sub>"],
+    ["cos δ<sub>cr</sub> = [P<sub>m</sub>(δ<sub>max</sub> − δ<sub>0</sub>) + P<sub>max,p</sub> cos δ<sub>max</sub> − P<sub>max,f</sub> cos δ<sub>0</sub>] / (P<sub>max,p</sub> − P<sub>max,f</sub>), &nbsp; δ<sub>max</sub> = π − arcsin(P<sub>m</sub>/P<sub>max,p</sub>)","Critical clearing angle"],
+    ["t<sub>cr</sub> = √[4H (δ<sub>cr</sub> − δ<sub>0</sub>) / (ω<sub>0</sub> P<sub>m</sub>)] &nbsp; (P<sub>max,f</sub> = 0)","Critical clearing time when no power is transferred during the fault; otherwise found by simulation"],
+    ["f<sub>n</sub> = (1/2π) · √[ω<sub>0</sub> · P<sub>max,p</sub> cos δ<sub>s</sub> / (2H)]","Natural frequency of the rotor oscillation after the fault"]
+  ],
+  vars:[["E′","Transient EMF behind x′<sub>d</sub> (constant in the classical model)","p.u."],["U<sub>∞</sub>","Infinite-bus voltage","p.u."],["δ","Rotor angle between E′ and U<sub>∞</sub>","rad, °"],["H","Inertia constant","s"],["ω<sub>0</sub>","Rated angular frequency 2πf","rad/s"],["P<sub>m</sub>","Mechanical power (constant)","p.u."],["P<sub>max,f</sub>, P<sub>max,p</sub>","Peak of the power curve during and after the fault","p.u."],["δ<sub>0</sub>, δ<sub>c</sub>, δ<sub>cr</sub>","Initial, clearing and critical clearing angle","°"],["x′<sub>d</sub>, X<sub>T</sub>, X<sub>L</sub>","Transient, transformer and line reactances","p.u."]],
+  calc:{
+    hint:"Classical model: constant E′ behind x′<sub>d</sub>, constant mechanical power, no AVR or governor action — standard for first-swing studies. All values in per unit on the generator rating.",
+    inputs:[
+      {k:"P",label:"Active power P",unit:"p.u.",p:false,def:0.8},
+      {k:"Q",label:"Reactive power Q",unit:"p.u.",p:false,def:0.3},
+      {k:"xdt",label:"Transient reactance x′<sub>d</sub>",unit:"p.u.",p:false,def:0.3},
+      {k:"XT",label:"Transformer reactance X<sub>T</sub>",unit:"p.u.",p:false,def:0.15},
+      {k:"XL",label:"Reactance of each line X<sub>L</sub>",unit:"p.u.",p:false,def:0.5},
+      {k:"nl",label:"Parallel lines",p:false,def:2},
+      {k:"H",label:"Inertia constant H",unit:"s",p:false,def:3.5},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"D",label:"Damping D",unit:"p.u.",p:false,def:0},
+      {k:"fl",label:"Fault location on one line",unit:"%",p:false,def:0,hint:"Distance from the generator end: 0 % = at the generator's HV bus (no power transfer during the fault)"},
+      {k:"post",label:"After clearing",type:"select",options:[["trip","Faulted line tripped"],["back","All lines back in service (fault self-cleared / reclosed)"]],def:"trip"},
+      {k:"tc",label:"Fault clearing time",unit:"s",def:"120m"},
+      {k:"te",label:"Simulated time",unit:"s",p:false,def:3}
+    ],
+    compute(v){
+      if(!(v.P>0&&v.P<=3&&Math.abs(v.Q||0)<=3&&v.xdt>0&&v.xdt<=2&&v.XT>=0&&v.XT<=2&&v.XL>0&&v.XL<=10&&v.H>0&&v.H<=30&&v.f>=10&&v.f<=1000&&(v.D||0)>=0&&(v.D||0)<=100)) fail("Enter P up to 3 p.u., |Q| up to 3, reactances in a realistic range (x′<sub>d</sub> ≤ 2, X<sub>L</sub> ≤ 10), H up to 30 s and D up to 100.");
+      const nl=Math.round(v.nl); if(!(nl>=1&&nl<=10)) fail("Enter 1–10 parallel lines."); if(nl===1&&v.post==="trip") fail("With a single line, tripping it disconnects the generator — choose 'All lines back in service'.");
+      if(!(v.fl>=0&&v.fl<=100)) fail("Fault location must be between 0 and 100 %."); if(!(v.tc>0&&v.te>v.tc&&v.te<=20)) fail("Enter a clearing time shorter than the simulated time (up to 20 s).");
+      const xa=v.xdt+v.XT, L=Array(nl).fill(v.XL), Xe=v.XT+v.XL/nl, Q=v.Q||0;
+      const E=[1+v.xdt*Q, v.xdt*v.P], Vi=[1-Xe*Q, -Xe*v.P], Em=Math.hypot(...E), Vm=Math.hypot(...Vi), d0=Math.atan2(E[1],E[0])-Math.atan2(Vi[1],Vi[0]);
+      const bPre=tsKron(xa,L,null), bF=v.fl<=0.0001?0:tsKron(xa,L,{line:0,a:v.fl/100}), bPost=v.post==="trip"?tsKron(xa,Array(nl-1).fill(v.XL),null):bPre;
+      const Pp=Em*Vm*bPost, Pf=Em*Vm*bF, Pa=Em*Vm*bPre;
+      if(v.P>=Pp) fail(`The post-fault network can carry at most ${fmt(Pp,"p.u.",false)} — the generator cannot stay in synchronism even without a fault.`);
+      const dm=Math.PI-Math.asin(v.P/Pp), cr=(v.P*(dm-d0)+Pp*Math.cos(dm)-Pf*Math.cos(d0))/(Pp-Pf), dcr=Math.abs(cr)<=1?Math.acos(cr):null;
+      const o={P:v.P,E:Em,V:Vm,H:v.H,f:v.f,D:v.D||0,d0,bF,bPost,tend:v.te}, sim=tc=>tsSwing({...o,tc}), r=sim(v.tc);
+      let cct=null; if(!sim(1e-4).unstable){ let a=0,b=Math.min(v.te*0.9,5); if(!sim(b).unstable) cct=Infinity; else { for(let k=0;k<40;k++){const m=(a+b)/2; if(sim(m).unstable) b=m; else a=m;} cct=a; } }
+      const ds=Math.asin(v.P/Pp), fn=Math.sqrt(2*Math.PI*v.f*Pp*Math.cos(ds)/(2*v.H))/(2*Math.PI);
+      const dcl=(()=>{ const i=r.T.findIndex(t=>t>=v.tc); return i>=0?r.Dg[i]:r.Dg[r.Dg.length-1]; })();
+      const out=[{l:"E′ / U<sub>∞</sub>",v:`${fmt(Em,"p.u.",false)} / ${fmt(Vm,"p.u.",false)}`},{l:"Initial rotor angle δ<sub>0</sub>",v:DEG(d0),u:"°",e:0},
+        {l:"P<sub>max</sub> before / during / after the fault",v:`${fmt(Pa,"",false)} / ${fmt(Pf,"",false)} / ${fmt(Pp,"",false)} p.u.`},
+        {l:"Critical clearing angle δ<sub>cr</sub>",v:dcr==null?(cr<-1?"— stable for any clearing time":"— unstable even with instant clearing"):DEG(dcr),u:dcr==null?"":"°",e:0},
+        {l:"Critical clearing time",v:cct==null?"— unstable even with instant clearing":cct===Infinity?"— longer than the simulated time":cct,u:cct==null||cct===Infinity?"":"s",e:0,b:1},
+        {l:`Result for t<sub>c</sub> = ${fmt(v.tc,"s")}`,v:r.unstable?"✗ Unstable — the generator loses synchronism (pole slip)":`✓ Stable — angle at clearing ${fmt(dcl,"°",false)}, first-swing maximum ${fmt(DEG(r.dmax),"°",false)}`,b:1},
+        {l:"Stability margin (t<sub>cr</sub> − t<sub>c</sub>)",v:cct!=null&&isFinite(cct)?cct-v.tc:"—",u:cct!=null&&isFinite(cct)?"s":"",e:0},
+        {l:"Natural oscillation frequency after the fault",v:fn,u:"Hz",e:0}];
+      out.plot={Pa,Pf,Pp,P:v.P,d0,dcl:dcl*Math.PI/180,dmx:r.dmax,unstable:r.unstable,dm,r,tc:v.tc};
+      return out;
+    }
+  },
+  ex:`<p>A generator delivers P = 0.8 and Q = 0.3 p.u. through x′<sub>d</sub> = 0.3, a transformer X<sub>T</sub> = 0.15 and two parallel lines of X<sub>L</sub> = 0.5 p.u. each; H = 3.5 s, 50 Hz. A three-phase fault at the HV bus on one line is cleared by tripping that line.</p>
+  <p>E′ = 1.116 and U<sub>∞</sub> = 0.936 p.u. give δ<sub>0</sub> = <b>32.4°</b>. During the fault no power is transferred; after it the transfer reactance rises from 0.70 to 0.95 p.u., so P<sub>max</sub> falls from 1.49 to 1.10 p.u. The critical clearing angle is <b>53.5°</b> and the critical clearing time √[4 · 3.5 · (0.934 − 0.566)/(314.2 · 0.8)] = <b>0.143 s</b>. Clearing in 120 ms is stable (first swing to 101°) with only 23 ms margin; 150 ms would lose synchronism.</p>`,
+  text:`<p>When a fault near a generator blocks the power flow, the turbine keeps driving the rotor and it accelerates: the rotor angle δ grows. When the fault is cleared the electrical power exceeds the mechanical power and the rotor decelerates. If it stops before the angle passes the unstable equilibrium, the generator stays in synchronism; otherwise it slips a pole and must be tripped.</p>
+  <p>The <b>equal-area criterion</b> decides this graphically: the kinetic energy gained during the fault — the area A<sub>1</sub> between the mechanical power and the fault curve — must be absorbed by the area A<sub>2</sub> above the mechanical power under the post-fault curve. The largest clearing angle for which this is possible is the <b>critical clearing angle</b>; the corresponding time is the <b>critical clearing time</b>, which the protection must beat with margin.</p>
+  <p>Higher inertia, lower loading, a stronger post-fault network and faster protection all improve stability. A fault at the generator bus is the worst case, since no power can be transferred at all during it.</p>`,
+  tips:["Typical critical clearing times are 150–400 ms; protection plus breaker should clear well inside, with at least 50–100 ms margin.","The classical model ignores the AVR and governor; a fast exciter with high ceiling improves first-swing stability somewhat, while later swings need a PSS for damping.","Under-excited operation (absorbing Q) lowers E′ and the stability margin — try negative Q.","For multi-machine systems use a time-domain stability program; this page gives the first-swing check for one machine against a strong grid."]
+},
+{
+  id:"generator-pss", g:"Generators", t:"Power System Stabilizer (PSS)",
+  kw:"power system stabilizer pss pss1a pss2b damping electromechanical oscillation local mode rotor angle oscillation small signal stability damping ratio negative damping high gain avr static exciter heffron phillips lead lag washout",
+  intro:"Damping of the rotor-angle oscillation of a generator against the grid — with constant field, with a fast high-gain AVR, and with a power system stabilizer (PSS1A) — from a time simulation of a small disturbance.",
+  f:[
+    ["2H · dΔω/dt = P<sub>m</sub> − P<sub>e</sub> − D · Δω, &nbsp; dδ/dt = ω<sub>0</sub> · Δω","Rotor dynamics"],
+    ["T′<sub>do</sub> · dE′<sub>q</sub>/dt = E<sub>fd</sub> − E′<sub>q</sub> − (x<sub>d</sub> − x′<sub>d</sub>) · i<sub>d</sub>","Field flux decay (one-axis model)"],
+    ["i<sub>d</sub> = (E′<sub>q</sub> − U<sub>∞</sub> cos δ)/(x′<sub>d</sub> + X<sub>e</sub>), &nbsp; i<sub>q</sub> = U<sub>∞</sub> sin δ/(x<sub>q</sub> + X<sub>e</sub>), &nbsp; P<sub>e</sub> = u<sub>d</sub>i<sub>d</sub> + u<sub>q</sub>i<sub>q</sub>","Network: generator against an infinite bus through X<sub>e</sub>"],
+    ["T<sub>A</sub> · dE<sub>fd</sub>/dt = K<sub>A</sub> · (U<sub>ref</sub> − U<sub>m</sub> + U<sub>s</sub>) − E<sub>fd</sub>","Static exciter with high gain"],
+    ["U<sub>s</sub> = K<sub>PSS</sub> · sT<sub>w</sub>/(1 + sT<sub>w</sub>) · (1 + sT<sub>1</sub>)/(1 + sT<sub>2</sub>) · (1 + sT<sub>3</sub>)/(1 + sT<sub>4</sub>) · Δω, &nbsp; |U<sub>s</sub>| ≤ U<sub>s,max</sub>","PSS1A: washout, two lead-lag stages for phase compensation, limiter"],
+    ["ζ = σ / √(σ<sup>2</sup> + ω<sub>d</sub><sup>2</sup>), &nbsp; σ = ln(A<sub>1</sub>/A<sub>k+1</sub>)/(t<sub>k+1</sub> − t<sub>1</sub>)","Damping ratio from the decay of successive oscillation peaks"]
+  ],
+  vars:[["Δω","Speed deviation","p.u."],["δ","Rotor angle relative to the infinite bus","rad"],["E′<sub>q</sub>, E<sub>fd</sub>","Transient EMF and field voltage","p.u."],["X<sub>e</sub>","External reactance (transformer + network)","p.u."],["K<sub>A</sub>, T<sub>A</sub>, T<sub>R</sub>","Exciter gain, exciter and transducer time constants","—, s"],["K<sub>PSS</sub>","Stabilizer gain","p.u."],["T<sub>w</sub>","Washout time constant","s"],["T<sub>1</sub>…T<sub>4</sub>","Lead-lag time constants","s"],["ζ","Damping ratio of the electromechanical mode","%"]],
+  calc:{
+    hint:"Per unit on the generator rating. The defaults are the classic single-machine example (Kundur, Power System Stability and Control): a high-gain static exciter gives negative damping, which the PSS restores.",
+    inputs:[
+      {k:"P",label:"Active power P",unit:"p.u.",p:false,def:0.9},
+      {k:"Q",label:"Reactive power Q",unit:"p.u.",p:false,def:0.3},
+      {k:"xd",label:"x<sub>d</sub>",unit:"p.u.",p:false,def:1.81},
+      {k:"xq",label:"x<sub>q</sub>",unit:"p.u.",p:false,def:1.76},
+      {k:"xdt",label:"x′<sub>d</sub>",unit:"p.u.",p:false,def:0.3},
+      {k:"Tdo",label:"T′<sub>do</sub>",unit:"s",p:false,def:8},
+      {k:"Xe",label:"External reactance X<sub>e</sub>",unit:"p.u.",p:false,def:0.65},
+      {k:"H",label:"Inertia constant H",unit:"s",p:false,def:3.5},
+      {k:"D",label:"Damping D",unit:"p.u.",p:false,def:0},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"KA",label:"Exciter gain K<sub>A</sub>",p:false,def:200},
+      {k:"TR",label:"Transducer T<sub>R</sub>",unit:"s",p:false,def:0.015},
+      {k:"Emax",label:"Field ceiling",unit:"p.u.",p:false,def:7},
+      {k:"Kpss",label:"PSS gain K<sub>PSS</sub>",p:false,def:9.5},
+      {k:"Tw",label:"Washout T<sub>w</sub>",unit:"s",p:false,def:1.4},
+      {k:"T1",label:"Lead T<sub>1</sub>",unit:"s",p:false,def:0.154},
+      {k:"T2",label:"Lag T<sub>2</sub>",unit:"s",p:false,def:0.033},
+      {k:"T3",label:"Lead T<sub>3</sub>",unit:"s",p:false,def:1,hint:"Set T<sub>3</sub> = T<sub>4</sub> to use one stage only"},
+      {k:"T4",label:"Lag T<sub>4</sub>",unit:"s",p:false,def:1},
+      {k:"Vs",label:"PSS output limit",unit:"p.u.",p:false,def:0.1},
+      {k:"dPm",label:"Disturbance: mechanical power step",unit:"p.u.",p:false,def:0.05},
+      {k:"te",label:"Simulated time",unit:"s",p:false,def:10}
+    ],
+    compute(v){
+      if(!(v.P>0&&v.P<=1.5&&Math.abs(v.Q||0)<=1.5&&v.xdt>0&&v.xd>v.xdt&&v.xd<=5&&v.xq>0&&v.xq<=v.xd&&v.Tdo>0&&v.Tdo<=20&&v.Xe>0&&v.Xe<=3&&v.H>0&&v.H<=30&&v.f>=10&&v.f<=1000&&(v.D||0)>=0&&(v.D||0)<=50)) fail("Enter P up to 1.5 p.u., |Q| up to 1.5, x′<sub>d</sub> < x<sub>d</sub> ≤ 5, x<sub>q</sub> ≤ x<sub>d</sub>, X<sub>e</sub> up to 3 and H up to 30 s.");
+      if(!(v.KA<=2000&&v.Kpss<=200)) fail("Exciter gain up to 2000 and PSS gain up to 200.");
+      if(!(v.KA>0&&v.TR>=0&&v.Emax>1)) fail("Enter a positive exciter gain and a ceiling above 1 p.u.");
+      if(!(v.Kpss>=0&&v.Tw>0&&v.T1>0&&v.T2>0&&v.T3>0&&v.T4>0&&v.Vs>0)) fail("PSS time constants and limit must be greater than zero.");
+      if(!(v.dPm!==0&&Math.abs(v.dPm)<=0.3&&v.te>=3&&v.te<=30)) fail("Use a disturbance between −0.3 and 0.3 p.u. and 3–30 s simulated time.");
+      const o={P:v.P,Q:v.Q||0,Vt:1,xd:v.xd,xq:v.xq,xdt:v.xdt,Tdo:v.Tdo,Xe:v.Xe,H:v.H,D:v.D||0,f:v.f,KA:v.KA,TA:0.001,TR:v.TR,Emax:v.Emax,dPm:v.dPm,tend:v.te};
+      const r0=pssSim({...o,KA:1e-6}), r1=pssSim(o), r2=pssSim({...o,pss:{K:v.Kpss,Tw:v.Tw,T1:v.T1,T2:v.T2,T3:v.T3,T4:v.T4,Vs:v.Vs}});
+      if(!r2.W.length||!r1.W.length||![...r0.W,...r1.W,...r2.W,...r2.VS].every(isFinite)) fail("The simulation could not run — check the operating point (it may be beyond the steady-state stability limit).");
+      const e0=dampEst(r0.T,r0.W,0.7), e1=dampEst(r1.T,r1.W,0.7), e2=dampEst(r2.T,r2.W,0.7);
+      const zs=e=>e?`${fmt(e.f,"Hz",false)}, ζ = ${fmt(e.zeta*100,"%",false)}`:"— no oscillation found", verdict=e=>!e?"":e.zeta<0?"✗ unstable (growing)":e.zeta<0.05?"⚠ poorly damped (< 5 %)":e.zeta<0.1?"acceptable (5–10 %)":"✓ well damped (≥ 10 %)";
+      const out=[{l:"Rotor angle δ<sub>0</sub> to the infinite bus",v:DEG(r1.d0),u:"°",e:0},{l:"Infinite-bus voltage",v:r1.Vinf,u:"p.u.",e:0},
+        {l:"Constant field (no AVR)",v:`${zs(e0)} ${verdict(e0)}`},{l:"With the AVR, no PSS",v:`${zs(e1)} ${verdict(e1)}`,b:1},{l:"With the AVR and PSS",v:`${zs(e2)} ${verdict(e2)}`,b:1},
+        {l:"Peak PSS output",v:Math.max(...r2.VS.map(Math.abs)),u:"p.u.",e:0}];
+      if(e1&&e2&&e2.zeta>e1.zeta) out.push({l:"PSS effect",v:`damping raised by ${fmt((e2.zeta-e1.zeta)*100,"",false)} percentage points`});
+      out.plot={r1,r2,r0};
+      return out;
+    }
+  },
+  ex:`<p>Kundur's single-machine example: P = 0.9, Q = 0.3 p.u., x<sub>d</sub> = 1.81, x<sub>q</sub> = 1.76, x′<sub>d</sub> = 0.3, T′<sub>do</sub> = 8 s, X<sub>e</sub> = 0.65, H = 3.5 s, a static exciter with K<sub>A</sub> = 200, and a PSS with K = 9.5, T<sub>w</sub> = 1.4 s, T<sub>1</sub> = 0.154 s, T<sub>2</sub> = 0.033 s (here at 50 Hz and without saturation).</p>
+  <p>A 0.05 p.u. step in mechanical power excites the rotor oscillation. With constant field it oscillates at about 0.86 Hz with only <b>2.8 %</b> damping. The fast AVR makes it worse: the damping becomes <b>negative (−7.5 %)</b> and the oscillation grows. With the PSS the damping rises to <b>17 %</b> at 0.95 Hz.</p>`,
+  text:`<p>A generator connected to a grid has a natural rotor-angle oscillation — the <b>local mode</b>, typically 0.8–2 Hz — and groups of machines oscillate against each other in slower <b>inter-area modes</b> (0.1–0.8 Hz). The damping of these modes is small, and a fast, high-gain AVR, which is good for transient stability, reduces it further — often below zero when the machine is heavily loaded on a weak connection.</p>
+  <p>A <b>power system stabilizer</b> adds a signal to the AVR reference that is proportional to the rotor speed deviation. The washout removes the steady-state speed level, and the lead-lag stages compensate the phase lag between the AVR input and the electrical torque, so that the extra torque is in phase with the speed: pure damping torque. PSS1A uses speed (or frequency, or power) as its single input; PSS2B uses speed and electrical power together.</p>
+  <p>Grid codes typically require a damping ratio of at least 5 % (often 10 %) for all electromechanical modes, and that large generators be fitted with a PSS.</p>`,
+  tips:["Increase the PSS gain until the damping stops improving or the exciter mode becomes poorly damped; the final gain is usually about a third of that.","The lead-lag stages are tuned to the phase lag of the generator–exciter–network at the mode frequency, measured or calculated; too little lead gives synchronizing instead of damping torque.","A heavier loading or a weaker connection (larger X<sub>e</sub>) lowers the damping — check the worst case.","For inter-area modes, the washout time constant must be long enough (5–10 s) not to remove the slow oscillation."]
+},
+{
+  id:"generator-limiters", g:"Generators", t:"Generator Excitation Limiters (OEL / UEL)",
+  kw:"excitation limiter over excitation limiter oel under excitation limiter uel minimum excitation limiter mel field current limiter field forcing short time field capability ieee c50.13 capability curve coordination loss of field 40 avr settings",
+  intro:"Settings and coordination of the AVR's over-excitation limiter (OEL) and under-excitation limiter (UEL) with the generator capability: the UEL line on the P–Q diagram against the stability and minimum-excitation limits, and the OEL time curve against the field's short-time capability.",
+  f:[
+    ["Q<sub>UEL</sub>(P) = Q<sub>0</sub> + (Q<sub>1</sub> − Q<sub>0</sub>) · P/P<sub>1</sub>","Straight-line UEL through two points (Q<sub>0</sub> at P = 0, Q<sub>1</sub> at P<sub>1</sub>)"],
+    ["Q<sub>UEL</sub>(P) = Q<sub>min</sub>(P) + m","UEL as a fixed margin m inside the leading limit of the P–Q diagram"],
+    ["t<sub>cap</sub> = 33.75 / [(I<sub>f</sub>/I<sub>fr</sub>)<sup>2</sup> − 1]","Field short-time capability (IEEE C50.13): 208 % for 10 s, 146 % for 30 s, 125 % for 60 s, 112 % for 120 s"],
+    ["t<sub>OEL</sub> = K<sub>OEL</sub> / [(I<sub>f</sub>/I<sub>fr</sub>)<sup>2</sup> − 1], &nbsp; I<sub>f</sub> ≥ k<sub>pu</sub> · I<sub>fr</sub>","Inverse-time OEL; it must act before the capability curve, with an instantaneous ceiling limit"]
+  ],
+  vars:[["Q<sub>min</sub>(P)","Leading (under-excited) limit of the P–Q diagram: stability, minimum excitation or stator current","p.u."],["m","Margin of the UEL inside the limit","p.u."],["I<sub>f</sub>, I<sub>fr</sub>","Field current and its value at the rated point","A"],["K<sub>OEL</sub>","OEL time constant (I²t-type)","s"],["k<sub>pu</sub>","OEL pickup","× I<sub>fr</sub>"],["I<sub>f,max</sub>","Instantaneous field current limit (ceiling)","× I<sub>fr</sub>"]],
+  calc:{
+    hint:"Uses the same generator model as the P–Q diagram page (two-reaction, no saturation). Field current is taken proportional to the EMF E, with the rated point as 100 %.",
+    inputs:[
+      {k:"S",label:"Rated power S<sub>r</sub>",unit:"VA",def:"2.5M"},
+      {k:"pfr",label:"Rated power factor",p:false,def:0.8},
+      {k:"xd",label:"x<sub>d</sub>",unit:"p.u.",p:false,def:2.0},
+      {k:"xq",label:"x<sub>q</sub>",unit:"p.u.",p:false,opt:1,def:1.0},
+      {k:"Pm",label:"Prime mover maximum",unit:"W",opt:1,def:"2M"},
+      {k:"dmax",label:"Load angle limit δ<sub>max</sub>",unit:"°",p:false,def:70},
+      {k:"Emin",label:"Minimum excitation",unit:"% of no-load",p:false,def:10},
+      {k:"ut",label:"UEL characteristic",type:"select",options:[["line","Straight line through two points"],["mar","Fixed margin inside the leading limit"]],def:"line"},
+      {k:"Q0",show:v=>v.ut==="line",label:"UEL: Q at P = 0",unit:"p.u.",p:false,def:-0.35},
+      {k:"Q1",show:v=>v.ut==="line",label:"UEL: Q at P = P<sub>max</sub>",unit:"p.u.",p:false,def:-0.25},
+      {k:"mg",show:v=>v.ut==="mar",label:"UEL margin m",unit:"p.u.",p:false,def:0.1},
+      {k:"kpu",label:"OEL pickup k<sub>pu</sub>",unit:"× I<sub>fr</sub>",p:false,def:1.05},
+      {k:"Koel",label:"OEL time constant K<sub>OEL</sub>",unit:"s",p:false,def:20},
+      {k:"kmax",label:"Instantaneous field limit",unit:"× I<sub>fr</sub>",p:false,def:1.6}
+    ],
+    compute(v){
+      if(!(v.S>0&&v.xd>0)) fail("Enter a positive rating and x<sub>d</sub>."); pfCheck(v.pfr);
+      const xq=v.xq>0?v.xq:v.xd; if(xq>v.xd) fail("x<sub>q</sub> cannot exceed x<sub>d</sub>.");
+      if(!(v.dmax>0&&v.dmax<90&&v.Emin>=0&&v.Emin<100)) fail("Check δ<sub>max</sub> (0–90°) and the minimum excitation (0–100 %).");
+      if(!(v.kpu>=1&&v.kpu<1.5&&v.Koel>0&&v.kmax>v.kpu)) fail("Enter an OEL pickup of 1–1.5, a positive K<sub>OEL</sub> and an instantaneous limit above the pickup.");
+      const Pmax=(v.Pm>0?v.Pm:v.S*v.pfr)/v.S, sr=Math.sqrt(1-v.pfr**2), base=genPQ({xd:v.xd,xq,Emax:1,Emin:0,dm:1,Pmax,Pmin:0}), Emax=base.emf(v.pfr,sr,1).E;
+      const G=genPQ({xd:v.xd,xq,Emax,Emin:v.Emin/100,dm:v.dmax*Math.PI/180,Pmax,Pmin:0}), Go=genPQ({xd:v.xd,xq,Emax:Emax*v.kpu,Emin:0,dm:1.5,Pmax,Pmin:0});
+      const uel=v.ut==="line"?(P=>v.Q0+(v.Q1-v.Q0)*P/Pmax):(P=>{const L=G.lim(P,1); return L.ok?L.lo+v.mg:NaN;});
+      const out=[{l:"Field at the rated point (100 % I<sub>fr</sub>)",v:Emax,u:"p.u. EMF",e:0}], rows=[];
+      let worst=Infinity, wP=0;
+      for(const f of [0,0.25,0.5,0.75,1]){ const P=Pmax*f, L=G.lim(P,1); if(!L.ok) continue; const q=uel(P), m=q-L.lo; if(m<worst){worst=m;wP=P;} rows.push([P,q,L.lo,m]); }
+      rows.forEach(([P,q,lo,m])=>out.push({l:`UEL at P = ${fmt(P*v.S,"W")}`,v:`${fmt(q*v.S,"var")} (limit ${fmt(lo*v.S,"var")}, margin ${fmt(m*v.S,"var")})`}));
+      out.push({l:"UEL coordination",v:worst<0?`✗ The UEL lies outside the leading limit at P = ${fmt(wP*v.S,"W")} — the machine could be under-excited beyond its stability/minimum-excitation limit`:worst<0.03?"⚠ The UEL is very close to the limit (< 0.03 p.u.)":`✓ Inside the limit everywhere — smallest margin ${fmt(worst*v.S,"var")}`,b:1});
+      const tc=x=>33.75/(x*x-1), to=x=>v.Koel/(x*x-1); let okO=true; for(let x=v.kpu+0.001;x<=2.1;x+=0.01){ if(x<v.kmax&&to(x)>tc(x)) okO=false; }
+      out.push({l:"OEL time at 125 % field current",v:to(1.25),u:"s",e:0},{l:"Field capability at 125 %",v:tc(1.25),u:"s",e:0},
+        {l:"OEL coordination",v:okO&&v.kmax<=2.08?"✓ The OEL acts before the field capability curve everywhere":"✗ The OEL allows more than the field capability — reduce K<sub>OEL</sub> or the instantaneous limit",b:1});
+      out.plot={G,Go,uel,Pmax,S:v.S,Koel:v.Koel,kpu:v.kpu,kmax:v.kmax,xq,dm:v.dmax*Math.PI/180};
+      return out;
+    }
+  },
+  ex:`<p>The 2.5 MVA, cos φ 0.8 salient-pole generator from the P–Q diagram page (x<sub>d</sub> = 2.0, x<sub>q</sub> = 1.0, 2 MW engine, δ<sub>max</sub> = 70°, minimum excitation 10 %). The UEL is a straight line from −0.35 p.u. at no load to −0.25 p.u. at full load.</p>
+  <p>The leading limit is −0.45 p.u. at no load (minimum excitation) and −0.60 p.u. at full load (stator current), so the UEL keeps a margin of at least <b>0.10 p.u. (250 kvar)</b>, at no load. The OEL picks up at 105 % field current with K<sub>OEL</sub> = 20 s: at 125 % it acts after <b>35.6 s</b>, while the field may carry 125 % for <b>60 s</b> — coordinated.</p>`,
+  text:`<p>The AVR keeps the voltage — but if it were allowed to raise or lower the field without limit, it could overheat the rotor or push the machine beyond its stability limit. Two limiters prevent this.</p>
+  <p>The <b>over-excitation limiter (OEL)</b> lets the field current exceed its rated value for a short time — field forcing is essential during faults and motor starts — but brings it back before the rotor overheats. It has an inverse-time characteristic that must stay inside the field's <b>short-time capability</b> (IEEE C50.13 for round-rotor machines), plus an instantaneous ceiling.</p>
+  <p>The <b>under-excitation limiter (UEL)</b> stops the AVR from reducing the field so far that the machine absorbs more reactive power than its leading capability allows — the steady-state stability limit, minimum excitation or end-core heating. It is drawn on the P–Q diagram as a line or curve just inside that limit. The loss-of-field relay (40) is set just outside it, so the limiter acts first and the relay only trips for a real loss of excitation.</p>`,
+  tips:["Coordinate in this order, from inside out: UEL → generator capability → loss-of-field (40) relay.","The UEL is usually defined in P–Q at rated voltage; many limiters scale it with U², so check it at the lowest operating voltage too.","The OEL should allow at least the field forcing needed to clear faults and start motors — do not set the instantaneous limit below the AVR ceiling needed for the decrement curve.","Brushless machines measure the exciter field current, not the main field; the OEL settings are converted through the exciter's characteristic."]
+},
+{
+  id:"generator-protection", g:"Protection", t:"Generator Protection Settings",
+  kw:"generator protection settings 87g differential 40 loss of field excitation mho offset 32 reverse power motoring 46 negative sequence i2 i2t unbalance 24 volts per hertz overfluxing 51v voltage restrained voltage controlled overcurrent 64 59n stator earth fault 95 % 100 % third harmonic 27tn ieee c37.102 relay settings secondary ohms",
+  intro:"First-pass settings for the main generator protection functions — differential (87G), loss of field (40), reverse power (32), negative sequence (46), overfluxing (24), voltage-dependent overcurrent (51V) and stator earth fault (59N/27TN) — in primary and secondary values, with the loss-of-field zones drawn against the machine's capability on the R–X plane.",
+  f:[
+    ["Z<sub>b</sub> = U<sub>r</sub><sup>2</sup>/S<sub>r</sub> &nbsp;&nbsp; Z<sub>sec</sub> = Z<sub>prim</sub> · (CT ratio)/(VT ratio)","Impedance base and conversion to relay (secondary) ohms"],
+    ["40 zone 1: offset −x′<sub>d</sub>/2, diameter 1.0 Z<sub>b</sub> (0.1 s); &nbsp; zone 2: offset −x′<sub>d</sub>/2, diameter x<sub>d</sub> Z<sub>b</sub> (0.5 s)","Two-zone offset mho loss-of-field relay (IEEE C37.102 method)"],
+    ["Z = U<sup>2</sup> · (P + jQ)/(P<sup>2</sup> + Q<sup>2</sup>)","Apparent impedance of an operating point — under-excited points (Q &lt; 0) lie in the lower half of the R–X plane"],
+    ["Steady-state stability limit: centre −j(x<sub>d</sub> − X<sub>s</sub>)/2, radius (x<sub>d</sub> + X<sub>s</sub>)/2","Round-rotor stability circle on the R–X plane, X<sub>s</sub> = transformer + system reactance"],
+    ["t = K / (I<sub>2</sub>/I<sub>r</sub>)<sup>2</sup>","Negative-sequence (46) trip time from the machine's I<sub>2</sub>²t capability K"],
+    ["P<sub>32</sub> = 0.5 · P<sub>motoring</sub> &nbsp;&nbsp; U<sub>59N</sub> = 0.05 · U<sub>r</sub>/√3","Reverse-power pickup and the 95 % stator earth-fault pickup"]
+  ],
+  vars:[["S<sub>r</sub>, U<sub>r</sub>, I<sub>r</sub>","Generator rating","VA, V, A"],["x<sub>d</sub>, x′<sub>d</sub>","Synchronous and transient reactance","p.u."],["X<sub>s</sub>","Reactance from the generator terminals to the system (transformer + grid)","p.u."],["I<sub>2</sub>","Negative-sequence current","A"],["K","Negative-sequence capability (I<sub>2</sub>/I<sub>r</sub>)²t","s"],["P<sub>motoring</sub>","Power the prime mover draws when motored","% of P<sub>r</sub>"],["I<sub>k,min</sub>","Minimum sustained three-phase fault current (from the decrement curve)","A"]],
+  calc:{
+    hint:"These are typical first-pass settings following IEEE C37.102 practice — check them against the relay manual, the manufacturer's machine data and the system coordination study before use.",
+    inputs:[
+      {k:"S",label:"Rated power S<sub>r</sub>",unit:"VA",def:"2.5M"},
+      {k:"U",label:"Rated voltage U<sub>r</sub>",unit:"V",def:"690"},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"pfr",label:"Rated power factor",p:false,def:0.8},
+      {k:"xd",label:"x<sub>d</sub>",unit:"p.u.",p:false,def:2.0},
+      {k:"xdt",label:"x′<sub>d</sub>",unit:"p.u.",p:false,def:0.25},
+      {k:"Xs",label:"System reactance X<sub>s</sub>",unit:"p.u.",p:false,def:0.1,hint:"Transformer plus grid, on the generator rating"},
+      {k:"CTp",label:"CT primary",unit:"A",def:2500},
+      {k:"CTs",label:"CT secondary",unit:"A",p:false,def:1},
+      {k:"VTp",label:"VT primary (line-to-line)",unit:"V",def:690},
+      {k:"VTs",label:"VT secondary (line-to-line)",unit:"V",p:false,def:110},
+      {k:"pm",label:"Prime mover",type:"select",options:[["dsl","Diesel / gas engine"],["gt","Gas turbine"],["st","Steam turbine"],["hy","Hydro turbine"]],def:"dsl"},
+      {k:"mot",label:"Motoring power",unit:"% of P<sub>r</sub>",p:false,opt:1,hint:"From the prime-mover supplier; typical: engines 5–25 %, gas turbines 2–15 %, steam 0.5–3 %, hydro 0.2–2 %"},
+      {k:"i2c",label:"Continuous I<sub>2</sub> capability",unit:"% of I<sub>r</sub>",p:false,def:8,hint:"From the data sheet (IEC 60034-1 gives 5–10 %)"},
+      {k:"K2",label:"I<sub>2</sub>²t capability K",unit:"s",p:false,def:20},
+      {k:"exc",label:"Excitation support (PMG / AREP / booster)",type:"select",options:[["1","Yes"],["0","No — shunt excited / constant field"]],def:"1"},
+      {k:"kss",show:v=>v.exc==="1",label:"Sustained fault current",unit:"× I<sub>r</sub>",p:false,def:3},
+      {k:"t51",label:"51V delay",unit:"s",p:false,def:1,hint:"Must coordinate with the slowest downstream protection"},
+      {k:"nvt",label:"Neutral VT / earthing transformer ratio",type:"list",def:"400, 110",hint:"Primary and secondary volts, for the 59N element"}
+    ],
+    compute(v){
+      if(!(v.S>0&&v.U>0&&v.f>0&&v.CTp>0&&v.CTs>0&&v.VTp>0&&v.VTs>0)) fail("Ratings and transformer ratios must be greater than zero."); pfCheck(v.pfr);
+      if(!(v.xdt>0&&v.xd>v.xdt&&v.Xs>=0)) fail("Enter 0 < x′<sub>d</sub> < x<sub>d</sub> and a non-negative X<sub>s</sub>.");
+      if(!(v.i2c>0&&v.i2c<50&&v.K2>0)) fail("Enter the negative-sequence capability: I<sub>2</sub> continuous 1–50 % and K > 0.");
+      const nv=v.nvt||[]; if(!(nv.length===2&&nv[0]>0&&nv[1]>0)) fail("Enter the neutral VT ratio as two numbers: primary, secondary.");
+      const Ir=v.S/(SQ3*v.U), Zb=v.U*v.U/v.S, ctr=v.CTp/v.CTs, vtr=v.VTp/v.VTs, zs=x=>x*ctr/vtr, Irs=Ir/ctr, Pr=v.S*v.pfr;
+      const motDef={dsl:15,gt:10,st:2,hy:1}[v.pm], mot=v.mot>0?v.mot:motDef, t32={dsl:5,gt:5,st:10,hy:10}[v.pm];
+      const Ikmin=v.exc==="1"?v.kss*Ir:Ir/v.xd, p51c=Math.min(0.5*Ikmin,0.5*Ir), Uphn=v.U/SQ3;
+      const rows=[
+        ["87G","Differential","Pickup 10 % I<sub>r</sub>, slope 10–20 %",fmt(0.1*Ir,"A"),fmt(0.1*Irs,"A"),"instantaneous"],
+        ["40 Z1","Loss of field, zone 1",`Offset −x′<sub>d</sub>/2, diameter 1.0 p.u.`,`${fmt(v.xdt/2*Zb,"Ω")} / ${fmt(Zb,"Ω")}`,`${fmt(zs(v.xdt/2*Zb),"Ω")} / ${fmt(zs(Zb),"Ω")}`,"0.1 s"],
+        ["40 Z2","Loss of field, zone 2",`Offset −x′<sub>d</sub>/2, diameter x<sub>d</sub>`,`${fmt(v.xdt/2*Zb,"Ω")} / ${fmt(v.xd*Zb,"Ω")}`,`${fmt(zs(v.xdt/2*Zb),"Ω")} / ${fmt(zs(v.xd*Zb),"Ω")}`,"0.5 s"],
+        ["32","Reverse power",`50 % of motoring power (${fmt(mot,"%",0)} of P<sub>r</sub>)`,fmt(0.005*mot*Pr,"W"),fmt(0.005*mot*Pr/(ctr*vtr),"W"),fmt(t32,"s",0)],
+        ["46 alarm","Negative sequence, alarm",`I<sub>2</sub> > ${fmt(0.9*v.i2c,"%",0)} I<sub>r</sub>`,fmt(0.009*v.i2c*Ir,"A"),fmt(0.009*v.i2c*Irs,"A"),"10 s"],
+        ["46 trip","Negative sequence, trip",`I<sub>2</sub> > ${fmt(v.i2c,"%",0)} I<sub>r</sub>, t = ${fmt(v.K2,"",0)}/(I<sub>2</sub>/I<sub>r</sub>)²`,fmt(0.01*v.i2c*Ir,"A"),fmt(0.01*v.i2c*Irs,"A"),"inverse, max. 1000 s"],
+        ["24 alarm","Overfluxing (V/Hz), alarm","110 % V/Hz",fmt(1.1*v.U/v.f,"V/Hz"),fmt(1.1*v.VTs/v.f,"V/Hz"),"45 s"],
+        ["24 trip","Overfluxing (V/Hz), trip","118 % V/Hz",fmt(1.18*v.U/v.f,"V/Hz"),fmt(1.18*v.VTs/v.f,"V/Hz"),"2 s"],
+        ["51V-R","Voltage-restrained overcurrent","150 % I<sub>r</sub> at full voltage, falling to 25 % at 25 % voltage",fmt(1.5*Ir,"A"),fmt(1.5*Irs,"A"),fmt(v.t51,"s")],
+        ["51V-C","Voltage-controlled overcurrent (alternative)",`${fmt(p51c/Ir*100,"%",0)} I<sub>r</sub>, enabled below 80 % voltage`,fmt(p51c,"A"),fmt(p51c/ctr,"A"),fmt(v.t51,"s")],
+        ["59N","Stator earth fault, 95 %","5 % of U<sub>r</sub>/√3 on the neutral",fmt(0.05*Uphn,"V"),fmt(0.05*Uphn*nv[1]/nv[0],"V"),"1–2 s"],
+        ["27TN","Stator earth fault, last 5–10 % (3rd harmonic)","50 % of the lowest measured 3rd-harmonic neutral voltage","from commissioning","from commissioning","1–2 s"]];
+      const out=[{l:"Rated current I<sub>r</sub> / secondary",v:`${fmt(Ir,"A")} / ${fmt(Irs,"A")}`},{l:"Impedance base Z<sub>b</sub> / secondary",v:`${fmt(Zb,"Ω")} / ${fmt(zs(Zb),"Ω")}`},
+        {l:"Minimum sustained 3-phase fault current",v:Ikmin,u:"A",b:1},{l:"Loss-of-field zone 2 reach (secondary)",v:zs((v.xdt/2+v.xd)*Zb),u:"Ω",e:0,b:1},
+        {l:"Reverse power pickup (primary)",v:0.005*mot*Pr,u:"W",b:1},{l:"46 trip time at I<sub>2</sub> = 20 % I<sub>r</sub>",v:v.K2/0.04,u:"s",e:0}];
+      if(v.exc!=="1") out.push({l:"Note",v:"Without excitation support the sustained fault current is only about I<sub>r</sub>/x<sub>d</sub> (and collapses for a shunt-excited machine) — use voltage-controlled 51V or impedance backup (21), not plain overcurrent."});
+      if(Ir/ctr>1.2*v.CTs||Ir/ctr<0.5*v.CTs) out.push({l:"Note",v:"The CT primary is far from the rated current — choose a CT ratio close to I<sub>r</sub> for good resolution."});
+      out.plot={rows,xd:v.xd,xdt:v.xdt,Xs:v.Xs,i2c:v.i2c/100,K2:v.K2};
+      return out;
+    }
+  },
+  ex:`<p>2.5 MVA, 690 V, cos φ 0.8 diesel generator (x<sub>d</sub> = 2.0, x′<sub>d</sub> = 0.25 p.u.) with 2500/1 A CTs and 690/110 V VTs: I<sub>r</sub> = 2092 A (0.837 A secondary) and Z<sub>b</sub> = 0.190 Ω (75.9 Ω secondary, since the CT ratio 2500 is 399 times the VT ratio 6.27).</p>
+  <p>Loss of field: zone 1 offset 0.024 Ω and diameter 0.190 Ω primary (<b>9.49 Ω / 75.9 Ω</b> secondary, 0.1 s); zone 2 diameter x<sub>d</sub> · Z<sub>b</sub> = 0.381 Ω (<b>151.8 Ω</b> secondary, 0.5 s). Reverse power: a diesel engine draws about 15 % when motored, so the 32 element is set at 7.5 % of 2 MW = <b>150 kW</b> (9.57 W secondary), 5 s. Negative sequence: alarm 7.2 %, trip at 8 % with K = 20 s — 500 s at 20 % unbalance.</p>`,
+  text:`<p>A generator needs protection against its own internal faults and against abnormal conditions the system imposes on it. This page gives typical first settings for the core functions, following the practice in IEEE C37.102:</p>
+  <ul><li><b>87G differential</b> — fast, selective protection for stator phase faults.</li>
+  <li><b>40 loss of field</b> — on loss of excitation the generator absorbs reactive power and its apparent impedance moves into the lower half of the R–X plane. Two offset mho zones catch it: a fast zone of 1 p.u. diameter for full-load loss of field, and a slower zone of diameter x<sub>d</sub> for light load. They must lie outside the machine's normal leading operation and its UEL.</li>
+  <li><b>32 reverse power</b> — detects motoring after a prime-mover failure; set at about half the motoring power.</li>
+  <li><b>46 negative sequence</b> — unbalanced currents induce double-frequency currents in the rotor surface; the trip follows the machine's I<sub>2</sub>²t capability K.</li>
+  <li><b>24 overfluxing</b> — high V/Hz (at start-up or after load rejection at low speed) saturates the core.</li>
+  <li><b>51V</b> — backup for external faults. Because the generator's fault current decays, the overcurrent pickup is lowered when the voltage collapses.</li>
+  <li><b>59N / 27TN</b> — stator earth faults on a high-resistance earthed machine: 59N covers about 95 % of the winding from the terminals, the third-harmonic element the last 5–10 % near the neutral.</li></ul>`,
+  tips:["Draw the 40 zones together with the UEL and the steady-state stability limit (chart) — the UEL must act first.","The 32 element of a steam turbine is often supervised by the stop-valve position to avoid tripping during low-power operation.","Check the 51V delay against the generator decrement curve: the current must still be above the pickup when the delay expires.","Other common functions: 21 impedance backup, 27/59 under/overvoltage, 81 frequency, 49 thermal, 78 out-of-step and 50/27 inadvertent energization."]
+},
+{
+  id:"ufls", g:"Protection", t:"Under-Frequency Load Shedding",
+  kw:"under frequency load shedding ufls ufls stages 81u frequency relay island generation loss rocof nadir spinning reserve load shedding scheme design generator underfrequency trip 81 stage settings",
+  intro:"Design check of an under-frequency load-shedding scheme for an island or weak system: the frequency after losing a generator, which stages trip and when, the nadir against the generators' under-frequency trip, and the minimum load that must be shed.",
+  f:[
+    ["2H<sub>r</sub> S<sub>r</sub> · dΔf/dt = (P<sub>m</sub> − P<sub>L</sub>) · f<sub>n</sub>","Swing equation of the remaining generation (capacity S<sub>r</sub>, inertia H<sub>r</sub>)"],
+    ["RoCoF<sub>0</sub> = −ΔP · f<sub>n</sub> / (2H<sub>r</sub> S<sub>r</sub>)","Initial rate of change of frequency right after the loss"],
+    ["T<sub>g</sub> · dP<sub>m</sub>/dt = P<sub>m0</sub> − (Δf/f<sub>n</sub>) · S<sub>r</sub>/R − P<sub>m</sub>, &nbsp; P<sub>m</sub> ≤ S<sub>r</sub>","Lumped governor response with droop R, limited by the remaining capacity"],
+    ["P<sub>L</sub> = (P<sub>0</sub> − P<sub>shed</sub>) · (1 + D · Δf/f<sub>n</sub>)","Load with frequency damping D, less the load shed"],
+    ["P<sub>shed,min</sub> = ΔP − (S<sub>r</sub> − P<sub>g0</sub>)","Load that must be shed when the lost power exceeds the spinning reserve"],
+    ["Stage k trips when f < f<sub>k</sub> for longer than t<sub>k</sub> + t<sub>relay+CB</sub>","Definite-time under-frequency stages"]
+  ],
+  vars:[["S<sub>r</sub>","Online generation capacity remaining after the loss","W"],["P<sub>g0</sub>","Output of the remaining generators before they respond","W"],["ΔP","Generation lost","W"],["P<sub>0</sub>","System load before shedding","W"],["H<sub>r</sub>","Inertia constant of the remaining generation","s"],["R","Governor droop","p.u."],["T<sub>g</sub>","Lumped governor/prime-mover time constant","s"],["D","Load damping","—"],["f<sub>k</sub>, t<sub>k</sub>","Stage frequency and delay","Hz, s"]],
+  calc:{
+    hint:"One equivalent machine for all remaining generators and one lumped governor — a screening model for scheme design. Shed amounts are in % of the load before the event.",
+    inputs:[
+      {k:"f",label:"Frequency f<sub>n</sub>",unit:"Hz",def:()=>S.freq},
+      {k:"Sg",label:"Online generation capacity before the event",unit:"W",def:"10M"},
+      {k:"P0",label:"System load",unit:"W",def:"8.5M"},
+      {k:"Sl",label:"Rating of the tripped generator",unit:"W",def:"2.5M"},
+      {k:"dP",label:"Its output when it trips (power lost)",unit:"W",def:"2.5M"},
+      {k:"H",label:"Inertia constant H (of each generator)",unit:"s",p:false,def:1.5},
+      {k:"R",label:"Governor droop R",unit:"%",p:false,def:4,hint:"Use a small value (e.g. 1 %) for isochronous load sharing"},
+      {k:"Tg",label:"Governor / prime-mover time constant T<sub>g</sub>",unit:"s",p:false,def:1,hint:"Diesel engines 0.5–1 s, gas turbines 1–3 s, steam 5–10 s"},
+      {k:"D",label:"Load damping D",p:false,def:1},
+      {k:"sf",label:"Stage frequencies",unit:"Hz",type:"list",def:"49.0, 48.7, 48.4, 48.1"},
+      {k:"sd",label:"Stage delays",unit:"s",type:"list",def:"0.1, 0.1, 0.1, 0.1"},
+      {k:"sp",label:"Load shed per stage",unit:"% of load",type:"list",def:"10, 10, 10, 10"},
+      {k:"tbr",label:"Relay + breaker time",unit:"s",p:false,def:0.1},
+      {k:"ftr",label:"Generator under-frequency trip",unit:"Hz",p:false,def:47.5},
+      {k:"fmin",label:"Lowest acceptable settled frequency",unit:"Hz",p:false,def:49.5},
+      {k:"te",label:"Simulated time",unit:"s",p:false,def:20}
+    ],
+    compute(v){
+      if(!(v.f>0&&v.Sg>0&&v.P0>0&&v.Sl>0&&v.dP>=0)) fail("Enter positive capacity, load and tripped-unit rating.");
+      if(!(v.Sl<v.Sg)) fail("The tripped unit must be smaller than the online capacity."); if(!(v.dP<=v.Sl&&v.P0<=v.Sg)) fail("The lost output cannot exceed the unit rating, and the load cannot exceed the online capacity.");
+      if(!(v.H>0&&v.H<=30&&v.R>0&&v.R<=20&&v.Tg>0&&v.Tg<=60&&v.D>=0&&v.D<=10&&v.tbr>=0&&v.tbr<=5&&v.te>=2&&v.te<=120)) fail("Check H (0–30 s), droop (0–20 %), T<sub>g</sub> (0–60 s), D (0–10) and the simulated time (2–120 s).");
+      const a=v.sf||[],b=v.sd||[],c=v.sp||[]; if(!(a.length===b.length&&b.length===c.length)) fail("Enter the same number of stage frequencies, delays and amounts.");
+      if(a.some(x=>!(x>0&&x<v.f))||b.some(x=>x<0)||c.some(x=>!(x>0&&x<=100))) fail("Stage frequencies must be below f<sub>n</sub>, delays not negative and amounts 0–100 %.");
+      if(c.reduce((s,x)=>s+x,0)>100) fail("The stages together shed more than 100 % of the load.");
+      const Sr=v.Sg-v.Sl, Pg0=v.P0-v.dP, reserve=Sr-Pg0, need=Math.max(0,v.dP-reserve), stages=a.map((x,i)=>[x,b[i],c[i]]).sort((p,q)=>q[0]-p[0]);
+      if(Pg0>Sr) fail("The remaining generators would be overloaded even before the event — check the load and capacities.");
+      const o={f:v.f,Sr,P0:v.P0,Pg0,Hr:v.H,R:v.R/100,Tg:v.Tg,D:v.D,tbr:v.tbr,tend:v.te}, r=uflsSim({...o,stages}), r0=uflsSim({...o,stages:[]});
+      const nad=Math.min(...r.F), ff=r.F[r.F.length-1], nad0=Math.min(...r0.F), ff0=r0.F[r0.F.length-1];
+      const out=[{l:"Initial RoCoF",v:-v.dP/Sr*v.f/(2*v.H),u:"Hz/s",e:0},{l:"Spinning reserve after the loss",v:reserve,u:"W"},
+        {l:"Minimum load to shed",v:need,u:"W",b:1},
+        {l:"Without shedding",v:ff0<v.fmin?`frequency settles at ${fmt(ff0,"Hz",false)} (nadir ${fmt(nad0,"Hz",false)})${nad0<v.ftr?" — the generators trip":""}`:`settles at ${fmt(ff0,"Hz",false)} — no shedding needed (nadir ${fmt(nad0,"Hz",false)})`},
+        {l:"Stages operated",v:r.log.length?r.log.map(x=>`${fmt(x[0],"Hz",false)} at ${fmt(x[1],"s",false)}`).join(", "):"none"},
+        {l:"Load shed",v:r.shed,u:"W",b:1},{l:"Frequency nadir",v:nad,u:"Hz",e:0,b:1},{l:"Settled frequency",v:ff,u:"Hz",e:0},
+        {l:"Check",v:[nad>v.ftr?`✓ nadir above the generator trip (${fmt(v.ftr,"Hz",false)})`:`✗ nadir below the generator trip (${fmt(v.ftr,"Hz",false)}) — cascading loss`, ff>=v.fmin?`✓ settles above ${fmt(v.fmin,"Hz",false)}`:`✗ settles below ${fmt(v.fmin,"Hz",false)} — shed more`, r.shed>need*1.6+0.05*v.P0&&need>0?"⚠ sheds much more than needed — overshoot":""].filter(Boolean).join(" · "),b:1}];
+      if(ff>v.f*1.01) out.push({l:"Note",v:"The frequency ends above nominal — the scheme sheds too much for this event; smaller stages or a higher first threshold may be better."});
+      out.plot={r,r0,stages,f:v.f,ftr:v.ftr,fmin:v.fmin,P0:v.P0};
+      return out;
+    }
+  },
+  ex:`<p>An island with four 2.5 MW gensets (10 MW online, H = 1.5 s, 4 % droop, T<sub>g</sub> = 1 s) supplies 8.5 MW. One unit trips at full load: 2.5 MW is lost and only 7.5 − 6.0 = 1.5 MW of reserve remains, so at least <b>1 MW</b> must be shed.</p>
+  <p>The frequency falls at 2.5/7.5 · 50/(2 · 1.5) = <b>5.6 Hz/s</b>. Without shedding it would settle at about 44 Hz with the generators at full output. With four 10 % stages at 49.0/48.7/48.4/48.1 Hz (0.1 s + 0.1 s), three stages trip within 0.53 s, shedding <b>2.55 MW</b>; the nadir is <b>48.0 Hz</b>, above the 47.5 Hz generator trip, and the frequency returns to 50 Hz. That is far more than the 1 MW needed: the frequency falls so fast that it passes three thresholds before the governors respond — the page flags it, and a lower RoCoF (more inertia) or longer delays would shed less.</p>`,
+  text:`<p>When an island or a weak system loses a generator, the remaining units cannot raise their output fast enough — or not at all, if their spinning reserve is smaller than the lost power. The frequency falls, and if it drops below the generators' own under-frequency protection they trip too and the system blacks out. <b>Under-frequency load shedding</b> disconnects load in stages to restore the balance in time.</p>
+  <p>A scheme is defined by stage frequencies, delays and amounts. The first stage sits just below the normal operating band; the last above the generator trip setting. Fast systems (low inertia, high RoCoF) need short delays or RoCoF-based shedding; slow governors need enough load shed to cover the whole deficit, since the reserve arrives late.</p>
+  <p>The page simulates the system frequency, shows which stages trip and checks the nadir and the settled frequency. Try losing the largest unit at the highest loading — that is the design case.</p>`,
+  tips:["Cover at least the largest credible generation loss minus the reserve, plus a margin; shedding far more than needed gives an over-frequency after recovery.","Spread the stages 0.2–0.3 Hz apart and keep the last stage at least 0.5 Hz above the generator trip setting.","Grid codes (e.g. ENTSO-E NC RfG/DCC) prescribe the shedding scheme on interconnected systems; island systems are designed case by case.","For very low inertia (inverter-dominated) systems, consider RoCoF-supervised stages and fast battery response."]
+},
+{
+  id:"sync-check", g:"Generators", t:"Generator Synchronising & Sync Check (25)",
+  kw:"synchronising synchronizing sync check 25 synchroscope paralleling generator breaker closing angle slip frequency voltage difference advance angle closing time out of phase synchronisation closing current shaft torque ieee c50.12 c50.13",
+  intro:"Synchronising a generator to a live bus: the acceptance window for voltage, angle and slip, the advance angle for the breaker closing time, and the current and torque shock if the breaker closes at the wrong angle.",
+  f:[
+    ["φ<sub>adv</sub> = 360° · Δf · t<sub>CB</sub>","Advance angle: the close command is given this angle before zero so the contacts touch at zero"],
+    ["t<sub>window</sub> = 2φ<sub>lim</sub> / (360° · |Δf|)","Time the angle stays within ±φ<sub>lim</sub>"],
+    ["ΔU = |U<sub>G</sub> − U<sub>B</sub> ∠ φ| = √(U<sub>G</sub><sup>2</sup> + U<sub>B</sub><sup>2</sup> − 2U<sub>G</sub>U<sub>B</sub> cos φ)","Voltage across the breaker at the moment of closing"],
+    ["I<sub>close</sub> = ΔU / (x″<sub>d</sub> + x<sub>s</sub>), &nbsp; x<sub>s</sub> = S<sub>r</sub>/S<sub>k</sub>","Initial closing current (per unit of I<sub>r</sub>)"],
+    ["ΔP = U<sub>G</sub> · U<sub>B</sub> · sin φ / (x″<sub>d</sub> + x<sub>s</sub>)","Sudden electrical power — and so shaft torque — step when closing at angle φ"]
+  ],
+  vars:[["U<sub>G</sub>, U<sub>B</sub>","Generator and bus voltage","p.u."],["φ","Phase angle between them when the contacts touch","°"],["Δf","Slip frequency, generator minus bus","Hz"],["t<sub>CB</sub>","Breaker closing time","s"],["x″<sub>d</sub>","Subtransient reactance","p.u."],["S<sub>k</sub>","Short-circuit power of the bus (without the generator)","VA"],["φ<sub>lim</sub>","Permitted closing angle","°"]],
+  calc:{
+    hint:"Default limits follow IEEE C50.12/C50.13: closing angle within ±10°, generator voltage 0 to +5 % above the bus, slip within ±0.067 Hz. Many sync-check relays use similar values.",
+    inputs:[
+      {k:"S",label:"Generator rating S<sub>r</sub>",unit:"VA",def:"2.5M"},
+      {k:"U",label:"Rated voltage",unit:"V",def:690},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"pfr",label:"Rated power factor",p:false,def:0.8},
+      {k:"xs2",label:"Subtransient reactance x″<sub>d</sub>",unit:"p.u.",p:false,def:0.12},
+      {k:"Sk",label:"Bus short-circuit power S<sub>k</sub>",unit:"VA",def:"50M"},
+      {k:"dU",label:"Voltage difference U<sub>G</sub> − U<sub>B</sub>",unit:"%",p:false,def:2},
+      {k:"df",label:"Slip Δf (generator − bus)",unit:"Hz",p:false,def:0.05},
+      {k:"phi",label:"Angle when the contacts touch",unit:"°",p:false,def:5},
+      {k:"tcb",label:"Breaker closing time",unit:"s",def:"80m"},
+      {k:"alim",label:"Angle limit ±φ<sub>lim</sub>",unit:"°",p:false,def:10},
+      {k:"ulim",label:"Voltage limit (generator above bus)",unit:"%",p:false,def:5},
+      {k:"flim",label:"Slip limit",unit:"Hz",p:false,def:0.067}
+    ],
+    compute(v){
+      if(!(v.S>0&&v.U>0&&v.f>0&&v.xs2>0&&v.Sk>0&&v.tcb>=0)) fail("Enter positive ratings, x″<sub>d</sub>, S<sub>k</sub> and closing time."); pfCheck(v.pfr);
+      if(!(Math.abs(v.dU)<50&&Math.abs(v.phi)<=180&&Math.abs(v.df)<5)) fail("Voltage difference up to ±50 %, angle up to ±180° and slip up to ±5 Hz.");
+      const Ir=v.S/(SQ3*v.U), xs=v.S/v.Sk, X=v.xs2+xs, Ug=1+v.dU/100, Ub=1, ph=v.phi*Math.PI/180;
+      const dV=Math.sqrt(Ug*Ug+Ub*Ub-2*Ug*Ub*Math.cos(ph)), Ic=dV/X, dP=Ug*Ub*Math.sin(ph)/X, Ik3=1/X;
+      const adv=360*Math.abs(v.df)*v.tcb, win=v.df!==0?2*v.alim/(360*Math.abs(v.df)):Infinity;
+      const okA=Math.abs(v.phi)<=v.alim, okU=v.dU>=0&&v.dU<=v.ulim, okF=Math.abs(v.df)<=v.flim;
+      const out=[{l:"Advance angle for the closing time",v:adv,u:"°",e:0,b:1},{l:`Time within ±${fmt(v.alim,"°",0)}`,v:isFinite(win)?win:"— no slip: the angle does not change",u:isFinite(win)?"s":"",e:0},
+        {l:"Slip period (one full turn)",v:v.df!==0?1/Math.abs(v.df):"—",u:v.df!==0?"s":"",e:0},
+        {l:"Voltage across the breaker",v:dV*100,u:"% of U<sub>r</sub>",e:0},{l:"Initial closing current",v:`${fmt(Ic*Ir,"A")} (${fmt(Ic,"",false)} × I<sub>r</sub>)`,b:1},
+        {l:"Torque step",v:`${fmt(dP,"",false)} p.u. = ${fmt(dP/v.pfr,"",false)} × rated torque`,b:1},
+        {l:"Compared with a 3-phase terminal fault",v:`current ${fmt(Ic/Ik3*100,"%",false)} of I″<sub>k3</sub>`},
+        {l:"Synchronising conditions",v:[okA?"✓ angle":"✗ angle", okU?"✓ voltage":(v.dU<0?"✗ voltage (generator below bus — it would absorb reactive power)":"✗ voltage"), okF?"✓ slip":"✗ slip"].join(" · "),b:1}];
+      if(v.df<0) out.push({l:"Note",v:"Negative slip — the generator runs slower than the bus and will take motoring power when the breaker closes; a slightly positive slip is preferred."});
+      if(Math.abs(v.phi)>60) out.push({l:"Warning",v:"Closing this far out of phase can give shaft torques larger than a terminal short circuit — the machine and coupling must be inspected."});
+      out.plot={X,Ug,phi:v.phi,alim:v.alim,pfr:v.pfr,Ik3,dU:v.dU};
+      return out;
+    }
+  },
+  ex:`<p>A 2.5 MVA, 690 V generator (x″<sub>d</sub> = 0.12) is paralleled to a 50 MVA bus (x<sub>s</sub> = 0.05 p.u.) with the generator 2 % above the bus and 0.05 Hz faster, using a breaker that closes in 80 ms.</p>
+  <p>The synchroniser must give the close command <b>1.44°</b> before zero (360 · 0.05 · 0.08). The angle stays within ±10° for 1.1 s of every 20 s slip period. If the contacts touch at 5°, the voltage across the breaker is 9.0 % and the closing current 0.53 × I<sub>r</sub> (<b>1.1 kA</b>), with a torque step of 0.52 p.u. (0.65 × rated torque) — all inside the limits. At 120° the current would be <b>10.3 × I<sub>r</sub></b> (1.75 times the terminal fault current) and the torque step 6.5 × rated.</p>`,
+  text:`<p>Before a generator is connected to a live bus, its voltage, frequency and phase angle must match the bus. If the breaker closes with a voltage difference, a current flows that depends on the difference and the subtransient reactance; if it closes at an angle, the machine is pulled into step with a sudden torque on the shaft. Closing 120° out of phase can stress the shaft and coupling more than a three-phase terminal fault.</p>
+  <p>An automatic <b>synchroniser</b> matches voltage and speed and gives the close command early by the <b>advance angle</b>, so that the contacts touch at zero degrees. A <b>sync-check relay (25)</b> supervises it — and manual closing — by blocking the close unless voltage, angle and slip are within limits.</p>
+  <p>The generator is usually brought in slightly fast (positive slip) and with slightly higher voltage, so it picks up a little real and reactive power rather than motoring.</p>`,
+  tips:["Small slip gives a long window but a slow approach; the synchroniser needs the slip to be steady to compute the advance angle.","For breakers with variable closing time, the angle error at closing is 360° · Δf · (closing time variation).","Check the VT phasing and the synchroscope polarity at commissioning — a wrong phase connection gives a 120° or 180° closure.","For dead-bus closing (black start) the sync check must have a separate, interlocked dead-bus mode."]
+},
+{
   id:"generator-droop", g:"Generators", t:"Generator Droop & Load Sharing",
   kw:"generator parallel operation load sharing droop speed droop voltage droop frequency reactive power sharing kw kvar governor avr isochronous genset paralleling",
   intro:"How active and reactive load divide between generators running in parallel with speed droop and voltage droop — and the resulting frequency and voltage.",
@@ -5142,7 +5774,14 @@ const SECTIONS = [
 ];
 
 /* ---- Input groups of the longer calculators: first input key → group title ---- */
-const INPUT_GROUPS={"generator-governor":{"gm":"Model","f":"System & load step","dR":"DEGOV1 parameters","tR":"TGOV1 parameters","gR":"GAST parameters","hR":"HYGOV parameters","cls":"Check"},"generator-excitation":{"em":"Model","xd":"Generator","test":"Test","sTA":"SEXS parameters","cKA":"DC1A parameters","pKP":"AC8B parameters","tKA":"ST1A parameters","cls":"Check"},"generator-decrement":{"S":"Generator","xs":"Reactances","Ts":"Time constants","exc":"Excitation & pre-fault","ft":"Evaluation & protection"},"generator-pq":{"S":"Generator","Pm":"Limits","P":"Operating point","pfq":"Requirement"},"arc-pressure":{"Ia":"Arc","kp":"Room & openings","lim":"Limit"},"protection-siprotec5":{"I":"Fault currents & grading","R1ct":"R1 feeder · current transformer","R1cv":"R1 feeder · Inverse-T 1 (51)","R1d1":"R1 feeder · Definite-T 1 and 2 (50)","R2ct":"R2 incomer · current transformer","R2cv":"R2 incomer · Inverse-T 1 (51)","R2d1":"R2 incomer · Definite-T 1 and 2 (50)"},"protection-coordination":{"cd":"R1 · downstream relay","cu":"R2 · upstream relay","I":"Fault currents & grading"},"generator-droop":{"fN":"System & load","P1":"Generator G1","P2":"Generator G2","P3":"Generator G3"},"iec-61363":{"U":"Generators","xs":"Reactances & resistance","Ts":"Time constants & excitation","SM":"Motor contribution","t":"Time & fault location"},"motor-equivalent-circuit":{"PN":"Nameplate data","Rs":"Equivalent circuit (per phase)","Pfw":"Losses & assumptions","J":"Load & inertia"},"transformer-3w":{"SH":"Ratings","base":"Short-circuit voltages & losses","Sk":"Network & loads"},"motor-start-voltage":{"U":"Motor & system","Sk":"Supply network & transformer","L":"Cable","u0":"Operating condition"},"iec-60909":{"U":"System","Sk":"Network feeder","ST":"Transformer","L":"Cable","SM":"Motors"},"sc-unbalanced":{"U":"System","Sk":"Network","ST":"Transformer","L":"Cable","RN":"Neutral earthing"},"cable-selection":{"U":"Load & protective device","meth":"Installation","L":"Voltage drop","Ze":"Fault conditions"},"transformer-differential":{"S":"Transformer","CT1":"CTs, tap changer & errors","Id":"Relay settings","Ikt":"Through-fault & inrush"},"per-unit":{"Sb":"Base values","Sk":"Network","ST":"Transformer","Rc":"Cable & voltage factor","zo":"Base conversion"},"generator-capability":{"S":"Generator data","P":"Operating point","Pm":"Limits"},"pv-string":{"Voc":"Module data","tmin":"Site temperatures","Umax":"Inverter","N":"Your design"},"earthing-system":{"rho":"Soil & electrode","Ig":"Fault","rs":"Surface layer & person"},"transformer-2w":{"S":"Transformer data","Sk":"Network & load"},"transformer-loading":{"S":"Transformer data","K":"Load","ta":"Thermal model (IEC 60076-7)","price":"Cost"},"generator-stability":{"Sn":"Generator data","tol":"Criterion & load"},"frequency-converter":{"fe":"Supply","P":"Motor","ei":"Drive & DC link","Uch":"Braking"},"lv-drive":{"U":"Motor & duty","l":"Motor cable","ins":"Motor insulation"},"vd-short-cable":{"sys":"System & load","L":"Cable","lim":"Limit"},"ct-sizing":{"Ipn":"Current transformer","L":"Leads & relay","Ik":"Fault & requirement"},"loop-impedance":{"U0":"Supply","L":"Cable","dev":"Protective device"},"breaker-rating":{"std":"Fault duty","Icu":"Breaker ratings"},"arc-flash-ieee1584":{"V":"System & equipment","T":"Arc duration","H":"Enclosure"},"inverter":{"topo":"Inverter","I":"Load","Ur":"Design check"},"mv-drive":{"topo":"Topology","U":"Motor","pn":"Converter design"},"cable-ampacity":{"I0":"Cable & installation","IB":"Protection"},"cable-size":{"sys":"System & load","pct":"Limit & cable"},"vd-umbilical":{"Us":"Supply","len":"Cable","P":"Load"},"vd-transformer":{"S":"Transformer","U1":"Operating condition"},"earth-fault-protection":{"ea":"System earthing","meas":"Relay"},"selectivity":{"pair":"Devices","Ik":"Fault"},"voltage-sag":{"U":"Source","r":"Feeder & fault","V":"Equipment"},"lf-tap":{"S":"Transformer & load","u1":"Tap changer"},"generator-step-load":{"SG":"Generator","mode":"Load step","crit":"Limit"},"battery-sizing":{"A":"Duty cycle","Tc":"Correction factors","Un":"DC system voltage"}};
+const INPUT_GROUPS={"motor-reacceleration":{"P":"Motor","H":"Load","Sk":"Supply","Ud":"Voltage dip"},
+"genset-motor-start":{"SG":"Generator","Kp":"AVR","Kpg":"Governor","P":"Motor","Hm":"Load & starting method","Rc":"Feeder, simulation & check"},
+"transient-stability":{"P":"Operating point","xdt":"Network","H":"Machine","fl":"Fault & clearing"},
+"generator-pss":{"P":"Operating point","xd":"Generator","Xe":"Network & machine","KA":"Exciter","Kpss":"PSS1A","dPm":"Disturbance"},
+"generator-limiters":{"S":"Generator","ut":"UEL","kpu":"OEL"},
+"generator-protection":{"S":"Generator","CTp":"CT & VT","pm":"Reverse power & unbalance","exc":"Backup & earth fault"},
+"ufls":{"f":"System & event","H":"Generators & load","sf":"Shedding stages","ftr":"Limits"},
+"sync-check":{"S":"Generator & bus","dU":"Conditions at closing","alim":"Limits"},"generator-governor":{"gm":"Model","f":"System & load step","dR":"DEGOV1 parameters","tR":"TGOV1 parameters","gR":"GAST parameters","hR":"HYGOV parameters","cls":"Check"},"generator-excitation":{"em":"Model","xd":"Generator","test":"Test","sTA":"SEXS parameters","cKA":"DC1A parameters","pKP":"AC8B parameters","tKA":"ST1A parameters","cls":"Check"},"generator-decrement":{"S":"Generator","xs":"Reactances","Ts":"Time constants","exc":"Excitation & pre-fault","ft":"Evaluation & protection"},"generator-pq":{"S":"Generator","Pm":"Limits","P":"Operating point","pfq":"Requirement"},"arc-pressure":{"Ia":"Arc","kp":"Room & openings","lim":"Limit"},"protection-siprotec5":{"I":"Fault currents & grading","R1ct":"R1 feeder · current transformer","R1cv":"R1 feeder · Inverse-T 1 (51)","R1d1":"R1 feeder · Definite-T 1 and 2 (50)","R2ct":"R2 incomer · current transformer","R2cv":"R2 incomer · Inverse-T 1 (51)","R2d1":"R2 incomer · Definite-T 1 and 2 (50)"},"protection-coordination":{"cd":"R1 · downstream relay","cu":"R2 · upstream relay","I":"Fault currents & grading"},"generator-droop":{"fN":"System & load","P1":"Generator G1","P2":"Generator G2","P3":"Generator G3"},"iec-61363":{"U":"Generators","xs":"Reactances & resistance","Ts":"Time constants & excitation","SM":"Motor contribution","t":"Time & fault location"},"motor-equivalent-circuit":{"PN":"Nameplate data","Rs":"Equivalent circuit (per phase)","Pfw":"Losses & assumptions","J":"Load & inertia"},"transformer-3w":{"SH":"Ratings","base":"Short-circuit voltages & losses","Sk":"Network & loads"},"motor-start-voltage":{"U":"Motor & system","Sk":"Supply network & transformer","L":"Cable","u0":"Operating condition"},"iec-60909":{"U":"System","Sk":"Network feeder","ST":"Transformer","L":"Cable","SM":"Motors"},"sc-unbalanced":{"U":"System","Sk":"Network","ST":"Transformer","L":"Cable","RN":"Neutral earthing"},"cable-selection":{"U":"Load & protective device","meth":"Installation","L":"Voltage drop","Ze":"Fault conditions"},"transformer-differential":{"S":"Transformer","CT1":"CTs, tap changer & errors","Id":"Relay settings","Ikt":"Through-fault & inrush"},"per-unit":{"Sb":"Base values","Sk":"Network","ST":"Transformer","Rc":"Cable & voltage factor","zo":"Base conversion"},"generator-capability":{"S":"Generator data","P":"Operating point","Pm":"Limits"},"pv-string":{"Voc":"Module data","tmin":"Site temperatures","Umax":"Inverter","N":"Your design"},"earthing-system":{"rho":"Soil & electrode","Ig":"Fault","rs":"Surface layer & person"},"transformer-2w":{"S":"Transformer data","Sk":"Network & load"},"transformer-loading":{"S":"Transformer data","K":"Load","ta":"Thermal model (IEC 60076-7)","price":"Cost"},"generator-stability":{"Sn":"Generator data","tol":"Criterion & load"},"frequency-converter":{"fe":"Supply","P":"Motor","ei":"Drive & DC link","Uch":"Braking"},"lv-drive":{"U":"Motor & duty","l":"Motor cable","ins":"Motor insulation"},"vd-short-cable":{"sys":"System & load","L":"Cable","lim":"Limit"},"ct-sizing":{"Ipn":"Current transformer","L":"Leads & relay","Ik":"Fault & requirement"},"loop-impedance":{"U0":"Supply","L":"Cable","dev":"Protective device"},"breaker-rating":{"std":"Fault duty","Icu":"Breaker ratings"},"arc-flash-ieee1584":{"V":"System & equipment","T":"Arc duration","H":"Enclosure"},"inverter":{"topo":"Inverter","I":"Load","Ur":"Design check"},"mv-drive":{"topo":"Topology","U":"Motor","pn":"Converter design"},"cable-ampacity":{"I0":"Cable & installation","IB":"Protection"},"cable-size":{"sys":"System & load","pct":"Limit & cable"},"vd-umbilical":{"Us":"Supply","len":"Cable","P":"Load"},"vd-transformer":{"S":"Transformer","U1":"Operating condition"},"earth-fault-protection":{"ea":"System earthing","meas":"Relay"},"selectivity":{"pair":"Devices","Ik":"Fault"},"voltage-sag":{"U":"Source","r":"Feeder & fault","V":"Equipment"},"lf-tap":{"S":"Transformer & load","u1":"Tap changer"},"generator-step-load":{"SG":"Generator","mode":"Load step","crit":"Limit"},"battery-sizing":{"A":"Duty cycle","Tc":"Correction factors","Un":"DC system voltage"}};
 /* ---- Placement: category of each page, category order and page order (overrides the array order above) ---- */
 const SEC_REMOVED={"voltage-drop":"vd-short-cable"};   // merged pages → their replacement
 const SEC_G={"three-phase":"AC Circuits","transformer":"Transformers","lf-tap":"Transformers","cable-size":"Voltage Drop","loop-impedance":"Protection",
@@ -5229,6 +5868,14 @@ const STDS={
 "generator-decrement":[["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","Sudden short-circuit test that gives x″<sub>d</sub>, x′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> and T<sub>a</sub>"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Short-circuit withstand requirements for synchronous machines"],["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase AC","Time-dependent generator short-circuit current in island systems"],["IEC 60909-0","Short-circuit currents in three-phase AC systems – Calculation of currents","Initial and steady-state generator currents (I″<sub>k</sub>, I<sub>k</sub>) for network studies"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Backup protection (51V, 21) for generators whose fault current decays"]],
 "generator-governor":[["ISO 8528-5","Reciprocating internal combustion engine driven AC generating sets – Part 5: Generating sets","Performance classes G1–G4: frequency dip, recovery time and permissible load steps"],["IEEE 1207","IEEE Guide for the Application of Turbine Governing Systems for Hydroelectric Generating Units","Hydro governor tuning, temporary droop and water inertia"],["IEC 61362","Guide to specification of hydraulic turbine governing systems","Specification and performance of hydro governors"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rating of the generator the governor drives"]],
 "generator-excitation":[["IEEE 421.5","IEEE Recommended Practice for Excitation System Models for Power System Stability Studies","The DC1A, AC8B and ST1A models (and simplified SEXS) used here"],["IEEE 421.2","IEEE Guide for Identification, Testing, and Evaluation of the Dynamic Performance of Excitation Control Systems","Open-circuit step test: rise time, overshoot and settling"],["IEEE 421.4","IEEE Guide for the Preparation of Excitation System Specifications","Specifying ceiling voltage, response and limiters"],["ISO 8528-5","Reciprocating internal combustion engine driven AC generating sets – Part 5: Generating sets","Voltage dip and recovery time limits for classes G1–G3"],["IEC 60034-16-1","Rotating electrical machines – Excitation systems for synchronous machines – Definitions","Terms for excitation systems: ceiling voltage, response ratio"]],
+"motor-reacceleration":[["IEC 60034-1","Rotating electrical machines – Rating and performance","Torque and current characteristics of motors"],["IEC 60034-12","Rotating electrical machines – Starting performance of single-speed three-phase cage induction motors","Design N/H locked-rotor torque and current limits used in the motor data"],["IEEE 399","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Motor starting and re-acceleration studies"],["IEC 61000-4-34","EMC – Voltage dips, short interruptions and voltage variations immunity tests for equipment with input current more than 16 A","Dip and interruption test levels"]],
+"genset-motor-start":[["ISO 8528-5","Reciprocating internal combustion engine driven AC generating sets – Part 5: Generating sets","Voltage and frequency dip and recovery limits (G1–G3)"],["IEEE 399","IEEE Recommended Practice for Industrial and Commercial Power Systems Analysis (Brown Book)","Motor starting studies on generator-fed systems"],["IEEE 446","IEEE Recommended Practice for Emergency and Standby Power Systems (Orange Book)","Sizing standby generators for motor starting"],["IEC 60034-12","Rotating electrical machines – Starting performance of single-speed three-phase cage induction motors","Locked-rotor current and torque of the motor"]],
+"transient-stability":[["IEEE 1110","IEEE Guide for Synchronous Generator Modeling Practices and Parameter Verification with Applications in Power System Stability Analyses","Generator models for stability studies"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","Measuring x′<sub>d</sub> and H-related data"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Out-of-step (78) protection when stability is lost"],["IEC 60909-0","Short-circuit currents in three-phase AC systems – Calculation of currents","Fault levels that set the during-fault conditions"]],
+"generator-pss":[["IEEE 421.5","IEEE Recommended Practice for Excitation System Models for Power System Stability Studies","PSS1A, PSS2B and PSS4B stabilizer models"],["IEEE 421.2","IEEE Guide for Identification, Testing, and Evaluation of the Dynamic Performance of Excitation Control Systems","Testing and tuning of the PSS"],["IEEE 1110","IEEE Guide for Synchronous Generator Modeling Practices and Parameter Verification","Generator models for small-signal studies"],["IEC 60034-16-1","Rotating electrical machines – Excitation systems for synchronous machines – Definitions","Terms for excitation systems and stabilizers"]],
+"generator-limiters":[["IEEE C50.13","IEEE Standard for Cylindrical-Rotor 50 Hz and 60 Hz Synchronous Generators Rated 10 MVA and Above","Field short-time capability: 208 % for 10 s down to 112 % for 120 s"],["IEEE 421.4","IEEE Guide for the Preparation of Excitation System Specifications","Specifying OEL, UEL and V/Hz limiters"],["IEEE 421.5","IEEE Recommended Practice for Excitation System Models for Power System Stability Studies","Models of the OEL and UEL"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Coordinating the UEL with loss-of-field protection (40)"]],
+"generator-protection":[["IEEE C37.102","IEEE Guide for AC Generator Protection","The setting practices used here for 40, 32, 46, 24, 51V and 59N/27TN"],["IEEE C37.101","IEEE Guide for Generator Ground Protection","Stator earth-fault protection of high-resistance earthed generators"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Continuous and short-time negative-sequence capability (I<sub>2</sub>, I<sub>2</sub>²t)"],["IEEE C50.13","IEEE Standard for Cylindrical-Rotor Synchronous Generators Rated 10 MVA and Above","Overexcitation and unbalance capability of large generators"],["IEC 60255-151","Measuring relays and protection equipment – Functional requirements for over/under current protection","Characteristics of the overcurrent elements"]],
+"ufls":[["IEEE C37.117","IEEE Guide for the Application of Protective Relays Used for Abnormal Frequency Load Shedding and Restoration","Design of under-frequency load-shedding schemes"],["IEEE C37.106","IEEE Guide for Abnormal Frequency Protection for Power Generating Plants","Generator under-frequency limits the scheme must stay above"],["ISO 8528-5","Reciprocating internal combustion engine driven AC generating sets – Part 5: Generating sets","Load acceptance and frequency behaviour of gensets"],["IEC 60255-181","Measuring relays and protection equipment – Functional requirements for frequency protection","Requirements for frequency (81) relays"]],
+"sync-check":[["IEEE C50.12","IEEE Standard for Salient-Pole 50 Hz and 60 Hz Synchronous Generators and Generator/Motors for Hydraulic Turbine Applications Rated 5 MVA and Above","Synchronising limits: angle ±10°, voltage 0 to +5 %, slip ±0.067 Hz"],["IEEE C50.13","IEEE Standard for Cylindrical-Rotor 50 Hz and 60 Hz Synchronous Generators Rated 10 MVA and Above","Same synchronising limits for round-rotor machines"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Sync-check (25) and inadvertent energization protection"],["IEEE 67","IEEE Guide for Operation and Maintenance of Turbine Generators","Synchronising practice"]],
 "generator-capability":[["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated output, power factor and permissible voltage/frequency zones"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","Determining x_d, x_q, x′_d, x″_d"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Generator correction factor K_G and fictitious resistance R_G"],["IEEE C50.13","IEEE Standard for Cylindrical-Rotor 50 Hz and 60 Hz Synchronous Generators Rated 10 MVA and Above","Capability and reactive power requirements"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Loss-of-field, over- and under-excitation protection related to the capability chart"],["ISO 8528-3","Reciprocating internal combustion engine driven alternating current generating sets – Alternating current generators for generating sets","Generator ratings for gensets"]],
 "generator-droop":[["ISO 8528-5","Reciprocating internal combustion engine driven alternating current generating sets – Generating sets","Speed droop, frequency and voltage tolerances for parallel operation"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated operation of generators"],["IEEE 1547","IEEE Standard for Interconnection and Interoperability of Distributed Energy Resources","Frequency and voltage droop response when connected to the grid"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Parallel operation and load sharing requirements on ships"]],
 "generator-stability":[["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X_d, X_q, X′_d, X′_q, X″_d and X″_q are determined"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated values and performance of generators"],["IEC 60146-1-1","Semiconductor converters – General requirements and line commutated converters – Part 1-1: Specification of basic requirements","Commutation, overlap and converter ratings"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","Ship systems, including DC distribution"],["IEC 61000-2-4","Electromagnetic compatibility – Compatibility levels in industrial plants for low-frequency conducted disturbances","Voltage THD limits on the AC side of the rectifier"]],
@@ -5720,6 +6367,34 @@ const STD_INFO=[
  "How to specify the excitation system of a synchronous machine: ceiling voltage, response, AVR functions and limiters.",
  "Over-excitation limiter (OEL) and under-excitation limiter (UEL)|Volts-per-hertz limiter|Power system stabilizer (PSS)|Performance and test requirements",
  "The UEL is set just inside the stability/min-excitation part of the P–Q diagram and the OEL against the field heating limit."],
+["IEEE 1110","IEEE","IEEE Guide for Synchronous Generator Modeling Practices and Parameter Verification with Applications in Power System Stability Analyses","M",
+ "Generator models of increasing detail for stability studies and how to verify their parameters.",
+ "Classical, transient and subtransient generator models|Saturation representation|Parameter determination from tests|Use in transient and small-signal stability",
+ "The classical model (constant E′ behind x′<sub>d</sub>) is adequate for first-swing checks; damping studies need at least a transient model with AVR."],
+["IEEE C37.101","IEEE","IEEE Guide for Generator Ground Protection","P",
+ "Stator earth-fault protection for generators with different neutral earthing methods.",
+ "Neutral overvoltage (59N) covering about 95 % of the winding|Third-harmonic schemes (27TN, 59THD) for the neutral end|Injection schemes for 100 % coverage|High-resistance earthing via a distribution transformer",
+ "The 59N element must be desensitised to third-harmonic voltage and coordinated with VT fuse failure."],
+["IEEE C37.117","IEEE","IEEE Guide for the Application of Protective Relays Used for Abnormal Frequency Load Shedding and Restoration","P",
+ "Design of automatic under-frequency load-shedding and restoration schemes.",
+ "Number of stages, frequency steps and amounts|Time delays and RoCoF effects|Coordination with generator under-frequency protection|Load restoration after recovery",
+ "The design case is usually the loss of the largest unit at maximum loading."],
+["IEEE C37.106","IEEE","IEEE Guide for Abnormal Frequency Protection for Power Generating Plants","P",
+ "Protection of generators and turbines against operation at abnormal frequency.",
+ "Turbine blade resonance limits at off-nominal frequency|Generator and auxiliary-system frequency limits|Under- and over-frequency relay settings|Coordination with system load shedding",
+ "Generator under-frequency trips must be set below the last load-shedding stage."],
+["IEC 60255-181","IEC","Measuring relays and protection equipment – Part 181: Functional requirements for frequency protection","P",
+ "Functional requirements and tests for frequency and rate-of-change-of-frequency relays.",
+ "Under/over-frequency (81) elements|RoCoF (81R) elements|Accuracy, operate time and reset ratio",
+ "Operate time of the measuring element adds to the stage delay and breaker time."],
+["IEEE C50.12","IEEE","IEEE Standard for Salient-Pole 50 Hz and 60 Hz Synchronous Generators and Generator/Motors for Hydraulic Turbine Applications Rated 5 MVA and Above","M",
+ "Requirements for large salient-pole (hydro) generators.",
+ "Capability and short-time ratings|Synchronising limits: ±10°, 0 to +5 % voltage, ±0.067 Hz slip|Unbalanced and abnormal operation",
+ "The cylindrical-rotor counterpart is IEEE C50.13."],
+["IEEE 67","IEEE","IEEE Guide for Operation and Maintenance of Turbine Generators","M",
+ "Operating and maintenance practice for turbine generators.",
+ "Synchronising and loading|Operating limits and abnormal conditions|Inspections after faults and out-of-phase synchronising",
+ "Recommends inspection after any severe out-of-phase closure."],
 ["IEEE C37.102","IEEE","IEEE Guide for AC Generator Protection","P",
  "Guidance on protecting generators: stator and rotor faults, abnormal operating conditions and the system interface.",
  "Loss-of-field protection with impedance characteristics related to the capability chart|Over-excitation (V/Hz), reverse power, negative sequence and out-of-step protection|Stator earth fault protection schemes",
@@ -7123,7 +7798,7 @@ FIGS["earthing-system"]={
 /* generic x–y line plot: o={x:[x0,x1], y:[y0,y1], xl, yl, xf:fmt fn, yf:fmt fn, curves:[[fn,cls,label]], hl:[[y,label]], vl:[[x,label]], pts:[[x,y,label]]} */
 function XYPLOT(o,cap){
   const [x0,x1]=o.x,[y0,y1]=o.y, X=x=>70+(x-x0)/(x1-x0)*390, Y=y=>Math.max(20,Math.min(192,190-(y-y0)/(y1-y0)*168));
-  let b=P("M70 22V190H460","m")+T(66,14,o.yl,"ts m","start")+T(460,224,o.xl,"ts m","end");
+  let b=(o.under?o.under(X,Y):"")+P("M70 22V190H460","m")+T(66,14,o.yl,"ts m","start")+T(460,224,o.xl,"ts m","end");
   const sx=NICE((x1-x0)/5); for(let x=Math.ceil(x0/sx)*sx;x<=x1+1e-9;x+=sx) b+=P(`M${X(x).toFixed(1)} 190v5`,"m")+T(X(x).toFixed(1),206,(o.xf||(z=>fmt(z,"",0)))(x),"ts m");
   const sy=NICE((y1-y0)/4); for(let y=Math.ceil(y0/sy)*sy;y<=y1+1e-9;y+=sy) b+=T(64,Y(y)+4,(o.yf||(z=>fmt(z,"",0)))(y),"ts m","end");
   let lab=""; (o.hl||[]).forEach(([y,l])=>{b+=P(`M70 ${Y(y).toFixed(1)}H460`,"dash"); lab+=T(456,Y(y)-5,l,"ts","end");});
@@ -7334,6 +8009,133 @@ FIGS["generator-excitation"]={
     const em=Math.max(...r.EF), en=Math.min(0,...r.EF);
     const g2=XYPLOT({x:[0,tE],y:[en,em*1.2],xl:"time (s)",yl:"field voltage E_fd (p.u.)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[eF,"thick2"]],vl:[[0.5,""]]},"Field voltage: the AVR forces it up to speed up the response.");
     return g1+g2;}
+};
+
+FIGS["motor-reacceleration"]={
+  fig:(()=>{const X=n=>70+n*380, Y=t=>190-t*55; const Tm=(n,k)=>{const s=Math.max(1-n,0.002); const T=2*2.6/(s/0.18+0.18/s); return k*T;};
+    let d1="",d2="",dl=""; for(let i=0;i<=200;i++){const n=i/200*0.995; d1+=(i?"L":"M")+X(n).toFixed(1)+" "+Y(Tm(n,1)).toFixed(1); d2+=(i?"L":"M")+X(n).toFixed(1)+" "+Y(Tm(n,0.36)).toFixed(1); dl+=(i?"L":"M")+X(n).toFixed(1)+" "+Y(0.8*(0.1+0.9*n*n)).toFixed(1);}
+    let b=P("M70 22V190H470","m")+T(66,16,"torque","ts m","start")+T(470,206,"speed","ts m","end")+P(d1,"thick2")+P(d2,"a thick2")+P(dl,"dash");
+    b+=T(X(0.62),Y(2.35),"full voltage","ts","start")+T(X(0.5),Y(0.86)-6,"during the dip (∝ U²)","ts ta","end")+T(X(0.98),Y(0.8)-8,"load","ts m","end");
+    b+=`<circle class="dot" cx="${X(0.985)}" cy="${Y(0.79)}" r="4"/>`+AR(X(0.975),Y(0.6),X(0.82),Y(0.6),1)+T(X(0.82),Y(0.6)+16,"slows down","ts ta","middle");
+    return FIG(520,216,b,"During the dip the motor torque falls below the load torque and the motor decelerates. When the voltage returns it re-accelerates — provided the full-voltage torque, reduced by the bus voltage sag, stays above the load torque.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const r=p.r, tE=r.T[r.T.length-1], wF=INTERP(r.T,r.W.map(x=>x*100)), uF=INTERP(r.T,r.U.map(x=>x*100));
+    const g1=XYPLOT({x:[0,tE],y:[0,110],xl:"time (s)",yl:"speed and bus voltage (%)",xf:z=>fmt(z,"",0),curves:[[wF,"a thick2"],[uF,"thick2"]],vl:[[p.t0,"dip"],[p.tr,"back"]],legend:1},"Motor speed (orange) and bus voltage (black).");
+    const k=p.kT, full=n=>p.M.solve(1,1-n).Te*p.Ub(n)**2/k, dip=n=>p.M.solve(1,1-n).Te*(p.Ud/100)**2*p.Ub(n)**2/k, load=n=>p.TL(n)/k, ym=Math.max(...Array.from({length:50},(_,i)=>full(i/50)))*1.15;
+    const g2=XYPLOT({x:[0,1],y:[0,ym],xl:"speed (p.u.)",yl:"torque (× T_N)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[full,"thick2"],[dip,"a thick2"],[load,"dash"]],pts:[[Math.min(...r.W),load(Math.min(...r.W)),"lowest speed"]]},"Torque–speed: motor at full voltage including the bus sag (black), during the dip (orange), and the load (dashed).");
+    return g1+g2;}
+};
+
+FIGS["genset-motor-start"]={
+  fig:(()=>{let b=`<circle class="w bg" cx="90" cy="100" r="30"/>`+T(90,106,"G","tb","middle")+P("M120 100H300","thick2")+P("M300 60V140","bus")+T(300,52,"generator bus","ts m","middle");
+    b+=`<rect class="w bg" x="40" y="160" width="46" height="28" rx="3"/>`+T(63,179,"AVR","ts","middle")+`<rect class="w bg" x="96" y="160" width="46" height="28" rx="3"/>`+T(119,179,"GOV","ts","middle")+P("M63 160V128M119 160V128","thin dash");
+    b+=P("M300 80H380","w")+AR(380,80,410,80,0)+T(414,84,"base load P + jQ","ts","start")+P("M300 120H390","w")+T(345,112,"feeder","ts m","middle")+`<circle class="w bg" cx="420" cy="120" r="26"/>`+T(420,126,"M","tb","middle");
+    b+=T(420,166,"starting kVA ≈ 6 × rated","ts ta","middle")+T(420,182,"at cos φ ≈ 0.3","ts ta","middle");
+    return FIG(520,200,b,"A motor started on an islanded genset: the AVR fights the voltage dip and the governor the frequency dip, while the motor accelerates its load.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const r=p.r, tE=r.T[r.T.length-1], vF=INTERP(r.T,r.VT.map(x=>x*100)), mF=INTERP(r.T,r.VM.map((x,i)=>r.T[i]>=p.ton?x*100:NaN)), fF=INTERP(r.T,r.F.map(x=>x*p.f)), nF=INTERP(r.T,r.NM.map(x=>x*100));
+    const vlo=Math.min(...r.VM.filter((x,i)=>r.T[i]>=p.ton))*100, lo=p.C?Math.min(vlo,100-p.C[0]):vlo;
+    const vhi=Math.max(...r.VT)*100; const g1=XYPLOT({x:[0,tE],y:[Math.max(0,lo-5),Math.max(108,vhi+3)],xl:"time (s)",yl:"voltage (%)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[vF,"thick2"],[t=>t>=p.ton?mF(t):NaN,"a thick2"]],hl:p.C?[[100-p.C[0],"ISO 8528-5 limit"]]:[],vl:[[p.ton,"start"]]},"Generator terminal voltage (black) and motor terminal voltage (orange).");
+    const fmn=Math.min(...r.F)*p.f, flo=p.C?Math.min(fmn,p.f*(1-p.C[2]/100)):fmn;
+    const g2=XYPLOT({x:[0,tE],y:[flo-0.3,p.f+0.5],xl:"time (s)",yl:"frequency (Hz)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[fF,"a thick2"]],hl:[[p.f,"f_n"]].concat(p.C?[[p.f*(1-p.C[2]/100),"ISO limit"]]:[])},"Generator frequency.");
+    const g3=XYPLOT({x:[0,tE],y:[0,105],xl:"time (s)",yl:"motor speed (%)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[nF,"thick2"]],hl:[[97*p.lsr,"97 %"]],pts:p.tup!=null?[[p.ton+p.tup,97*p.lsr,"up to speed "+fmt(p.tup,"s")]]:[]},"Motor speed during run-up.");
+    return g1+g2+g3;}
+};
+
+FIGS["transient-stability"]={
+  fig:(()=>{const X=d=>70+d/Math.PI*390, Y=p=>190-p*80; const Pa=1.9,Pf=0.5,Pp=1.4,Pm=0.85,d0=Math.asin(Pm/Pa),dc=1.15,dmx=Math.PI-Math.asin(Pm/Pp)-0.25;
+    let a1=`M${X(d0)} ${Y(Pm)}`,a2=`M${X(dc)} ${Y(Pm)}`; for(let i=0;i<=40;i++){const d=d0+(dc-d0)*i/40; a1+=`L${X(d).toFixed(1)} ${Y(Pf*Math.sin(d)).toFixed(1)}`;} a1+=`L${X(dc)} ${Y(Pm)}Z`;
+    for(let i=0;i<=40;i++){const d=dc+(dmx-dc)*i/40; a2+=`L${X(d).toFixed(1)} ${Y(Pp*Math.sin(d)).toFixed(1)}`;} a2+=`L${X(dmx)} ${Y(Pm)}Z`;
+    const cur=(k,c)=>{let s="";for(let i=0;i<=90;i++){const d=Math.PI*i/90;s+=(i?"L":"M")+X(d).toFixed(1)+" "+Y(k*Math.sin(d)).toFixed(1);}return P(s,c);};
+    let b=`<path class="fs" d="${a1}"/><path d="${a2}" fill="currentColor" opacity=".12"/>`+P("M70 22V190H460","m")+T(66,16,"power","ts m","start")+T(460,206,"rotor angle δ","ts m","end");
+    b+=cur(Pa,"thin m")+cur(Pf,"dash")+cur(Pp,"thick2")+P(`M70 ${Y(Pm)}H460`,"a thick2")+T(456,Y(Pm)-6,"P_m","ts ta","end");
+    b+=T(X(0.82),Y(0.62),"A₁","ts ta","middle")+T(X(1.55),Y(1.08),"A₂","ts","middle")+T(X(1.55),Y(Pa)-6,"before","ts m","middle")+T(X(2.2),Y(Pp*Math.sin(2.2))-8,"after","ts","start")+T(X(2.5),Y(Pf*Math.sin(2.5))-6,"during","ts m","start");
+    for(const [d,l] of [[d0,"δ₀"],[dc,"δ_c"],[dmx,"δ_max"]]) b+=P(`M${X(d)} 190V${Y(Pm)}`,"thin dash m")+T(X(d),204,l,"ts m","middle");
+    return FIG(520,214,b,"Equal-area criterion: the rotor gains energy A₁ while the fault limits the power, and must lose the same energy A₂ after clearing before δ reaches the unstable point.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const D=x=>x*180/Math.PI, ymax=Math.max(p.Pa,p.Pp)*1.15, dcl=Math.min(p.dcl,Math.PI), dmx=Math.min(p.dmx,Math.PI);
+    const under=(X,Y)=>{ let a1=`M${X(D(p.d0))} ${Y(p.P)}`; for(let i=0;i<=40;i++){const d=p.d0+(dcl-p.d0)*i/40; a1+=`L${X(D(d)).toFixed(1)} ${Y(p.Pf*Math.sin(d)).toFixed(1)}`;} a1+=`L${X(D(dcl))} ${Y(p.P)}Z`;
+      let a2=""; if(!p.unstable){ a2=`M${X(D(dcl))} ${Y(p.P)}`; for(let i=0;i<=40;i++){const d=dcl+(dmx-dcl)*i/40; a2+=`L${X(D(d)).toFixed(1)} ${Y(Math.max(p.P,p.Pp*Math.sin(d))).toFixed(1)}`;} a2+=`L${X(D(dmx))} ${Y(p.P)}Z`; }
+      return `<path class="fs" d="${a1}"/>`+(a2?`<path d="${a2}" fill="currentColor" opacity=".12"/>`:""); };
+    const g1=XYPLOT({x:[0,180],y:[0,ymax],xl:"rotor angle δ (°)",yl:"power (p.u.)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),under,
+      curves:[[d=>p.Pa*Math.sin(d*Math.PI/180),"thin m"],[d=>p.Pf*Math.sin(d*Math.PI/180),"dash"],[d=>p.Pp*Math.sin(d*Math.PI/180),"thick2"],[()=>p.P,"a thick2"]],
+      vl:[[D(p.d0),"δ₀"],[D(dcl),"clear"]].concat(p.unstable?[]:[[D(dmx),"max"]])},"Power–angle curves before (grey), during (dashed) and after the fault (black). Shaded: accelerating area A₁ (orange) and decelerating area A₂ (grey)"+(p.unstable?" — A₂ is too small, the generator slips a pole.":"."));
+    const r=p.r, tE=r.T[r.T.length-1], dF=INTERP(r.T,r.Dg), ym=Math.min(400,Math.max(...r.Dg)*1.15);
+    const g2=XYPLOT({x:[0,tE],y:[0,Math.max(ym,90)],xl:"time (s)",yl:"rotor angle δ (°)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[dF,"a thick2"]],vl:[[p.tc,"cleared"]],hl:[[180,"180°"]]},p.unstable?"Swing curve: the angle runs away — loss of synchronism.":"Swing curve for your clearing time (no damping unless D > 0).");
+    return g1+g2;}
+};
+
+FIGS["generator-pss"]={
+  fig:BD([{in:"Δω"},{n:"sT_w · K_PSS",d:"1 + sT_w",lab:"washout"},{n:"1 + sT_1",d:"1 + sT_2",lab:"lead-lag 1"},{n:"1 + sT_3",d:"1 + sT_4",lab:"lead-lag 2",lim:1,ln:"± U_s,max"},{out:"U_s → AVR"}],null,"PSS1A: the speed deviation is washed out, phase-compensated and limited, and added to the AVR voltage reference so the exciter produces a damping torque in phase with the speed."),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const r1=p.r1,r2=p.r2, tE=Math.min(r1.T[r1.T.length-1],r2.T[r2.T.length-1]), f1=INTERP(r1.T,r1.W.map(x=>x*1000)), f2=INTERP(r2.T,r2.W.map(x=>x*1000));
+    const m2=Math.max(...r2.W.map(Math.abs))*1000, m1=Math.max(...r1.W.filter((x,i)=>r1.T[i]<=tE).map(Math.abs))*1000, m=Math.min(Math.max(m2,m1),m2*2.5)*1.15;
+    const g1=XYPLOT({x:[0,tE],y:[-m,m],xl:"time (s)",yl:"speed deviation Δω (× 10⁻³ p.u.)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[f1,"thick2"],[f2,"a thick2"],[()=>0,"m thin"]],vl:[[0.5,"step"]]},"Rotor speed oscillation after the disturbance: AVR without PSS (black) and with PSS (orange)"+(m1>m2*2.5?" — the black curve grows beyond the chart (unstable).":"."));
+    const vs=INTERP(r2.T,r2.VS), vm=Math.max(0.01,...r2.VS.map(Math.abs))*1.2;
+    const g2=XYPLOT({x:[0,tE],y:[-vm,vm],xl:"time (s)",yl:"PSS output U_s (p.u.)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[vs,"a thick2"],[()=>0,"m thin"]]},"Stabilizing signal added to the AVR reference.");
+    return g1+g2;}
+};
+FIGS["generator-limiters"]={
+  fig:(()=>{const X=q=>260+q*150, Y=p=>200-p*150; let b=P(`M${X(-1.2)} ${Y(0)}H${X(1.3)}M${X(0)} ${Y(0)}V${Y(1.15)}`,"m")+T(X(1.3),Y(0)+16,"Q","ts m","end")+T(X(0)+6,Y(1.12),"P","ts m","start");
+    let st="",fl="",ue=""; for(let i=0;i<=60;i++){const a=Math.PI*i/60; st+=(i?"L":"M")+X(Math.cos(a)).toFixed(1)+" "+Y(Math.sin(a)).toFixed(1);} for(let i=0;i<=40;i++){const a=Math.PI/2*i/40,q=-0.5+1.4*Math.cos(a),p=1.4*Math.sin(a); if(p<=1&&q<=1.2) fl+=(fl?"L":"M")+X(q).toFixed(1)+" "+Y(p).toFixed(1);}
+    b+=P(st,"thick2")+P(fl,"a thick2")+P(`M${X(-0.45)} ${Y(0)}L${X(-0.75)} ${Y(0.66)}`,"dash a")+P(`M${X(-0.3)} ${Y(0)}L${X(-0.2)} ${Y(0.8)}`,"thick2 m")+T(X(-0.2)+6,Y(0.8),"UEL","ts","start")+T(X(-0.98),Y(0.86),"stability / min. exc.","ts ta","middle");
+    b+=T(X(0.92),Y(0.96),"field limit — OEL","ts ta","middle")+T(X(-1.05),Y(0.4),"stator","ts","end");
+    return FIG(520,226,b,"The UEL (grey) sits just inside the leading limit so the AVR never under-excites the machine beyond it; the OEL protects the field heating limit on the lagging side.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const G=p.G, R=1.15, X=q=>250+q/R*200, Y=pp=>236-pp/R*200;
+    let b=P(`M${X(-R)} ${Y(0)}H${X(R)}M${X(0)} ${Y(0)}V${Y(R)}`,"m")+T(X(R),Y(0)+30,"Q (p.u.)","ts m","end")+T(X(0)+6,Y(R)+2,"P (p.u.)","ts m","start");
+    for(const t of [-1,-0.5,0.5,1]) b+=P(`M${X(t)} ${Y(0)}v5`,"m")+T(X(t),Y(0)+18,t,"ts m"); for(const t of [0.5,1]) b+=T(X(0)-6,Y(t)+4,t,"ts m","end");
+    const reg=G.region(1); let d=""; reg.forEach(([pp,lo,hi],i)=>d+=(i?"L":"M")+X(hi).toFixed(1)+" "+Y(pp).toFixed(1)); for(let i=reg.length-1;i>=0;i--) d+="L"+X(reg[i][1]).toFixed(1)+" "+Y(reg[i][0]).toFixed(1); b+=`<path class="fs" d="${d}Z"/>`;
+    const curve=(fn,cls,top=R)=>{let e="",pen=false; for(let i=0;i<=200;i++){const pp=top*i/200, q=fn(pp); if(isFinite(q)&&q>=-R&&q<=R){e+=(pen?"L":"M")+X(q).toFixed(1)+" "+Y(pp).toFixed(1);pen=true;} else pen=false;} b+=P(e,cls);};
+    {let e=""; for(let i=0;i<=120;i++){const a=Math.PI*i/120; e+=(i?"L":"M")+X(Math.cos(a)).toFixed(1)+" "+Y(Math.sin(a)).toFixed(1);} b+=P(e,"thick2");}
+    curve(pp=>G.lim(pp,1).fld,"a thick2"); curve(pp=>p.Go.lim(pp,1).fld,"a thin dash"); curve(pp=>G.lim(pp,1).mex,"m thick2"); curve(pp=>pp/Math.tan(p.dm)-1/p.xq,"dash a");
+    curve(pp=>p.uel(pp),"thick",p.Pmax); b+=P(`M${X(-R)} ${Y(p.Pmax)}H${X(R)}`,"dash");
+    b+=LEG(40,286,[["thick","UEL"],["a thick2","field limit"],["a thin dash","OEL pickup"],["dash a","δ_max"]],118)+LEG(40,306,[["m thick2","min. excitation"],["thick2","stator"]],140);
+    const g1=FIG(520,318,b,"UEL (thick black) against the capability (shaded) and its leading limits; the OEL pickup curve lies just outside the field limit.");
+    const cap=x=>x>1?33.75/(x*x-1):NaN, oel=x=>x>=p.kpu&&x<p.kmax?p.Koel/(x*x-1):x>=p.kmax?0.1:NaN;
+    const g2=LOGPLOT({x:[1,3],y:[0.1,1000],xl:"field current (× rated)",yl:"time (s)",yu:"s",curves:[[cap,"thick2","field capability"],[oel,"a thick2","OEL"]],legsp:170},"Field short-time capability (IEEE C50.13) and the OEL characteristic, with the instantaneous limit at "+p.kmax+" × rated.");
+    return g1+g2;}
+};
+
+FIGS["generator-protection"]={
+  fig:(()=>{const O=[260,70], s=60, X=r=>O[0]+r*s, Y=x=>O[1]-x*s; let b=P(`M${X(-3)} ${Y(0)}H${X(3)}M${X(0)} ${Y(0.6)}V${Y(-2.6)}`,"m")+T(X(3),Y(0)-6,"R","ts m","end")+T(X(0)+6,Y(0.5),"X","ts m","start");
+    b+=`<circle class="w a" fill="none" cx="${X(0)}" cy="${Y(-0.125-0.5)}" r="${0.5*s}"/><circle class="w a" fill="none" cx="${X(0)}" cy="${Y(-0.125-1)}" r="${1*s}" stroke-dasharray="6 5"/>`;
+    b+=T(X(0.55),Y(-0.6),"zone 1","ts ta","start")+T(X(1.05),Y(-1.6),"zone 2","ts ta","start")+P(`M${X(-2.6)} ${Y(-1.2)}C${X(-1.4)} ${Y(-0.2)} ${X(-0.6)} ${Y(-0.9)} ${X(-0.15)} ${Y(-1.0)}`,"thin")+AR(X(-0.4),Y(-0.95),X(-0.12),Y(-1.0),0)+T(X(-2.6),Y(-1.4),"impedance after loss of field","ts m","start");
+    b+=T(X(-0.2),Y(-0.08)+14,"−x′_d/2","ts m","end");
+    return FIG(520,240,b,"Loss of field: the apparent impedance swings into the lower half of the R–X plane. Zone 1 (diameter 1 p.u.) trips fast; zone 2 (diameter x_d) with a delay.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return "";
+    const tab=`<table class="settab"><tr><th>ANSI</th><th>Function</th><th>Setting</th><th>Primary</th><th>Secondary</th><th>Delay</th></tr>${p.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td></tr>`).join("")}</table>`;
+    const R=Math.max(1.4,(p.xd+p.xdt/2)*0.75), xt=-(p.xdt/2+p.xd)-0.2, sc=380/(2*R), X=r=>260+r*sc, Y=x=>30-x*sc*0.96, H=Y(xt)+30;
+    let b=P(`M${X(-R)} ${Y(0)}H${X(R)}M${X(0)} ${Y(0.3)}V${Y(xt)}`,"m")+T(X(R),Y(0)-6,"R (p.u.)","ts m","end")+T(X(0)+6,Y(xt)+12,"X (p.u.)","ts m","start");
+    const circ=(c,r,cls)=>`<circle class="w ${cls}" fill="none" cx="${X(0)}" cy="${Y(c)}" r="${(r*sc).toFixed(1)}"/>`;
+    b+=circ(-p.xdt/2-0.5,0.5,"a")+circ(-p.xdt/2-p.xd/2,p.xd/2,"a")+`<circle class="w m" fill="none" stroke-dasharray="6 5" cx="${X(0)}" cy="${Y(-(p.xd-p.Xs)/2)}" r="${((p.xd+p.Xs)/2*sc).toFixed(1)}"/>`;
+    // machine leading capability (stator circle |S| = 1 and Q from P–Q) mapped: Z = (P + jQ)/|S|²
+    const Gc=genPQ({xd:p.xd,xq:p.xd,Emax:9,Emin:0.1,dm:70*Math.PI/180,Pmax:1,Pmin:0}); let e="",pen=false; for(let i=1;i<=80;i++){ const Pp=i/80, L=Gc.lim(Pp,1); if(!L.ok){pen=false;continue;} const Qq=L.lo, m=Pp*Pp+Qq*Qq, zr=Pp/m, zx=Qq/m; if(zr>R){pen=false;continue;} e+=(pen?"L":"M")+X(zr).toFixed(1)+" "+Y(zx).toFixed(1); pen=true; } b+=P(e,"thick2");
+    b+=T(X(0)+6,Y(-p.xdt/2-1)-4,"zone 1","ts ta","start")+T(X(0)+6,Y(-p.xdt/2-p.xd)+16,"zone 2","ts ta","start")+T(X(R)-4,Y(-(p.xd-p.Xs)/2)+4,"stability limit","ts m","end")+T(X(R)-4,Y(-0.12),"leading capability limit","ts","end");
+    const g1=FIG(520,Math.max(240,H+20),b,"Loss-of-field zones (orange), the steady-state stability limit (grey dashed) and the machine\u2019s leading capability limit mapped to R–X (black: δ ≤ 70°, minimum excitation 10 %, round-rotor approximation). Normal operation stays to the right of the black curve, outside the zones.");
+    const cap=x=>p.K2/(x*x), g2=LOGPLOT({x:[0.03,1],y:[1,10000],xl:"negative-sequence current I_2 (× I_r)",yl:"time (s)",yu:"s",curves:[[x=>x>=p.i2c?Math.min(1000,cap(x)):NaN,"a thick2","46 trip"],[x=>cap(x),"thin dash","K / I_2²"]],vx:[[p.i2c,"continuous","dash m"]],legsp:150},"Negative-sequence trip characteristic t = K/(I₂/I_r)², limited to 1000 s.");
+    return tab+g1+g2;}
+};
+
+FIGS["ufls"]={
+  fig:(()=>{const X=t=>70+t*38, Y=f=>40+(50-f)*60; let d="",d0="",fsh=50; 
+    for(let i=0;i<=200;i++){const t=i/20; const f0=50-2.2*(1-Math.exp(-t/1.2)); d0+=(i?"L":"M")+X(t).toFixed(1)+" "+Y(Math.max(f0,47.7)).toFixed(1); const f=t<0.9?50-2.0*(1-Math.exp(-t/0.8)):50-(50-48.8)*Math.exp(-(t-0.9)/1.2)*1.0; d+=(i?"L":"M")+X(t).toFixed(1)+" "+Y(Math.min(50,f)).toFixed(1);}
+    let b=P("M70 22V200H470","m")+T(66,16,"frequency","ts m","start")+T(470,216,"time","ts m","end")+P(d0,"dash")+P(d,"a thick2");
+    for(const [f,l] of [[49.0,"stage 1"],[48.7,"stage 2"]]) b+=P(`M70 ${Y(f)}H470`,"thin m dash")+T(466,Y(f)-4,l,"ts m","end");
+    b+=P(`M70 ${Y(47.5)}H470`,"thin a")+T(466,Y(47.5)-4,"generator trip","ts ta","end")+T(X(6),Y(47.8)+18,"without shedding","ts m","middle")+T(X(5),Y(49.6),"with shedding","ts ta","middle");
+    return FIG(520,226,b,"After a generation loss the frequency falls; each stage sheds load when its threshold is passed, stopping the fall above the generators' under-frequency trip.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const r=p.r, tE=r.T[r.T.length-1], fF=INTERP(r.T,r.F), f0=INTERP(p.r0.T,p.r0.F), lo=Math.min(...r.F,...p.r0.F,p.ftr)-0.3, hi=Math.max(...r.F,p.f)+0.3;
+    const g1=XYPLOT({x:[0,tE],y:[lo,hi],xl:"time (s)",yl:"frequency (Hz)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[f0,"dash"],[fF,"a thick2"]],hl:[[p.ftr,"generator trip"]].concat(p.stages.map(s=>[s[0],""])),pts:r.log.map(x=>[x[1],x[0],""])},"Frequency with the scheme (orange) and without shedding (dashed). Horizontal dashed lines: stage thresholds; dots: stages that tripped.");
+    const g2=BARS(p.stages.map((s,i)=>{const hit=r.log.find(x=>x[0]===s[0]); return ["Stage "+(i+1)+" ("+fmt(s[0],"Hz",false)+")",s[2]/100*p.P0/1e6,"MW",hit?1:0];}),"Load per stage; highlighted stages tripped.");
+    return g1+g2;}
+};
+FIGS["sync-check"]={
+  fig:(()=>{const C=[150,120], R=90; let b=`<circle class="w m" fill="none" cx="${C[0]}" cy="${C[1]}" r="${R}" stroke-dasharray="4 5"/>`;
+    const ang=a=>[C[0]+R*Math.sin(a*Math.PI/180),C[1]-R*Math.cos(a*Math.PI/180)];
+    const w1=ang(-10),w2=ang(10); b+=`<path class="fs" d="M${C[0]} ${C[1]}L${w1[0].toFixed(1)} ${w1[1].toFixed(1)}A${R} ${R} 0 0 1 ${w2[0].toFixed(1)} ${w2[1].toFixed(1)}Z"/>`;
+    b+=AR(C[0],C[1],C[0],C[1]-R,0)+T(C[0]-6,C[1]-R-6,"U_B","ts","end"); const g=ang(28); b+=AR(C[0],C[1],g[0],g[1],1)+T(g[0]+6,g[1],"U_G","ts ta","start");
+    b+=`<path class="w thin" d="M${ang(0)[0]} ${C[1]-50}A50 50 0 0 1 ${C[0]+50*Math.sin(28*Math.PI/180)} ${C[1]-50*Math.cos(28*Math.PI/180)}"/>`+T(C[0]+22,C[1]-56,"φ","ts","start");
+    b+=AR(C[0]+70,C[1]-74,C[0]+92,C[1]-46,0)+T(C[0]+98,C[1]-50,"slip Δf","ts m","start")+T(C[0],C[1]+R+20,"window ±10°","ts ta","middle");
+    b+=T(300,60,"close when:","ts","start")+T(300,84,"|φ| ≤ 10° at contact touch","ts m","start")+T(300,104,"0 ≤ U_G − U_B ≤ 5 %","ts m","start")+T(300,124,"|Δf| ≤ 0.067 Hz","ts m","start")+T(300,152,"command early by","ts","start")+T(300,172,"φ_adv = 360° · Δf · t_CB","ts m","start");
+    return FIG(520,236,b,"The generator voltage phasor rotates relative to the bus at the slip frequency; the breaker must close while it is inside the window.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const I=a=>{const ph=a*Math.PI/180; return Math.sqrt(p.Ug*p.Ug+1-2*p.Ug*Math.cos(ph))/p.X;}, Tq=a=>p.Ug*Math.sin(a*Math.PI/180)/p.X/p.pfr;
+    const ym=Math.max(I(180),Math.max(...Array.from({length:181},(_,a)=>Tq(a))))*1.1;
+    return XYPLOT({x:[0,180],y:[0,ym],xl:"closing angle φ (°)",yl:"closing current (× I_r) and torque (× rated)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[I,"thick2"],[Tq,"a thick2"]],vl:[[p.alim,"limit"]],pts:[[Math.abs(p.phi),Tq(Math.abs(p.phi)),""],[Math.abs(p.phi),I(Math.abs(p.phi)),""]]},"Closing current (black) and torque step (orange) against the angle at contact touch; dots: your closing angle.");}
 };
 
 FIGS["generator-droop"]={
@@ -7778,6 +8580,7 @@ function applyShow(sec, form){
   form.querySelectorAll(".cgrp").forEach(b=>{ b.hidden=![...form.querySelectorAll(`[data-gi="${b.dataset.gh}"]`)].some(r=>!r.hidden); });
 }
 /* Pages whose input groups are shown side by side (wide screens): columns of group indices, column titles, prefix to drop from group headings */
+const WIDE_OUT=new Set(["generator-protection"]); // pages whose results (tables) need the full width
 const INPUT_COLS={
   "protection-siprotec5":{cols:[[1,2,3],[4,5,6]],titles:["R1 · feeder (downstream)","R2 · incomer (upstream)"],strip:/^R[12] [a-z]+ · /},
   "protection-coordination":{cols:[[0],[1]],titles:["R1 · downstream relay","R2 · upstream relay"],single:true},
@@ -7869,7 +8672,7 @@ function renderSection(sec){
   if(sec.vars) add("variables","Variables",`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${RT(s)}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`);
   if(F.fig) add("diagram","Diagram",F.fig);
   if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}</span><span class="acts"><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
-    <div class="cgrid${INPUT_COLS[sec.id]?" wide":""}"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
+    <div class="cgrid${INPUT_COLS[sec.id]||WIDE_OUT.has(sec.id)?" wide":""}"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
   if(sec.ex) add("example","Worked example",`${sec.calc?`<div class="exnote" id="exnote"></div>`:""}<div class="ex">${sec.ex}</div>${sec.calc?`<div class="exlive" id="exlive"></div>`:""}`);
   if(sec.text) add("explanation","Explanation",sec.text);
   if(sec.html) add("ref","",sec.html);
