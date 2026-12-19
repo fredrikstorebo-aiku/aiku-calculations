@@ -82,7 +82,19 @@ nav .items{margin:2px 0 6px 12px;padding-left:8px;border-left:1px solid var(--li
 nav .items[hidden]{display:none}
 .cin .row[hidden],.cin .row.gc,.cgrp[hidden]{display:none}
 .cgrp{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 8px;padding:7px 0 6px;background:none;border:0;border-bottom:2px solid var(--accent);color:var(--accent);font:700 .74rem/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;text-align:left}
-.cin .cgrp:first-child{margin-top:0}
+.cin .cgrp:first-child,.ccol .ccol-h+.cgrp{margin-top:0}
+.cpair{display:grid;gap:0 28px;margin:6px 0 4px}
+.ccol{min-width:0}
+.ccol-h{font-weight:700;font-size:.95rem;padding:8px 10px;margin:14px 0 10px;background:var(--soft);border-left:4px solid var(--accent)}
+@media (min-width:900px){ .cpair{grid-template-columns:repeat(var(--n),minmax(0,1fr))} .cgrid.wide .cpair .row{grid-template-columns:1fr;gap:3px;margin:9px 0} }
+@media (min-width:1180px){
+  .cgrid.wide{grid-template-columns:1fr}
+  .cgrid.wide .cout{position:static;max-height:none;overflow:visible;border-left:0;border-top:3px solid var(--accent);padding:14px 0 0;margin-top:18px}
+  .cgrid.wide .cin>.row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,2fr);max-width:760px}
+  .cgrid.wide #dfig{max-width:900px}
+  .cgrid.wide #dfig figure.fig{max-width:620px}
+  .cgrid.wide .out{max-width:900px}
+}
 .cgrp i{font-style:normal;transition:transform .15s}.cgrp[aria-expanded="false"] i{transform:rotate(-90deg)}.cgrp[aria-expanded="false"]{opacity:.75}
 @media print{.cgrp i{display:none}.cin .row.gc{display:grid}}
 .exnote{font-size:.85rem;padding:10px 12px;margin:0 0 12px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
@@ -4399,9 +4411,9 @@ const SECTIONS = [
       {k:"UN",label:"Rated voltage U<sub>N</sub>",unit:"V",def:"690"},
       {k:"Pl",label:"Total active load",unit:"W",def:"3M"},
       {k:"Ql",label:"Total reactive load",unit:"var",def:"2M"},
-      {k:"P1",label:"rating P<sub>r</sub>",unit:"W",def:"2M"},{k:"d1",label:"speed droop",unit:"%",p:false,def:4},{k:"f1",label:"no-load frequency",unit:"Hz",p:false,def:52},{k:"Q1",label:"reactive rating Q<sub>r</sub>",unit:"var",def:"1.5M"},{k:"q1",label:"voltage droop",unit:"%",p:false,def:4},{k:"u1",label:"no-load voltage",unit:"V",def:"717.6"},
-      {k:"P2",label:"rating P<sub>r</sub>",unit:"W",def:"1M"},{k:"d2",label:"speed droop",unit:"%",p:false,def:4},{k:"f2",label:"no-load frequency",unit:"Hz",p:false,def:52},{k:"Q2",label:"reactive rating Q<sub>r</sub>",unit:"var",def:"750k"},{k:"q2",label:"voltage droop",unit:"%",p:false,def:4},{k:"u2",label:"no-load voltage",unit:"V",def:"717.6"},
-      {k:"P3",label:"rating P<sub>r</sub>",unit:"W",opt:1,def:""},{k:"d3",label:"speed droop",unit:"%",p:false,def:4},{k:"f3",label:"no-load frequency",unit:"Hz",p:false,def:52},{k:"Q3",label:"reactive rating Q<sub>r</sub>",unit:"var",opt:1,def:""},{k:"q3",label:"voltage droop",unit:"%",p:false,def:4},{k:"u3",label:"no-load voltage",unit:"V",def:"717.6"}
+      {k:"P1",label:"Rating P<sub>r</sub>",unit:"W",def:"2M"},{k:"d1",label:"Speed droop",unit:"%",p:false,def:4},{k:"f1",label:"No-load frequency",unit:"Hz",p:false,def:52},{k:"Q1",label:"Reactive rating Q<sub>r</sub>",unit:"var",def:"1.5M"},{k:"q1",label:"Voltage droop",unit:"%",p:false,def:4},{k:"u1",label:"No-load voltage",unit:"V",def:"717.6"},
+      {k:"P2",label:"Rating P<sub>r</sub>",unit:"W",def:"1M"},{k:"d2",label:"Speed droop",unit:"%",p:false,def:4},{k:"f2",label:"No-load frequency",unit:"Hz",p:false,def:52},{k:"Q2",label:"Reactive rating Q<sub>r</sub>",unit:"var",def:"750k"},{k:"q2",label:"Voltage droop",unit:"%",p:false,def:4},{k:"u2",label:"No-load voltage",unit:"V",def:"717.6"},
+      {k:"P3",label:"Rating P<sub>r</sub>",unit:"W",opt:1,def:""},{k:"d3",label:"Speed droop",unit:"%",p:false,def:4},{k:"f3",label:"No-load frequency",unit:"Hz",p:false,def:52},{k:"Q3",label:"Reactive rating Q<sub>r</sub>",unit:"var",opt:1,def:""},{k:"q3",label:"Voltage droop",unit:"%",p:false,def:4},{k:"u3",label:"No-load voltage",unit:"V",def:"717.6"}
     ],
     compute(v){
       if(!(v.fN>0&&v.UN>0)) fail("Enter the rated frequency and voltage.");
@@ -7118,12 +7130,21 @@ function applyShow(sec, form){
   for(const i of sec.calc.inputs) if(i.show){ const row=form.querySelector(`[data-row="${i.k}"]`); if(row) row.hidden=!i.show(raw); }
   form.querySelectorAll(".cgrp").forEach(b=>{ b.hidden=![...form.querySelectorAll(`[data-gi="${b.dataset.gh}"]`)].some(r=>!r.hidden); });
 }
+/* Pages whose input groups are shown side by side (wide screens): columns of group indices, column titles, prefix to drop from group headings */
+const INPUT_COLS={
+  "protection-siprotec5":{cols:[[1,2,3],[4,5,6]],titles:["R1 · feeder (downstream)","R2 · incomer (upstream)"],strip:/^R[12] [a-z]+ · /},
+  "protection-coordination":{cols:[[0],[1]],titles:["R1 · downstream relay","R2 · upstream relay"],single:true},
+  "generator-droop":{cols:[[1],[2],[3]],titles:["Generator G1","Generator G2","Generator G3"],single:true}
+};
 function inputsHTML(sec){
   const G=INPUT_GROUPS[sec.id]; if(!G) return sec.calc.inputs.map(inputHTML).join("");
-  let h="", gi=-1;
-  for(const i of sec.calc.inputs){ if(G[i.k]){ gi++; h+=`<button type="button" class="cgrp" data-gh="${gi}" aria-expanded="true"><span>${G[i.k]}</span><i>▾</i></button>`; }
-    h+=inputHTML(i).replace('<div class="row"',`<div class="row" data-gi="${Math.max(gi,0)}"`); }
-  return h;
+  const C=INPUT_COLS[sec.id], grp=[], pre=[];
+  for(const i of sec.calc.inputs){ if(G[i.k]) grp.push({t:G[i.k],rows:[]}); const row=inputHTML(i).replace('<div class="row"',`<div class="row" data-gi="${Math.max(grp.length-1,0)}"`); (grp.length?grp[grp.length-1].rows:pre).push(row); }
+  const gh=(g,k,hide)=>(hide?"":`<button type="button" class="cgrp" data-gh="${k}" aria-expanded="true"><span>${C&&C.strip?g.t.replace(C.strip,""):g.t}</span><i>▾</i></button>`)+g.rows.join("");
+  if(!C) return pre.join("")+grp.map((g,k)=>gh(g,k)).join("");
+  const inCol=new Set(C.cols.flat()), first=Math.min(...inCol);
+  const pair=`<div class="cpair" style="--n:${C.cols.length}">${C.cols.map((c,ci)=>`<div class="ccol"><div class="ccol-h">${C.titles[ci]}</div>${c.map(k=>gh(grp[k],k,C.single)).join("")}</div>`).join("")}</div>`;
+  let h=pre.join(""); grp.forEach((g,k)=>{ if(k===first) h+=pair; if(!inCol.has(k)) h+=gh(g,k); }); return h;
 }
 /* Full name of an input, with its group, for messages and comparisons */
 function inputName(sec,i){ const G=INPUT_GROUPS[sec.id]; let g=""; if(G) for(const x of sec.calc.inputs){ if(G[x.k]) g=G[x.k]; if(x===i) break; } return (g?g+" › ":"")+strip(i.label).trim(); }
@@ -7201,7 +7222,7 @@ function renderSection(sec){
   if(sec.vars) add("variables","Variables",`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${RT(s)}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`);
   if(F.fig) add("diagram","Diagram",F.fig);
   if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}</span><span class="acts"><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
-    <div class="cgrid"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
+    <div class="cgrid${INPUT_COLS[sec.id]?" wide":""}"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
   if(sec.ex) add("example","Worked example",`${sec.calc?`<div class="exnote" id="exnote"></div>`:""}<div class="ex">${sec.ex}</div>${sec.calc?`<div class="exlive" id="exlive"></div>`:""}`);
   if(sec.text) add("explanation","Explanation",sec.text);
   if(sec.html) add("ref","",sec.html);
