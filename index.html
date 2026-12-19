@@ -166,7 +166,9 @@ th{font-weight:600;color:var(--muted);font-size:.8rem;text-transform:uppercase;l
 .row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.6fr);gap:12px;align-items:center;margin:8px 0}
 .row label{font-size:.93rem}
 .row label small{display:block;color:var(--muted);font-size:.78rem;line-height:1.3}
-.inp{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.inp{display:flex;min-width:0;max-width:100%;align-items:center;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.row>*{min-width:0}
+.inp select{text-overflow:ellipsis;white-space:nowrap;overflow:hidden;max-width:100%}
 .inp:focus-within{border-color:var(--accent)}
 .inp input,.inp select{flex:1;min-width:0;border:0;background:transparent;padding:8px 10px;outline:none}
 .inp select{cursor:pointer}
@@ -368,6 +370,8 @@ th{color:var(--text)}
 [data-theme="dark"] .calc-h .btn{border-color:var(--line)}
 .cgrid{display:grid;grid-template-columns:1fr;gap:0 30px;padding:16px 20px 20px}
 .cgrid .row{grid-template-columns:minmax(150px,1fr) minmax(0,1.5fr)}
+@media (max-width:600px){ .cgrid .row:has(select){grid-template-columns:1fr;gap:4px} }
+@media (max-width:860px){ main table{display:block;max-width:100%;overflow-x:auto} .vars .sym,.vars .unit{white-space:normal;min-width:0} }
 .inp{border-radius:0;background:var(--inbg);border-color:#a8a29e}
 [data-theme="dark"] .inp{border-radius:8px;border-color:var(--line)}
 .inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
