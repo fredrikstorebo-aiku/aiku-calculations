@@ -201,7 +201,7 @@ th{font-weight:600;color:var(--muted);font-size:.8rem;text-transform:uppercase;l
 .fig .accf{fill:var(--accent)}
 .fig .mk{fill:currentColor}
 .fig .mka{fill:var(--accent)}
-.fig text{fill:currentColor;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
+.fig text{fill:currentColor;font:14px system-ui,-apple-system,"Segoe UI",sans-serif;paint-order:stroke fill;stroke:var(--panel);stroke-width:3.5px;stroke-linejoin:round}
 .fig text.ts{font-size:12.5px}
 .fig text.tb{font:italic 17px "Cambria Math","Times New Roman",serif}
 .fig text.tm{font:16px "Cambria Math","Times New Roman",serif}
@@ -3382,7 +3382,7 @@ const SECTIONS = [
       const out=[{l:"Basis",v:why},{l:"Selectivity limit I<sub>s</sub>",v:Is===Infinity?"no limit (total)":isNaN(Is)?"not selective at short-circuit level":fmt(Is,"A"),b:1},
         {l:"Result at I<sub>k,max</sub> = "+fmt(v.Ik,"A"),v:tot?"✓ total selectivity":isNaN(Is)?"✗ not selective":`✗ partial selectivity — only up to ${fmt(Is,"A")}`,b:1}];
       if(!tot) out.push({l:"Options",v:v.pair==="bb"?"raise or switch off the upstream instantaneous stage and use a short-time delay, choose a current-limiting downstream device, or use the manufacturer's tested pair":v.pair==="ff"?"increase the upstream fuse size to ≥ 1.6 × the downstream":v.pair==="bt"?"choose an upstream breaker with higher I<sub>cw</sub>":"choose a larger upstream fuse or a more current-limiting downstream breaker"});
-      out.plot={Is:isNaN(Is)?0:Is,Ik:v.Ik};
+      out.plot={Is:isNaN(Is)?0:Is,Ik:v.Ik,pair:v.pair,Iu:v.Iu,Id:v.Id,Ii:v.Ii,tsd:v.tsd};
       return out;
     }
   },
@@ -3498,7 +3498,7 @@ const SECTIONS = [
         {l:"Thermal equivalent I<sub>th</sub> for "+fmt(v.tk,"s"),v:`${fmt(Ith,"A")} (m = ${m.toFixed(3)})`},
         {l:"Short-time withstand check",v:`I<sub>cw</sub> for ${fmt(v.tk,"s")}: ${fmt(Icwk,"A")} vs ${fmt(Ith,"A")}`+(ok[2]?" ✓":" ✗"),b:1},
         {l:"Overall",v:ok.every(Boolean)&&tau<=0.045?"✓ breaker adequate":ok.every(Boolean)?"⚠ adequate except the DC time constant — check with the manufacturer":"✗ breaker not adequate",b:1}];
-      out.plot={rows:[["Peak / making",ip/Icm*100],["Breaking",v.Ik/v.Icu*100],["Thermal",Ith/Icwk*100],["DC %",dc/Math.max(dcStd,1)*100]]};
+      out.plot={rows:[["Peak / making",ip/Icm*100],["Breaking",v.Ik/v.Icu*100],["Thermal",Ith/Icwk*100],["DC time const. / 45 ms",tau/0.045*100]]};
       return out;
     }
   },
@@ -3781,7 +3781,7 @@ const SECTIONS = [
         {l:"Required rated capacity (10 h)",v:`${C.toFixed(1)} Ah`,b:1},{l:"Next standard size",v:std?`${std} Ah`:"> 2000 Ah — parallel strings",b:1},
         {l:"Energy drawn in the duty cycle",v:`${Ah.toFixed(1)} Ah over ${v.M.reduce((s,x)=>s+x,0)} min`},
         {l:"Number of cells",v:`${n} (max. ${fmt(Umax,"V")} / ${v.vb} V)`,b:1},{l:"End-of-discharge voltage per cell",v:`${Ue.toFixed(3)} V`+(v.vb>2?(Ue>=1.75?" ✓ ≥ 1.75 V (curve basis)":" ⚠ below 1.75 V — the K_t basis differs; cells will be discharged deeper"):"")}];
-      out.plot={A:v.A,M:v.M};
+      out.plot={A:v.A,M:v.M,F};
       return out;
     }
   },
@@ -5886,7 +5886,7 @@ Object.assign(FIGS["cable-size"],{fig:FIG(520,200,
   [["Voltage drop","(this calculator)",1],["Current-carrying","capacity + derating",0],["Short-circuit &","fault protection",0]].map(([a,b2,hi],k)=>{const x=20+k*165;
     return `<rect class="w bg${hi?" a":""}" x="${x}" y="24" width="150" height="56" rx="8"/>`+T(x+75,48,a,hi?"ts ta":"ts")+T(x+75,66,b2,"ts m")+AR(x+75,84,260,128,0);}).join("")+
   `<rect class="w a fs" x="140" y="132" width="240" height="44" rx="8"/>`+T(260,159,"Use the largest cross-section","ts ta"),
-  "A cable must satisfy every criterion. This calculator covers voltage drop — check the other two as well.")});
+  "A cable must satisfy every criterion. This page covers voltage drop; Cable Selection checks all four criteria together.")});
 
 /* ---- Live figures ---- */
 FIGS["ohms-law"].dfig=(v,res)=>{const [V,I,R,Pw]=res.map(r=>r.v);
@@ -5910,8 +5910,9 @@ FIGS["conductor-resistance"].dfig=(v,res)=>{
   return FIG(520,215,P("M70 30V180H480","m")+[-20,20,70,120].map(t=>P(`M${X(t)} 180v5`,"m")+T(X(t),198,t+" °C","ts m")).join("")+
     P(`M70 ${Y(R20).toFixed(1)}H${X(20)}V180`,"dash m")+T(76,Y(R20)-6,`R₂₀ = ${fmt(R20,"Ω")}`,"ts m","start")+
     P(`M${X(t0)} ${Y(lo)}L${X(t1)} ${Y(hi)}`,"a thick2")+`<circle class="accf" cx="${X(tc).toFixed(1)}" cy="${Y(R(tc)).toFixed(1)}" r="5"/>`+
-    T(X(tc)+(tc>80?-10:10),Y(R(tc))+(tc>80?-10:18),`${fmt(v.T,"",0)} °C: ${fmt(R(v.T),"Ω")}`,"ts ta",tc>80?"end":"start"),
-    "Resistance rises roughly linearly with temperature.");};
+    T(X(tc)+(tc>80?-10:10),Y(R(tc))+(tc>80?-10:18),`${fmt(v.T,"",0)} °C: ${fmt(R(v.T),"Ω")}`,"ts ta",tc>80?"end":"start")+
+    T(66,24,"resistance R","ts m","start")+T(X(t1),Y(hi)-10,fmt(hi,"Ω"),"ts m","end")+T(X(t0)+6,Y(lo)-8,fmt(lo,"Ω"),"ts m","start"),
+    "Resistance rises roughly linearly with temperature (conductor temperature on the horizontal axis).");};
 
 FIGS["capacitors"].dfig=(v,res)=>BARS([...v.C.slice(0,8).map((c,k)=>[`C${k+1}`,c,"F"]),["Parallel total",res[0].v,"F",1],["Series total",res[1].v,"F",1]],
   "Parallel adds up; series gives less than the smallest capacitor.");
@@ -5935,7 +5936,7 @@ FIGS["reactance"].dfig=(v)=>{
   b+=P(`M${X(v.f).toFixed(1)} 26V186`,"dash a")+T(X(v.f)-4,52,`f = ${fmt(v.f,"Hz")}`,"ts ta","end");
   if(hasL) b+=`<circle class="accf" cx="${X(v.f).toFixed(1)}" cy="${Y(XL(v.f)).toFixed(1)}" r="4.5"/>`;
   if(hasC) b+=`<circle class="dot" cx="${X(v.f).toFixed(1)}" cy="${Y(XC(v.f)).toFixed(1)}" r="4.5"/>`;
-  return FIG(520,215,b,"Logarithmic scales. The dashed blue line is your frequency"+(f0?"; the grey line is the resonant frequency.":"."));};
+  return FIG(520,215,b,"Logarithmic scales. The orange dashed line is your frequency"+(f0?"; the black dashed line is the resonant frequency f₀.":"."));};
 
 FIGS["three-phase"].dfig=(v,res)=>{
   if(!(v.pf>0&&v.pf<=1)) return ""; const cx=140, cy=115, Lp=80, phi=Math.acos(v.pf), I=res[0].v;
@@ -6279,7 +6280,7 @@ FIGS["cable-adiabatic"]={
 
 FIGS["loop-impedance"]={
   fig:FIG(520,215,`<circle class="w" cx="70" cy="80" r="26"/>`+STAR(70,80,16)+T(70,40,"transformer","ts m")+P("M70 106V150")+GND(70,150)+T(84,130,"N–PE","ts m","start")+
-    P("M96 70H420V95")+`<rect class="w bg" x="380" y="95" width="80" height="60" rx="4"/>`+T(468,130,"equipment","ts m","start")+BOLT(420,125)+P("M420 155V185H70V170")+
+    P("M96 70H420V95")+`<rect class="w bg" x="380" y="95" width="80" height="60" rx="4"/>`+T(420,172,"equipment","ts m")+BOLT(420,125)+P("M420 155V185H70V170")+
     AR(180,62,250,62,1)+T(215,54,"R_1 (phase)","ts ta")+AR(250,193,180,193,1)+T(215,208,"R_2 (PE)","ts ta")+T(140,98,"Z_e","ts ta")+T(372,125,"fault to the case","ts","end"),
     "The earth fault current flows out through the phase conductor, through the fault to the case, and back through the protective conductor."),
   dfig(v,res){const p=res.plot; if(!p) return ""; const Lm=Math.max(p.L*1.6,(p.Lmax>0?p.Lmax:0)*1.25,10), X=l=>70+l/Lm*390, zmax=Math.max(p.Ze+p.perm*Lm,p.Zmax)*1.1, Y=z=>190-z/zmax*165;
@@ -6410,7 +6411,7 @@ const CB=(x,y)=>`<rect class="w bg" x="${x-9}" y="${y-9}" width="18" height="18"
 
 FIGS["ct-sizing"]={
   fig:FIG(520,190,P("M30 60H490","bus")+CTS(110,60)+P("M110 69V120H170")+P("M110 120V150H170")+T(140,112,"leads ℓ, A","ts ta")+RLY(205,135,"relay")+P("M170 120H179M170 150H179")+
-    T(110,40,"CT  I_pn / I_sn","ts m")+T(110,170,"R_ct","ts")+T(330,90,"burden: R_b = leads + relay","ts ta","start")+T(330,110,"ALF′ = ALF · (R_ct + R_bn)/(R_ct + R_b)","ts","start")+T(330,130,"low burden → higher ALF′","ts m","start"),
+    T(110,40,"CT  I_pn / I_sn","ts m")+T(110,170,"R_ct","ts")+T(300,90,"burden R_b = leads + relay","ts ta","start")+T(300,110,"ALF′ = ALF·(R_ct+R_bn)/(R_ct+R_b)","ts","start")+T(300,130,"lower burden → higher ALF′","ts m","start"),
     "The CT must drive its secondary current through its own winding, the leads and the relay. The lower that total resistance, the higher the current it reproduces before saturating."),
   dfig(v,res){const p=res.plot; if(!p) return ""; const lm=Math.max(4*p.L,200);
     return XYPLOT({x:[0,lm],y:[0,Math.max(p.alfL(0),p.need)*1.15],xl:"lead length one way (m)",yl:"ALF′",curves:[[p.alfL,"a thick2","ALF′"]],hl:[[p.need,"required"]],pts:[[p.L,p.alf,p.alf.toFixed(1)]]},
@@ -6434,14 +6435,20 @@ FIGS["transformer-differential"]={
 FIGS["motor-protection"]={
   fig:FIG(520,180,P("M40 60H200")+CB(120,60)+CTS(170,60)+P("M200 60H330")+MOT(355,60)+P("M170 69V122")+`<rect class="w bg" x="124" y="122" width="92" height="30" rx="4"/>`+T(170,142,"49 · 46 · 50","ts")+T(120,40,"breaker","ts m")+T(355,105,"I_N, I_LR","ts m")+T(420,140,"thermal model:","ts m","end")+T(420,158,"hot / cold curves","ts m","end"),
     "A motor relay models the motor's heating (49), detects unbalance (46), stalling (51LR) and short circuits (50)."),
-  dfig(v,res){const p=res.plot; if(!p) return ""; return LOGPLOT({x:[p.k*1.02,Math.max(p.klr*2,10)],y:[1,10000],xl:"current I/I_N",yl:"time (s)",curves:[[m=>p.th(m,0),"thick2","cold"],[m=>p.th(m,1),"a thick2","hot"]],pts:[[p.klr,p.ts,""],[p.klr,p.tE,""]]},
+  dfig(v,res){const p=res.plot; if(!p) return ""; return LOGPLOT({x:[1,Math.max(p.klr*2.5,20)],y:[1,10000],xl:"current I/I_N",yl:"time (s)",curves:[[m=>p.th(m,0),"thick2","cold"],[m=>p.th(m,1),"a thick2","hot"]],pts:[[p.klr,p.ts,""],[p.klr,p.tE,""]]},
     `Thermal trip curves (IEC 60255-149). The two dots at I_LR are the starting time (${fmt(p.ts,"s")}) and the safe stall time (${fmt(p.tE,"s")}); the hot curve must pass between them.`);}
 };
 FIGS["selectivity"]={
   fig:FIG(520,190,P("M60 40H460","bus")+P("M160 40V150")+`<rect class="w bg" x="150" y="62" width="20" height="30" rx="3"/>`+T(185,82,"upstream","ts","start")+P("M160 120H330")+`<rect class="w bg" x="320" y="128" width="20" height="30" rx="3"/>`+P("M330 120V128M330 158V176")+T(345,148,"downstream","ts","start")+BOLT(330,182)+
     T(460,90,"only the device nearest","ts m","end")+T(460,106,"the fault should open","ts m","end"),
     "Selectivity: for a fault below the downstream device, only that device opens and the rest of the installation stays supplied."),
-  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["Selectivity limit",p.Is===Infinity?Math.max(p.Ik*2,1):p.Is,"A",true],["Max. fault current",p.Ik,"A",false]],p.Is===Infinity?"Total selectivity — no current limit.":"Selective only while the fault current stays below the selectivity limit.");}
+  dfig(v,res){const p=res.plot; if(!p) return "";
+    const brk=(In,Ii,tsd)=>I=>I<1.05*In?NaN:(I>=Ii?(tsd||0.012):Math.min(5000,100/((I/In)**2-1))), fuse=In=>I=>I<1.25*In?NaN:Math.min(5000,1000*(1.6*In/I)**6);
+    const T={ff:[fuse(p.Iu),fuse(p.Id)],bb:[brk(p.Iu,p.Ii),brk(p.Id,10*p.Id)],bt:[brk(p.Iu,p.Ii||10*p.Iu,p.tsd),brk(p.Id,10*p.Id)],fb:[fuse(p.Iu),brk(p.Id,10*p.Id)]}[p.pair];
+    const vx=[[p.Ik,"I_k,max","dash a"]]; if(p.Is&&p.Is!==Infinity&&p.Is<p.Ik*1.8) vx.push([p.Is,"limit","dash m"]);
+    return LOGPLOT({x:[p.Id*0.8,Math.max(p.Ik*3,p.Iu*20)],y:[0.005,5000],xl:"current",yl:"time (s)",xu:"A",yu:"s",curves:[[T[1],"thick2","downstream"],[T[0],"a thick2","upstream"]],vx},
+      "Schematic time–current curves of the pair (shapes illustrative — use the manufacturers' curves). Selectivity requires the upstream curve to stay above the downstream one up to I_k,max.")
+     +BARS([["Selectivity limit",p.Is===Infinity?Math.max(p.Ik*2,1):p.Is,"A",true],["Max. fault current",p.Ik,"A",false]],p.Is===Infinity?"Total selectivity — no current limit.":"Selective only while the fault current stays below the selectivity limit.");}
 };
 FIGS["sc-unbalanced"]={
   fig:FIG(520,200,["positive Z₁","negative Z₂","zero Z₀"].map((t,k)=>`<rect class="w bg" x="${60+k*140}" y="70" width="100" height="40" rx="4"/>`+T(110+k*140,95,t,"ts")).join("")+P("M160 90H200M300 90H340")+P("M60 90H40V150H460V90H440")+BOLT(250,160)+
@@ -6453,7 +6460,7 @@ FIGS["breaker-rating"]={
   fig:FIG(520,190,(()=>{let d=""; for(let i=0;i<=240;i++){const t=i/240*0.1, y=Math.sin(2*Math.PI*50*t-Math.PI/2)+Math.exp(-t/0.045); d+=(i?"L":"M")+(60+i*1.7).toFixed(1)+" "+(110-y*42).toFixed(1);} return P(d,"a thick2");})()+P("M60 110H470","m")+P("M60 30V180","m")+
     P("M145 30V180","dash")+T(150,40,"contact separation","ts ta","start")+T(64,28,"i_p","ts","start")+T(470,150,"time","ts m","end")+T(300,170,"AC component + decaying DC component","ts m"),
     "An asymmetrical fault current: the first peak sets the making duty, the current at contact separation (with its remaining DC component) the breaking duty."),
-  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map(r=>[r[0],r[1],"%",r[1]>100]),"Utilisation of the breaker ratings in % (above 100 % = not adequate; DC: relative to the standard 45 ms time constant).");}
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map(r=>[r[0],r[1],"%",r[1]>100]),"Utilisation of the breaker ratings in % — above 100 % the breaker is not adequate. The last bar compares the DC time constant with the 45 ms of the standard.");}
 };
 FIGS["cable-selection"]={
   fig:FIG(520,180,["current capacity","voltage drop","short circuit","disconnection"].map((t,k)=>`<rect class="w bg" x="${30+k*120}" y="50" width="104" height="40" rx="4"/>`+T(82+k*120,75,t,"ts")).join("")+
@@ -6479,7 +6486,7 @@ FIGS["transformer-inrush"]={
 FIGS["transformer-parallel"]={
   fig:FIG(520,190,P("M40 40H480","bus")+P("M40 160H480","bus")+[180,340].map((x,k)=>P(`M${x} 40V64M${x} 116V160`)+`<circle class="w" cx="${x}" cy="76" r="14"/><circle class="w" cx="${x}" cy="102" r="14"/>`+T(x+22,95,k?"T2: S_r2, u_k2":"T1: S_r1, u_k1","ts","start")).join("")+T(260,184,"load S_load shared in inverse proportion to u_k","ts m"),
     "Two transformers on common busbars: the one with the lower per-unit impedance takes the larger share of the load."),
-  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map(r=>[r[0],r[1],"%",r[1]>100]),"Loading of each transformer in % of its rating.");}
+  dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([...p.rows.map(r=>[r[0],r[1],"%",r[1]>100]),["Rating",100,"%",false]],"Loading of each transformer in % of its own rating; above the rating bar (100 %) a unit is overloaded and highlighted.");}
 };
 FIGS["transformer-harmonic-derating"]={
   fig:FIG(520,180,`<circle class="w" cx="120" cy="90" r="30"/><circle class="w" cx="160" cy="90" r="30"/>`+P("M40 90H90M190 90H280")+CONV(310,90,"~","=")+P("M338 90H400")+MOT(425,90)+T(140,150,"transformer","ts m")+T(310,150,"drive","ts m")+T(140,40,"I_h · h² → eddy losses","ts ta"),
@@ -6491,7 +6498,9 @@ FIGS["battery-sizing"]={
     "A station battery floats on the charger and supplies the DC loads through their duty cycle when the charger fails."),
   dfig(v,res){const p=res.plot; if(!p) return ""; const T=p.M.reduce((s,x)=>s+x,0), st=[0]; p.M.forEach(m=>st.push(st[st.length-1]+m));
     const cur=t=>{ for(let i=0;i<p.M.length;i++) if(t>=st[i]&&t<st[i+1]) return p.A[i]; return p.A[p.A.length-1]; };
-    return XYPLOT({x:[0,T],y:[0,Math.max(...p.A)*1.25],xl:"time (min)",yl:"current (A)",curves:[[cur,"a thick2"]]},"Load duty cycle (current against time).");}
+    const fm=Math.max(...p.F);
+    return XYPLOT({x:[0,T],y:[0,Math.max(...p.A)*1.25],xl:"time (min)",yl:"current (A)",curves:[[cur,"a thick2"]],vl:st.slice(1,-1).map((t,k)=>[t,"P"+(k+2)])},"Load duty cycle (current against time); P2, P3 … mark the start of each period.")
+      +BARS(p.F.map((f,k)=>[`Section ${k+1}`,f,"Ah",f===fm]),"Capacity each IEEE 485 section needs (before the correction factors); the largest governs.");}
 };
 FIGS["capacitor-switching"]={
   fig:FIG(520,190,P("M40 40H480","bus")+[200,340].map((x,k)=>P(`M${x} 40V70`)+CB(x,82)+P(`M${x} 91V120M${x-14} 120H${x+14}M${x-14} 128H${x+14}M${x} 128V150`)+T(k?x+22:x-22,124,k?"switched bank C₂":"energised bank C₁","ts",k?"start":"end")).join("")+AR(215,60,325,60)+T(270,54,"L_b","ts ta"),
@@ -6562,10 +6571,12 @@ function XYPLOT(o,cap){
   let b=P("M70 22V190H460","m")+T(66,14,o.yl,"ts m","start")+T(460,224,o.xl,"ts m","end");
   const sx=NICE((x1-x0)/5); for(let x=Math.ceil(x0/sx)*sx;x<=x1+1e-9;x+=sx) b+=P(`M${X(x).toFixed(1)} 190v5`,"m")+T(X(x).toFixed(1),206,(o.xf||(z=>fmt(z,"",0)))(x),"ts m");
   const sy=NICE((y1-y0)/4); for(let y=Math.ceil(y0/sy)*sy;y<=y1+1e-9;y+=sy) b+=T(64,Y(y)+4,(o.yf||(z=>fmt(z,"",0)))(y),"ts m","end");
-  (o.hl||[]).forEach(([y,l])=>{b+=P(`M70 ${Y(y).toFixed(1)}H460`,"dash")+T(456,Y(y)-5,l,"ts","end");});
-  (o.vl||[]).forEach(([x,l])=>{b+=P(`M${X(x).toFixed(1)} 22V190`,"dash m")+T(X(x)+4,34,l,"ts","start");});
+  let lab=""; (o.hl||[]).forEach(([y,l])=>{b+=P(`M70 ${Y(y).toFixed(1)}H460`,"dash"); lab+=T(456,Y(y)-5,l,"ts","end");});
+  (o.vl||[]).forEach(([x,l])=>{b+=P(`M${X(x).toFixed(1)} 22V190`,"dash m"); lab+=T(X(x)+4,34,l,"ts","start");});
   o.curves.forEach(([fn,c])=>{let d="",pen=false; for(let i=0;i<=200;i++){const x=x0+(x1-x0)*i/200, y=fn(x); if(isFinite(y)&&y>=y0-1e-9&&y<=y1+1e-9){d+=(pen?"L":"M")+X(x).toFixed(1)+" "+Y(y).toFixed(1);pen=true;} else pen=false;} b+=P(d,c);});
-  (o.pts||[]).forEach(([x,y,l])=>{const r=X(x)>360; b+=`<circle class="accf" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="5"/>`+T(X(x)+(r?-10:8),Y(y)+(r?-10:18),l,"ts ta",r?"end":"start");});
+  b+=lab;
+  const PT=[]; (o.pts||[]).forEach(([x,y,l])=>{ const q=PT.find(z=>Math.abs(X(z.x)-X(x))<4&&Math.abs(Y(z.y)-Y(y))<4); if(q){ if(l) q.l=q.l?q.l+", "+l:l; } else PT.push({x,y,l}); });
+  PT.forEach(({x,y,l})=>{const px=X(x), py=Y(y), r=px>360, up=py>150; b+=`<circle class="accf" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5"/>`; if(l) b+=T(px+(r?-10:9),py+(up?-10:18),l,"ts ta",r?"end":"start");});
   const leg=o.curves.filter(c=>c[2]); if(leg.length) b+=LEG(80,244,leg.map(c=>[c[1],c[2]]),leg.length>2?135:190);
   return FIG(520,leg.length?256:230,b,cap);
 }
@@ -6642,7 +6653,7 @@ FIGS["motor-equivalent-circuit"]={
   dfig(v,res){const p=res.plot; if(!p) return ""; const ns=p.ns, Tpu=n=>p.st(Math.max(1e-6,1-n/ns)).Te/p.TN, Ipu=n=>p.st(Math.max(1e-6,1-n/ns)).I/p.IN, Lpu=n=>p.TL(n)/p.TN;
     const ymax=Math.max(Ipu(0),p.Tmax/p.TN)*1.1, curves=[[Tpu,"a thick2","torque T_e / T_N"],[Ipu,"thick2","current I_s / I_N"]]; if(p.load!=="none") curves.push([Lpu,"dash","load torque"]);
     const pts=[[ns*(1-p.sTm),p.Tmax/p.TN,`T_max ${fmt(p.Tmax/p.TN,"",false)} pu`]]; if(isFinite(p.nOp)&&p.load!=="none") pts.push([p.nOp,Tpu(p.nOp),"operating point"]);
-    return XYPLOT({x:[0,ns],y:[0,ymax],xl:"speed (rpm)",yl:"per unit",yf:z=>z.toFixed(1),curves,vl:[[p.nN,"datasheet n_N"]],pts},"Torque and current against speed from the equivalent circuit, in per unit of the datasheet values. The vertical line marks the datasheet rated speed.");}
+    return XYPLOT({x:[0,ns],y:[0,ymax],xl:"speed (rpm)",yl:"per unit",yf:z=>z.toFixed(1),curves,vl:[[p.nN,"n_N"]],pts},"Torque and current against speed from the equivalent circuit, in per unit of the datasheet values. The vertical line marks the datasheet rated speed.");}
 };
 
 FIGS["transformer-2w"]={
@@ -6695,7 +6706,7 @@ FIGS["generator-droop"]={
     T(150,44,"flatter droop","ts ta","start")+T(118,88,"steeper droop","ts","start")+T(76,36,"f₀","ts m","start"),
     "Each generator follows its droop line; in parallel they settle at one frequency, and each takes the load where its line crosses it."),
   dfig(v,res){const p=res.plot; if(!p) return ""; const fmax=Math.max(...p.G.map(g=>g.f0)), fmin=Math.min(p.f,...p.G.map(g=>g.f0-g.d*p.fN))-0.3;
-    const curves=p.G.map((g,i)=>[x=>g.f0-g.d*p.fN*x/100,i===0?"a thick2":i===1?"thick2":"dash",`${g.n} (${fmt(g.Pr,"W")})`]);
+    const curves=p.G.map((g,i)=>[x=>g.f0-g.d*p.fN*x/100,i===0?"a thick2":i===1?"dash thick2":"thin",`${g.n} (${fmt(g.Pr,"W")})`]);
     return XYPLOT({x:[0,110],y:[fmin,fmax+0.2],xl:"load (% of own rating)",yl:`frequency (Hz) — common f = ${p.f.toFixed(2)} Hz`,yf:z=>z.toFixed(1),curves,hl:[[p.f,""]],pts:p.G.map(g=>[g.P/g.Pr*100,p.f,g.n])},
       "Droop line of each generator against its own loading; the common frequency line shows where each one operates.");}
 };
@@ -6716,7 +6727,7 @@ FIGS["generator-stability"]={
 FIGS["vd-short-cable"]={
   fig:(()=>{const O=[80,150], Ur=[300,150], a=-28*Math.PI/180, ca=Math.cos(a), sa=Math.sin(a);
     const IR=[Ur[0]+70*ca, Ur[1]-70*sa], b=a+Math.PI/2, US=[IR[0]+100*Math.cos(b), IR[1]-100*Math.sin(b)];
-    return FIG(520,240,T(20,24,"Phasor diagram per phase (lagging load)","ts m","start")+
+    return FIG(520,256,T(20,24,"Phasor diagram per phase (lagging load)","ts m","start")+
       AR(O[0],O[1],Ur[0],Ur[1],0)+T(Ur[0]-6,Ur[1]+20,"U_r","tb","end")+
       AR(Ur[0],Ur[1],IR[0],IR[1],1)+T((Ur[0]+IR[0])/2-2,(Ur[1]+IR[1])/2+20,"I·R","ts ta","middle")+
       AR(IR[0],IR[1],US[0],US[1],1)+T((IR[0]+US[0])/2+8,(IR[1]+US[1])/2+4,"jI·X","ts ta","start")+
@@ -6724,7 +6735,7 @@ FIGS["vd-short-cable"]={
       P(`M${Ur[0]} ${Ur[1]}H${US[0]+16}`,"dash m")+P(`M${US[0]} ${US[1]}V${Ur[1]}`,"dash m")+T((Ur[0]+US[0])/2,Ur[1]-6,"a","ts")+T(US[0]+8,(US[1]+Ur[1])/2,"b","ts","start")+
       AR(O[0],O[1],O[0]+120*ca,O[1]-120*sa,0)+T(O[0]+128*ca,O[1]-128*sa+6,"I","ts","start")+
       `<path class="w thin" d="M${O[0]+50} ${O[1]}A50 50 0 0 1 ${O[0]+50*ca} ${O[1]-50*sa}"/>`+T(O[0]+58,O[1]+18,"φ","ts","start")+
-      T(420,40,"U_s² = (U_r + a)² + b²","tm","start")+T(420,62,"approx.: ΔU ≈ a","ts m","start")+T(420,80,"(I·R ∥ I,  jI·X ⟂ I)","ts m","start"),
+      T(330,206,"U_s² = (U_r + a)² + b²","tm","start")+T(330,226,"approx.: ΔU ≈ a","ts m","start")+T(330,244,"(I·R ∥ I,  jI·X ⟂ I)","ts m","start"),
       "The sending voltage is the load voltage plus I·R (in line with the current) and jI·X (at right angles to it). The approximate formula keeps only the in-phase part a.");})(),
   dfig(v,res){const p=res.plot; if(!p) return ""; return BARS([["Sending end",p.U,"V"],["Load (exact)",p.Ur,"V",1],[`Minimum (−${p.lim} %)`,p.U*(1-p.lim/100),"V"]],`Voltage at the load compared with the permitted minimum. Maximum length for ${p.lim} %: ${fmt(p.Lmax,"m",false)}.`);}
 };
@@ -6843,7 +6854,7 @@ FIGS["lf-two-bus"]={
     b+=P(curve(up,0,p.Pmax*0.99999,X,Y,300),"a thick2")+P(curve(lo,p.Pmax*0.02,p.Pmax*0.99999,X,Y,300),"dash");
     const um=up(p.Pmax*0.99999); b+=`<circle class="dot" cx="${X(p.Pmax).toFixed(1)}" cy="${Y(um).toFixed(1)}" r="4.5"/>`+T(X(p.Pmax)-6,Y(um)-10,`P_max = ${fmt(p.Pmax,"W")}`,"ts","end");
     if(p.P<=p.Pmax) b+=`<circle class="accf" cx="${X(p.P).toFixed(1)}" cy="${Y(p.U2/p.U1).toFixed(1)}" r="5"/>`+T(X(p.P)+6,Y(p.U2/p.U1)+30,`operating point ${fmt(p.U2/p.U1*100,"%",0)}`,"ts ta","start");
-    return FIG(520,215,b+LEG(90,212,[["a thick2","stable branch"],["dash","unstable branch"]],170).replace(/ 212/g," 212"),"PV (nose) curve at constant power factor: the voltage falls faster and faster until the maximum transferable power.");}
+    return FIG(520,232,b+LEG(90,222,[["a thick2","stable branch"],["dash","unstable branch"]],170),"PV (nose) curve at constant power factor: the voltage falls faster and faster until the maximum transferable power.");}
 };
 
 FIGS["lf-radial"]={
@@ -6859,7 +6870,7 @@ FIGS["lf-radial"]={
     cum.forEach((d,k)=>{b+=`<circle class="${k?"accf":"dot"}" cx="${X(d).toFixed(1)}" cy="${Y(u[k]).toFixed(1)}" r="4.5"/>`+P(`M${X(d).toFixed(1)} 190v5`,"m")+T(X(d),206,Math.round(d),"ts m");
       if(k) b+=T(X(d),Y(u[k])-10,fmt(u[k]*100,"",0),"ts ta");
       if(k) b+=T((X(cum[k-1])+X(d))/2,Y((u[k-1]+u[k])/2)+22,fmt(p.J[k-1],"A"),"ts m");});
-    return FIG(520,232,b,"Voltage along the feeder (%, blue) and the current in each segment (grey).");}
+    return FIG(520,232,b,"Voltage along the feeder in % (orange) and the current in each segment (grey).");}
 };
 
 FIGS["lf-tap"]={
