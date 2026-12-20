@@ -127,6 +127,12 @@ nav .items .subh:first-child{margin-top:2px}
 .wsnote{display:block;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--panel);color:var(--text)}
 .wsnote:hover{text-decoration:none;border-color:var(--accent)}
 .wsnote small{display:block;color:var(--muted);font-size:.78rem;margin:1px 0 6px}.wsnote span{display:block;white-space:pre-line;font-size:.9rem;color:var(--muted)}
+.wsbadge{display:inline-flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;font-size:.8rem;color:var(--muted);text-decoration:none;white-space:nowrap;overflow:hidden}
+.wsbadge:hover{border-color:var(--accent);text-decoration:none}
+.wsbadge span{padding:7px 9px;border-left:1px solid var(--line)}.wsbadge span:first-child{border-left:0}
+.wsbadge .wr{font-weight:700;color:var(--text)}.wsbadge .on{color:var(--accent);font-weight:600}.wsbadge i{font-style:normal}
+@media (max-width:900px){.wsbadge i{display:none}}
+@media (max-width:560px){.wsbadge span:not(.wr){display:none}}
 .hdr-about{text-decoration:none;color:var(--text)}.hdr-about:hover{text-decoration:none}
 @media (max-width:560px){.hdr-about{display:none}}
 nav .tools button{border:0;background:none;padding:0;color:var(--muted);cursor:pointer}
@@ -724,6 +730,7 @@ nav a.isfav::after{content:" ★";color:var(--accent);font-size:.8em}
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Search formulas… (e.g. voltage drop)" autocomplete="off">
   </div>
+  <a class="wsbadge" id="wsBadge" href="#workspace" title="My workspace"></a>
   <a class="btn hdr-about" href="#about" title="About this site">About</a>
   <button class="btn" id="setBtn" aria-label="Customize"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="bt"> Customize</span></button>
 </header>
@@ -9605,7 +9612,13 @@ function renderNav(){
   h+=row("report",cur==="report","Study report","Study report",nRep);
   h+=row("workspace?to=notes",cur==="workspace"&&wsTo==="notes","My notes","My notes",nNotes);
   navEl.innerHTML=h;
+  updBadge(nSys,nRep);
 }
+/* Header badge: active rule set, whether system data is in use, and study-report count */
+function updBadge(nSys,nRep){ const b=document.getElementById("wsBadge"); if(!b) return; const r=RULESETS[S.rules]||RULESETS.gen, sysUse=S.sysOn&&nSys>0;
+  b.innerHTML=`<span class="wr">${esc(r.short)}</span><span class="${sysUse?"on":""}" title="${sysUse?`System data in use (${nSys} values)`:"System data not in use"}">⚙︎<i>${sysUse?" System":""}</i></span><span class="${nRep?"on":""}" title="${nRep} result${nRep===1?"":"s"} in the study report">▤ ${nRep}</span>`;
+  b.title=`My workspace — rule set: ${r.name}; system data ${sysUse?"in use":"not in use"}; study report: ${nRep} result${nRep===1?"":"s"}`;
+  b.setAttribute("aria-label",b.title); }
 navEl.addEventListener("click",e=>{
   const b=e.target.closest("button"); if(!b) return;
   if(b.dataset.g!=null){ NAV_OPEN[b.dataset.g]=!b.closest(".grp").classList.contains("open"); }
