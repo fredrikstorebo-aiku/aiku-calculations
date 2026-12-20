@@ -573,6 +573,7 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .rel-chips{display:flex;flex-wrap:wrap;gap:6px 6px;align-items:center;margin:-4px 0 18px;font-size:.82rem}.rel-chips span{color:var(--muted);margin-right:2px}.rel-chips a{border:1px solid var(--line);border-radius:999px;padding:3px 10px;text-decoration:none;color:var(--text);background:var(--panel);line-height:1.3}.rel-chips a:hover{border-color:var(--accent);color:var(--accent)}
 .rel-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.rel-list li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}.rel-list a{text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}.rel-list .rel-cat{order:-1}.rel-list a:hover b{color:var(--accent)}.rel-list .rel-cat{font-size:.72rem;color:var(--muted);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}.rel-list small{display:block;color:var(--muted);margin-top:4px;line-height:1.4;font-size:.82rem}
 @media print{.rel-chips{display:none}}
+.sed{font:600 .72rem/1 var(--mono,monospace);padding:3px 6px;border-radius:4px;background:var(--soft,#f2f2f2);color:var(--muted,#666);margin-left:8px}.sedition{margin:2px 0 8px;font-size:.88rem;color:var(--muted,#555)}td.code .edn{display:block;font-size:.74rem;font-weight:500;line-height:1.35;color:var(--muted,#666);margin-top:3px}
 .extlink{font-size:.78rem;white-space:nowrap;margin-left:6px}.sext{margin:8px 0 0}.sext .extlink{margin:0;font-size:.85rem}table.stds .code .extlink{display:inline-block;margin-left:4px}
 .litlink{font-size:.78rem;white-space:nowrap;margin-left:4px}.litref{margin:6px 0 4px;line-height:1.5}.litused ul{margin:6px 0 0;padding-left:1.1em}.litused li{margin:2px 0;font-size:.88rem}.litused li span{color:var(--muted)}.litused a{display:inline;margin:0;padding:0;border:0;background:none}
 .favbtn{font:inherit;font-size:.62em;line-height:1;vertical-align:.18em;margin-left:.2em;padding:.12em .22em;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:4px}.favbtn:hover{color:var(--accent)}.favbtn.on{color:var(--accent)}
@@ -9420,8 +9421,8 @@ function renderSection(sec){
   if(sec.text) add("explanation","Explanation",sec.text);
   const RL=relatedOf(sec); if(RL.length) add("related","Related calculations",`<ul class="rel-list">${RL.map(x=>`<li><a href="#${x.id}"><b>${x.t}</b><span class="rel-cat">${esc(x.g)}</span></a><small>${firstSentence(x.intro)}</small></li>`).join("")}</ul>`);
   if(sec.html) add("ref","",sec.html);
-  if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}${stdTargets(c).filter(k=>STD_BY_CODE[k]).map(k=>stdExt(k,"↗")).join("")}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
-  if(CLASS_MAP[sec.id]) add("classrules","Class rules",`<table class="stds">${[...CLASS_MAP[sec.id]].sort((a,b)=>(a[0].startsWith("IACS")?0:1)-(b[0].startsWith("IACS")?0:1)).map(([c,n])=>{const e=CLASS_INFO.find(x=>x[0]===c);return `<tr><td class="code"><a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${esc(c)}</a>${clsExt(c,"↗")}</td><td>${e?esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")):""}<small>${n}</small></td></tr>`}).join("")}${clsHasMain(sec.id)?`<tr><td class="code">${CLS_OTHERS.map(([c,b])=>`<a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${b}</a>${clsExt(c,"↗")}`).join(" · ")}</td><td>Same topic in the Lloyd’s Register, Bureau Veritas and ClassNK rules<small>LR Pt 6 Ch 2 · BV NR467 Pt C Ch 2 · ClassNK Part H</small></td></tr>`:""}</table><p class="small">For ships and offshore units. IACS unified requirements apply under every IACS member society. Click a rule for a summary in the <a href="#class-rules">Class Rules library</a>; ↗ opens it at the society's website. Always use the edition that applies to the vessel.</p>`);
+  if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}${stdTargets(c).filter(k=>STD_BY_CODE[k]).map(k=>stdExt(k,"↗")).join("")}${(()=>{const e=stdTargets(c).map(edOf).filter(Boolean);return e.length?`<span class="edn">Ed. ${esc(e.join(" / "))}</span>`:""})()}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
+  if(CLASS_MAP[sec.id]) add("classrules","Class rules",`<table class="stds">${[...CLASS_MAP[sec.id]].sort((a,b)=>(a[0].startsWith("IACS")?0:1)-(b[0].startsWith("IACS")?0:1)).map(([c,n])=>{const e=CLASS_INFO.find(x=>x[0]===c);return `<tr><td class="code"><a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${esc(c)}</a>${clsExt(c,"↗")}${edOf(c)?`<span class="edn">${esc(edOf(c))}</span>`:""}</td><td>${e?esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")):""}<small>${n}</small></td></tr>`}).join("")}${clsHasMain(sec.id)?`<tr><td class="code">${CLS_OTHERS.map(([c,b])=>`<a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${b}</a>${clsExt(c,"↗")}`).join(" · ")}</td><td>Same topic in the Lloyd’s Register, Bureau Veritas and ClassNK rules<small>LR Pt 6 Ch 2 · BV NR467 Pt C Ch 2 · ClassNK Part H</small></td></tr>`:""}</table><p class="small">For ships and offshore units. IACS unified requirements apply under every IACS member society. Click a rule for a summary in the <a href="#class-rules">Class Rules library</a>; ↗ opens it at the society's website. Always use the edition that applies to the vessel.</p>`);
   if(LIT[sec.id]) add("literature","Relevant literature",`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]} <a class="litlink" href="#lit-${k}" title="Open in the Literature Library">Library ›</a>${litExt(k)}${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. See all of them in the <a href="#literature">Literature Library</a>. Editions change; use the latest available.</p>`);
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
@@ -9650,11 +9651,59 @@ const CLS_SITE={DNV:["dnv.com","DNV"],ABS:["eagle.org","ABS"],LR:["lr.org","Lloy
 function clsExt(code,label){const b=(CLASS_INFO.find(e=>e[0]===code)||[])[1]; if(!b) return ""; const st=CLS_SITE[b];
   return `<a class="extlink" href="${ddgLucky("site:"+st[0]+" "+(b==="DNV"?code:b==="ABS"?"ABS "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/ – .*/,""):b==="IACS"?code+" "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/^.*? – /,""):(CLASS_INFO.find(e=>e[0]===code)[2])))}" target="_blank" rel="noopener" title="Find ${esc(code)} on the ${st[1]} website (free download)">${label==="↗"?"↗":(label||st[1])+" ↗"}</a>`;}
 
+/* ---- Edition referenced for each standard and class rule (checked Dec 2026) ---- */
+const STD_ED={
+"ISO 80000-1":"2022","IEC 60050-131":"2002 + amendments","IEC 60027-1":"1992 + A1:1997, A2:2005","IEC 80000-6":"2022","IEEE 260.1":"2004",
+"IEC 60617":"Online database (continuously updated)","IEEE 315":"1975 (R1993)","IEC 60038":"2009 + A1:2021","IEC 60028":"1925","IEC 60062":"2016 + A1:2019",
+"IEC 60063":"2015","IEC 60115-1":"2020","IEC 60384-1":"2021","IEEE 1459":"2010","IEC 60364-1":"2005","IEC 60364-4-41":"2005 + A1:2017",
+"IEC 60364-4-43":"2023","IEC 60364-5-52":"2009","IEC 60364-5-54":"2011","IEC 60364-6":"2016","IEC 60364-7-712":"2017","IEC 60364-7-722":"2018",
+"IEC 61439-1":"2020","IEC TR 61641":"2014","IEC 60228":"2023","IEC 60287":"Series; Part 1-1:2023","IEC 60724":"2000","IEC 60949":"1988 + A1:2008",
+"IEEE 835":"1994","IEC TR 61597":"1995","IEC 60898-1":"2015 + A1:2019","IEC 60269-1":"2024","IEC 61008-1":"2024","IEC 61009-1":"2024",
+"IEC 60947-2":"2024","IEC 60947-4-1":"2023","IEC 60947-4-2":"2020 + A1:2024","IEC 61869-2":"2012","IEC 60255-151":"2009","IEC 60255-149":"2013",
+"IEEE C37.112":"2018","IEEE 242":"2001 (Buff Book)","IEC 62271-100":"2021","IEC 62271-202":"2022","IEC 62271-200":"2021","IEEE C37.20.7":"2017",
+"IEC 60909-0":"2016","IEC TR 60909-1":"2002","IEC TR 60909-2":"2008","IEC 60909-3":"2009","IEC TR 60909-4":"2021","IEC 61363-1":"1998",
+"IEC 61660-1":"1997","IEC 61660-2":"1997","IEC 60865-1":"2011","IEC TR 60865-2":"2015","IEEE 551":"2006 (Violet Book)","IEEE 3002.3":"2018",
+"IEEE C37.010":"2016","IEEE 1584":"2018","IEEE 1584.1":"2022","NFPA 70E":"2024","CSA Z462":"2024","IEC 61482-1-1":"2019","IEC 61482-1-2":"2014",
+"IEC 61482-2":"2018","IEC/TS 60479-1":"2005 + A1:2016","IEC 60071-1":"2019","IEEE 519":"2022","IEEE 3002.8":"2018","IEEE 1531":"2020",
+"IEC 61642":"1997","IEC TR 61000-3-6":"2008","IEC 61000-2-2":"2002 + A1:2017, A2:2018","IEC 61000-2-4":"2024","IEC 61000-3-2":"2018 + A1:2020, A2:2024",
+"IEC 61000-3-12":"2011 + A1:2021","IEC 61000-3-3":"2013 + A1:2017, A2:2021","IEC 61000-3-11":"2017","IEC 61000-4-7":"2002 + A1:2008","IEC 61000-4-15":"2010",
+"IEC 61000-4-30":"2015 + A1:2021","IEC TR 61000-3-7":"2008","IEEE 1453":"2015","IEEE 1159":"2019","EN 50160":"2022","IEEE 80":"2013","IEEE 81":"2012",
+"EN 50522":"2022","IEC 61936-1":"2021","IEEE 142":"2007 (Green Book)","IEEE 3003.1":"2019","IEEE C62.92":"Series; Part 1:2016","IEEE C57.32":"2015",
+"IEC 61557-8":"2014","IEC 61557-3":"2019","IEC 60034-1":"2022","IEC 60034-12":"2024","IEC 60034-28":"2012","IEC 60034-2-1":"2024","IEEE 112":"2017",
+"IEC 60034-30-1":"2025","IEC 60034-4-1":"2018","NEMA MG 1":"2021","IEEE C50.13":"2014","IEEE 421.5":"2016","IEEE 421.2":"2014","IEC 60034-16-1":"2011",
+"IEEE 1207":"2011","IEC 61362":"2012","IEEE 421.4":"2014","IEEE 1110":"2019","IEEE C37.101":"2006","IEEE C37.117":"2007","IEEE C37.106":"2003",
+"IEC 60255-181":"2019","IEEE C50.12":"2005","IEEE 67":"2005","IEEE C37.102":"2023","ISO 8528-3":"2020","IEEE 620":"1996","IEEE 3002.7":"2018",
+"IEC 61800-2":"2021","IEC 61800-9-2":"2023","ISO 8528-5":"2022","NFPA 110":"2025","IEEE 446":"1995 (Orange Book)","IEC 60076-1":"2011",
+"IEC 60076-2":"2011","IEC 60076-5":"2006","IEC 60076-6":"2007","IEC 60076-7":"2018","IEC 60076-8":"1997","IEC 60076-11":"2018","IEC 60214-1":"2014",
+"IEEE C57.12.00":"2021","IEEE C57.12.90":"2021","IEEE C57.12.01":"2020","IEEE C57.91":"2011","IEEE C57.110":"2018","IEEE C57.131":"2012",
+"EU 548/2014":"2014, amended by (EU) 2019/1783","IEC 60146-1-1":"2009","IEC 60831":"Parts 1 and 2:2014","IEC 60831-1":"2014","IEC 60871-1":"2014",
+"IEC 61921":"2017","IEEE 18":"2012","IEEE 1036":"2020","IEEE 485":"2020","IEEE 1115":"2014","IEEE 946":"2020","IEC 60896-21/-22":"2004",
+"IEC 61427-1":"2013","IEC 62619":"2022","IEC 62548-1":"2023","IEC 61215":"Series 2021","IEC 61730":"Parts 1 and 2:2023","IEC 62109":"Part 1:2010, Part 2:2011",
+"IEEE 1547":"2018 + 1547a:2020","IEC 61851-1":"2017","IEC 62196":"Series; Part 1:2022","IEC 62955":"2018","IEC 63110":"Part 1:2022","IEEE 141":"1993 (Red Book)",
+"ISO 13628-5":"2009","IEC 60502-2":"2014","IEC 61800-3":"2022","IEC 61800-4":"2002","IEC 61800-5-1":"2022","IEC 60146-2":"1999","IEC TS 60034-17":"2006",
+"IEEE 1566":"2015","IEC 61869-100":"2017","IEEE C57.13":"2016","IEEE C37.110":"2007","IEC 60255-187-1":"2021","IEEE C37.91":"2021","IEEE C37.96":"2012",
+"IEC 60269-2":"2013 + A1:2016, A2:2024","UL 1561":"5th edition (2011)","IEC 60896-21":"2004","IEEE C37.012":"2014","IEC 61000-4-34":"2005 + A1:2009",
+"IEC 61000-4-11":"2020","SEMI F47":"F47-0706","IEC 61000-2-8":"2002","IEEE 1346":"1998","IEC 60076-16":"2018","IEC 60034-25":"2014","IEEE 3002.2":"2018",
+"IEEE 399":"1997 (Brown Book)","ISO 50001":"2018","EU 2019/1781":"2019, amended by (EU) 2021/341","IEC 62052-11":"2020","IEC 62053-21":"2020",
+"IEC 60092-101":"2018","IEC 60092-202":"2016","IEC 61892-2":"2019","IEEE 45.1":"2017","IEEE 605":"2008"
+};
+const CLS_ED={
+"IACS UR E5":"Rev.1 Sep 2005","IACS UR E11":"Rev.4 Feb 2021","IACS UR E13":"Latest revision – see IACS list","IACS UR E21":"Corr.1 Jun 2022","IACS UR E24":"Rev.1 Dec 2018",
+"DNV-RU-SHIP Pt.4 Ch.8":"July 2026 rule set (in force 1 Jan 2027)","DNV-RU-SHIP Pt.4 Ch.9":"July 2026 rule set (in force 1 Jan 2027)",
+"DNV-RU-SHIP Pt.6 Ch.2":"July 2026 rule set (in force 1 Jan 2027)","DNV-RU-SHIP Pt.6 Ch.3":"July 2026 rule set (in force 1 Jan 2027)",
+"DNV-OS-D201":"July 2026 rule set (in force 1 Jan 2027)","DNV-OS-D202":"July 2026 rule set (in force 1 Jan 2027)",
+"ABS MVR Pt.4 Ch.8":"January 2026","ABS MOU Pt.4 Ch.3":"Revised annually (January)","ABS 150":"May 2006","ABS 275":"December 2025","ABS 293":"July 2022",
+"ABS 319":"April 2024","ABS 191":"February 2024","LR Ships Pt 6 Ch 2":"Revised annually – see lr.org","BV NR467 Pt C Ch 2":"July 2026 (in force 1 Jul 2026)",
+"ClassNK Part H":"Revised annually – see classnk.or.jp"
+};
+const edOf=c=>STD_ED[c]||CLS_ED[c]||"";
+const edShort=c=>{const m=/\b(19|20)\d{2}\b/.exec(edOf(c)); return m?m[0]:"";};
+
 function stdCard(e){
   const [code,body,title,topic,scope,keys,note]=e, used=[...(STD_USED[code]||[])].map(id=>SECTIONS.find(s=>s.id===id)).filter(Boolean);
   return `<article class="stdcard" id="${stdSlug(code)}" data-body="${esc(body)}" data-q="${esc((code+" "+title+" "+scope+" "+keys).toLowerCase())}">
-    <div class="shead"><span class="scode">${esc(code)}</span><span class="sbody">${esc(body)}</span>${favBtn(stdSlug(code))}</div>
-    <h3>${esc(title)}</h3>
+    <div class="shead"><span class="scode">${esc(code)}</span>${edShort(code)?`<span class="sed" title="Edition referenced: ${esc(edOf(code))}">${edShort(code)}</span>`:""}<span class="sbody">${esc(body)}</span>${favBtn(stdSlug(code))}</div>
+    <h3>${esc(title)}</h3>${edOf(code)?`<p class="sedition"><b>Edition:</b> ${esc(edOf(code))}</p>`:""}
     <p>${esc(scope)}</p>
     <div class="skeys"><b>Key content</b><ul>${keys.split("|").map(k=>`<li>${esc(k)}</li>`).join("")}</ul></div>
     ${note&&note!=="—"?`<p class="snote"><b>In practice:</b> ${esc(note)}</p>`:""}
@@ -9669,7 +9718,7 @@ function renderStandards(focus){
     <h1>Standards Library</h1><p class="lead">All ${STD_INFO.length} IEC, IEEE and other standards referenced on this site — what each one covers, its key content, how it is used in practice and which calculators rely on it.</p>
     <div class="stdtools"><div class="inp"><input id="stdq" type="search" placeholder="Filter standards… (e.g. 60909, harmonics, cable)" aria-label="Filter standards"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${bodies.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
-    <p class="small">Summaries are written for orientation and are not a substitute for the standards themselves. Check the current edition and any national adoption (e.g. NEK, EN) before applying a requirement. “Official page” links open the issuing body’s own site in a new tab.</p>`;
+    <p class="small">Summaries are written for orientation and are not a substitute for the standards themselves. Each card shows the edition referenced (checked December 2026). Check the current edition and any national adoption (e.g. NEK, EN) before applying a requirement. “Official page” links open the issuing body’s own site in a new tab.</p>`;
   h+=groups.map(([k,name,list])=>`<section class="stdgrp" data-t="${k}"><h2 id="t-${k}">${esc(name)} <span class="small">(${list.length})</span></h2>${list.map(stdCard).join("")}</section>`).join("");
   h+=`<p class="stdnone" hidden>No standards match the filter.</p>`+footer()+`</article>`;
   h+=`<aside class="toc"><b>Topics</b>${groups.map(([k,name])=>`<button type="button" data-to="t-${k}">${esc(name)}</button>`).join("")}</aside></div>`;
@@ -9741,8 +9790,8 @@ function renderLiterature(focus){
 function clsCard(e){
   const [code,body,title,topic,scope,keys,note]=e, used=[...(CLS_USED[code]||[])].map(id=>SECTIONS.find(s=>s.id===id)).filter(s=>s&&!S.hidden.includes(s.id));
   return `<article class="stdcard clscard" id="${clsSlug(code)}" data-body="${body}" data-q="${esc((code+" "+title+" "+scope+" "+keys+" "+note).toLowerCase())}">
-    <div class="shead"><span class="scode">${esc(code)}</span><span class="sbody">${body}</span>${favBtn(clsSlug(code))}</div>
-    <h3>${esc(title)}</h3><p>${esc(scope)}</p>
+    <div class="shead"><span class="scode">${esc(code)}</span>${edShort(code)?`<span class="sed" title="Edition referenced: ${esc(edOf(code))}">${edShort(code)}</span>`:""}<span class="sbody">${body}</span>${favBtn(clsSlug(code))}</div>
+    <h3>${esc(title)}</h3>${edOf(code)?`<p class="sedition"><b>Edition:</b> ${esc(edOf(code))}</p>`:""}<p>${esc(scope)}</p>
     <div class="skeys"><b>Key content</b><ul>${keys.split("|").map(k=>`<li>${esc(k)}</li>`).join("")}</ul></div>
     <p class="snote"><b>In practice:</b> ${esc(note)}</p>
     ${used.length?`<div class="sused"><b>Used on this site</b>${used.map(s=>`<a href="#${s.id}">${s.t}</a>`).join("")}</div>`:""}
@@ -9755,7 +9804,7 @@ function renderClassRules(focus){
     <h1>Class Rules – IACS, DNV, ABS, LR, BV &amp; ClassNK</h1><p class="lead">The ${CLASS_INFO.length} classification-society rules and guides behind the marine and offshore side of this site: the IACS unified requirements that all member societies apply, and the main electrical rules of DNV, ABS, Lloyd’s Register, Bureau Veritas and ClassNK. Each card says what the rule covers, its key content and which calculators it applies to. Calculator pages list the relevant rules under “Class rules”.</p>
     <div class="stdtools"><div class="inp"><input id="clsq" type="search" placeholder="Filter rules… (e.g. harmonics, battery, E24, DP)" aria-label="Filter class rules"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${CLS_BODIES.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
-    <p class="small">IACS and all these societies publish their rules free of charge on their websites. Rules are revised every year — check the edition that applies to the contract or the vessel's keel-laying date. Summaries are for orientation and do not replace the rules; values quoted on calculator pages are typical IACS-based figures.</p>`;
+    <p class="small">IACS and all these societies publish their rules free of charge on their websites. Each card shows the edition referenced (checked December 2026). Rules are revised every year — check the edition that applies to the contract or the vessel's keel-laying date. Summaries are for orientation and do not replace the rules; values quoted on calculator pages are typical IACS-based figures.</p>`;
   h+=groups.map(([k,name,list])=>`<section class="stdgrp" data-t="${k}"><h2 id="ct-${k}">${esc(name)} <span class="small">(${list.length})</span></h2>${list.map(clsCard).join("")}</section>`).join("");
   h+=`<p class="stdnone" hidden>No rules match the filter.</p>`+footer()+`</article>`;
   h+=`<aside class="toc"><b>Topics</b>${groups.map(([k,name])=>`<button type="button" data-to="ct-${k}">${esc(name)}</button>`).join("")}</aside></div>`;
