@@ -574,6 +574,10 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .rel-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.rel-list li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}.rel-list a{text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}.rel-list .rel-cat{order:-1}.rel-list a:hover b{color:var(--accent)}.rel-list .rel-cat{font-size:.72rem;color:var(--muted);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}.rel-list small{display:block;color:var(--muted);margin-top:4px;line-height:1.4;font-size:.82rem}
 @media print{.rel-chips{display:none}}
 .litlink{font-size:.78rem;white-space:nowrap;margin-left:4px}.litref{margin:6px 0 4px;line-height:1.5}.litused ul{margin:6px 0 0;padding-left:1.1em}.litused li{margin:2px 0;font-size:.88rem}.litused li span{color:var(--muted)}.litused a{display:inline;margin:0;padding:0;border:0;background:none}
+.favbtn{font:inherit;font-size:.62em;line-height:1;vertical-align:.18em;margin-left:.2em;padding:.12em .22em;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:4px}.favbtn:hover{color:var(--accent)}.favbtn.on{color:var(--accent)}
+.favtile{position:relative}.favtile .favbtn{position:absolute;top:8px;right:8px;font-size:1.1rem;vertical-align:0;background:var(--panel)}.favempty{color:var(--muted);margin:4px 0 0;padding:14px 16px;border:1px dashed var(--line);border-radius:6px}
+nav a.isfav::after{content:" ★";color:var(--accent);font-size:.8em}
+@media print{.favbtn{display:none}}
 .lit{margin:0;padding-left:1.4em}.lit li{margin:0 0 10px;line-height:1.45}.lit small{display:block;color:var(--muted);font-size:.85em;margin-top:2px}
 .settab{width:100%;border-collapse:collapse;font-size:.8rem;margin:0 0 14px}.settab th,.settab td{padding:5px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}.settab td:not(:first-child){font-family:var(--mono,monospace);white-space:nowrap}.settab small{opacity:.7}.settab td:not(:first-child){white-space:normal}.settab .sg td{font-weight:700;font-family:inherit;padding-top:10px;border-bottom:1px solid var(--ink,#111)}.setnote{font-size:.75rem;opacity:.7;margin:-8px 0 12px}
 .ptile .pd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:.8rem;line-height:1.35;margin-top:4px}
@@ -9016,12 +9020,13 @@ try{ NAV_OPEN=JSON.parse(localStorage.getItem("elcalc-nav")||"{}")||{}; }catch(e
 function saveNav(){ try{ localStorage.setItem("elcalc-nav",JSON.stringify(NAV_OPEN)); }catch(e){} }
 const CHEV=`<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg>`;
 function renderNav(){
+  FAVSET=new Set(getFav());
   const q=qEl.value.trim(), list=visible().filter(s=>matches(s,q)), cur=currentId();
   let h=`<a href="#home" class="${!cur||cur==="home"?"on":""}">Overview</a>`;
   if(!q) h+=`<div class="tools"><button type="button" data-all="1">Expand all</button><button type="button" data-all="0">Collapse all</button></div>`;
   const catRow=(g,items)=>{const hasCur=items.some(s=>s.id===cur)||catSlug(g)===cur, open=!!q || !!NAV_OPEN[g];
     return `<div class="grp${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(g)}" aria-expanded="${open}" aria-label="Show or hide ${esc(g)}">${CHEV}</button><a class="gn" href="#${catSlug(g)}">${icon(g,"ni")}<span>${esc(g)}</span></a><span class="cnt">${items.length}</span></div>`
-      +`<div class="items"${open?"":" hidden"}>`+items.map(s=>`<a href="#${s.id}" class="${s.id===cur?"on":""}">${short(s)}</a>`).join("")+`</div>`;};
+      +`<div class="items"${open?"":" hidden"}>`+items.map(s=>`<a href="#${s.id}" class="${s.id===cur?"on":""}${FAVSET.has(s.id)?" isfav":""}">${short(s)}</a>`).join("")+`</div>`;};
   for(const t of topItems(list)){
     if(t.p){ const open=!!q||!!NAV_OPEN[t.p], hasCur=parentSlug(t.p)===cur||t.cats.some(([g,items])=>catSlug(g)===cur||items.some(s=>s.id===cur));
       h+=`<div class="grp parent${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(t.p)}" aria-expanded="${open}" aria-label="Show or hide ${esc(t.p)}">${CHEV}</button><a class="gn" href="#${parentSlug(t.p)}">${icon(t.p,"ni")}<span>${esc(t.p)}</span></a><span class="cnt">${t.cats.length}</span></div>`
@@ -9046,7 +9051,15 @@ navEl.addEventListener("click",e=>{
 /* =====================================================================
    FRONT PAGE
    ===================================================================== */
-const RKEY="elcalc-recent-v1";
+let FAVSET=new Set();
+const RKEY="elcalc-recent-v1", FKEY="elcalc-fav-v1";
+function getFav(){ try{ const f=JSON.parse(localStorage.getItem(FKEY)||"[]"); return Array.isArray(f)?f:[]; }catch(e){ return []; } }
+function isFav(id){ return getFav().includes(id); }
+function toggleFav(id){ try{ const f=getFav(), on=!f.includes(id); localStorage.setItem(FKEY,JSON.stringify(on?[...f,id]:f.filter(x=>x!==id))); return on; }catch(e){ return false; } }
+const favBtn=id=>{ const on=isFav(id); return `<button type="button" class="favbtn${on?" on":""}" data-fav="${id}" aria-pressed="${on}" title="${on?"Remove from favourites":"Add to favourites"}" aria-label="${on?"Remove from favourites":"Add to favourites"}">${on?"★":"☆"}</button>`; };
+document.addEventListener("click",e=>{ const b=e.target.closest(".favbtn"); if(!b) return; e.preventDefault(); e.stopPropagation(); const on=toggleFav(b.dataset.fav);
+  document.querySelectorAll(`.favbtn[data-fav="${b.dataset.fav}"]`).forEach(x=>{ x.classList.toggle("on",on); x.textContent=on?"★":"☆"; x.setAttribute("aria-pressed",on); x.title=x.ariaLabel=on?"Remove from favourites":"Add to favourites"; });
+  renderNav(); if(b.closest(".front")) renderHome(); });
 const getRecent=()=>{ try{ return JSON.parse(localStorage.getItem(RKEY)||"[]"); }catch(e){ return []; } };
 function addRecent(id){ try{ const r=[id,...getRecent().filter(x=>x!==id)].slice(0,8); localStorage.setItem(RKEY,JSON.stringify(r)); }catch(e){} }
 const POPULAR=["vd-short-cable","cable-size","iec-60909","arc-flash-ieee1584","power-factor","motor-start-voltage","cable-ampacity","harmonic-distortion"];
@@ -9116,6 +9129,8 @@ function renderHome(){
   </div><div class="fh-art">${HERO_SVG}</div></section>
   <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${Object.keys(REFS).length}</b>books &amp; papers</a><span><b>100%</b>free, in your browser</span></div>`;
   if(!vis.length){ mainEl.innerHTML=h+`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p></div>`; wireFront(); return; }
+  const favs=getFav().map(id=>vis.find(s=>s.id===id)).filter(Boolean);
+  h+=`<section class="fsec ffav"><div class="fsh"><h2>★ Favourites</h2>${favs.length?`<span class="small">${favs.length} saved in this browser</span>`:""}</div>${favs.length?`<div class="ptiles">${favs.map(s=>`<div class="favtile">${tile(s)}${favBtn(s.id)}</div>`).join("")}</div>`:`<p class="favempty">Click the ☆ next to a calculator's title to pin it here.</p>`}</section>`;
   const recent=getRecent().map(id=>vis.find(s=>s.id===id)).filter(Boolean).slice(0,4);
   if(recent.length) h+=`<section class="fsec"><div class="fsh"><h2>Continue where you left off</h2><button type="button" class="linkbtn" id="clrRecent">Clear</button></div><div class="ptiles">${recent.map(tile).join("")}</div></section>`;
   const pop=POPULAR.map(id=>vis.find(s=>s.id===id)).filter(Boolean).filter(s=>!recent.includes(s)).slice(0,6);
@@ -9294,7 +9309,7 @@ function renderSection(sec){
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
   let h=`<div class="printhead"><b>${esc(S.title)} — ${sec.t}</b><span>${new Date().toLocaleDateString(S.locale)}</span></div>`;
-  h+=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(sec.g)}<a href="#${catSlug(sec.g)}">${esc(sec.g)}</a> <span>›</span> ${sec.t}</p><h1>${sec.t}</h1><p class="lead">${sec.intro}</p>${RL.length?`<p class="rel-chips"><span>Related:</span>${RL.map(x=>`<a href="#${x.id}">${x.t}</a>`).join("")}</p>`:""}`;
+  h+=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(sec.g)}<a href="#${catSlug(sec.g)}">${esc(sec.g)}</a> <span>›</span> ${sec.t}</p><h1>${sec.t} ${favBtn(sec.id)}</h1><p class="lead">${sec.intro}</p>${RL.length?`<p class="rel-chips"><span>Related:</span>${RL.map(x=>`<a href="#${x.id}">${x.t}</a>`).join("")}</p>`:""}`;
   h+=B.map(b=>`<section class="${b.keep?"kblock":"sblock"}${b.id==="mynotes"&&!S.notes[sec.id]?" notes-empty":""}">${b.title?`<h2 id="s-${b.id}">${b.title}</h2>`:""}${b.html}</section>`).join("");
   h+=`<div class="pager">${prev?`<a href="#${prev.id}"><span>← Previous</span>${prev.t}</a>`:`<a href="#${cs}"><span>← Back to</span>${esc(sec.g)}</a>`}${next?`<a class="nx" href="#${next.id}"><span>Next →</span>${next.t}</a>`:`<a class="nx" href="#${cs}"><span>Back to →</span>${esc(sec.g)}</a>`}</div>`;
   h+=footer()+`</article>`;
