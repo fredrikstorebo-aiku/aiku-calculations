@@ -570,6 +570,9 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .ptile .pt{grid-area:t;min-width:0}
 .ptile .pt b{display:block;font-size:.95rem;line-height:1.25}
 .ptile .pt small{display:block;color:var(--accent);font-size:.72rem;font-weight:600;margin-top:1px}
+.rel-chips{display:flex;flex-wrap:wrap;gap:6px 6px;align-items:center;margin:-4px 0 18px;font-size:.82rem}.rel-chips span{color:var(--muted);margin-right:2px}.rel-chips a{border:1px solid var(--line);border-radius:999px;padding:3px 10px;text-decoration:none;color:var(--text);background:var(--panel);line-height:1.3}.rel-chips a:hover{border-color:var(--accent);color:var(--accent)}
+.rel-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.rel-list li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}.rel-list a{text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}.rel-list .rel-cat{order:-1}.rel-list a:hover b{color:var(--accent)}.rel-list .rel-cat{font-size:.72rem;color:var(--muted);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}.rel-list small{display:block;color:var(--muted);margin-top:4px;line-height:1.4;font-size:.82rem}
+@media print{.rel-chips{display:none}}
 .lit{margin:0;padding-left:1.4em}.lit li{margin:0 0 10px;line-height:1.45}.lit small{display:block;color:var(--muted);font-size:.85em;margin-top:2px}
 .settab{width:100%;border-collapse:collapse;font-size:.8rem;margin:0 0 14px}.settab th,.settab td{padding:5px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}.settab td:not(:first-child){font-family:var(--mono,monospace);white-space:nowrap}.settab small{opacity:.7}.settab td:not(:first-child){white-space:normal}.settab .sg td{font-weight:700;font-family:inherit;padding-top:10px;border-bottom:1px solid var(--ink,#111)}.setnote{font-size:.75rem;opacity:.7;margin:-8px 0 12px}
 .ptile .pd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:.8rem;line-height:1.35;margin-top:4px}
@@ -5968,6 +5971,100 @@ const LIT={
  "ev-charging":[["ieaev","Market and technology trends in EV charging"],["seig","EV charging installations and load management"]],
  "reference":[["horowitz","Component markings, values and practical tables"]]
 };
+/* ---- Related sections: listed one way, made symmetric automatically ---- */
+const REL_SRC={
+ "ohms-law":["resistors","voltage-divider","conductor-resistance","ac-power"],
+ "resistors":["voltage-divider","capacitors","inductors"],
+ "voltage-divider":["impedance"],
+ "conductor-resistance":["cable-ampacity","vd-short-cable","loop-impedance","cable-adiabatic"],
+ "capacitors":["inductors","time-constants","reactance","power-factor"],
+ "inductors":["time-constants","reactance"],
+ "time-constants":["dc-short-circuit","sc-estimate","transformer-inrush"],
+ "reactance":["impedance","harmonic-resonance","harmonic-filter"],
+ "impedance":["ac-power","harmonic-resonance","per-unit"],
+ "ac-power":["power-factor","three-phase","energy-cost"],
+ "power-factor":["harmonic-resonance","capacitor-switching","vd-short-cable"],
+ "three-phase":["per-unit","sc-unbalanced","voltage-unbalance","transformer"],
+ "cable-selection":["cable-ampacity","cable-adiabatic","vd-short-cable","cable-size","loop-impedance","selectivity"],
+ "cable-ampacity":["cable-size","transformer-harmonic-derating","ev-charging"],
+ "cable-adiabatic":["iec-60909","sc-estimate","breaker-rating","protection-coordination"],
+ "cable-charging":["grounding-methods","ngr-sizing","petersen-coil","earth-fault-protection","vd-umbilical"],
+ "vd-short-cable":["cable-size","vd-umbilical","vd-transformer","lf-radial","motor-start-voltage"],
+ "cable-size":["lf-radial"],
+ "vd-umbilical":["lf-two-bus","mv-drive","lv-drive"],
+ "vd-transformer":["transformer-2w","lf-tap","generator-step-load","motor-start-voltage"],
+ "lf-two-bus":["lf-radial","lf-tap","per-unit","power-factor"],
+ "lf-radial":["lf-tap","voltage-sag"],
+ "sc-estimate":["iec-60909","per-unit","transformer-2w","breaker-rating"],
+ "iec-60909":["sc-unbalanced","iec-61363","per-unit","busbar-forces","breaker-rating","arc-flash-ieee1584","protection-coordination","ct-sizing"],
+ "sc-unbalanced":["earth-fault-protection","grounding-methods","loop-impedance","generator-decrement","voltage-unbalance"],
+ "iec-61363":["generator-decrement","motor-start-voltage","genset-motor-start","dc-short-circuit"],
+ "per-unit":["transformer-2w","transformer-3w","transient-stability"],
+ "busbar-forces":["breaker-rating"],
+ "dc-short-circuit":["battery-sizing","arc-flash-dc","battery"],
+ "breaker-rating":["selectivity","capacitor-switching","generator-decrement"],
+ "arc-flash-ieee1584":["arc-flash-lee","arc-flash-doughty","arc-flash-dc","arc-pressure","protection-coordination","selectivity"],
+ "arc-flash-lee":["arc-flash-doughty","arc-flash-dc"],
+ "arc-flash-doughty":["arc-flash-dc"],
+ "arc-pressure":["iec-60909"],
+ "protection-coordination":["protection-siprotec5","selectivity","ct-sizing","earth-fault-protection","motor-protection","transformer-inrush","generator-decrement"],
+ "protection-siprotec5":["ct-sizing","earth-fault-protection","transformer-differential"],
+ "earth-fault-protection":["ngr-sizing","petersen-coil","grounding-methods","ct-sizing","generator-protection"],
+ "transformer-differential":["ct-sizing","transformer-inrush","transformer-2w","transformer-3w"],
+ "motor-protection":["motor-start-voltage","motor-equivalent-circuit","motor-accel","voltage-unbalance","ct-sizing"],
+ "selectivity":["loop-impedance"],
+ "ct-sizing":["generator-protection"],
+ "loop-impedance":["earthing-system","grounding-methods"],
+ "generator-protection":["generator-pq","generator-limiters","generator-decrement","sync-check","ufls","transient-stability"],
+ "ufls":["generator-governor","generator-droop","generator-step-load","battery-sizing"],
+ "motor-start-voltage":["motor-start-methods","motor-equivalent-circuit","motor-accel","genset-motor-start","generator-step-load","flicker","voltage-sag"],
+ "motor-start-methods":["motor-accel","motor-equivalent-circuit","frequency-converter","lv-drive"],
+ "motor-equivalent-circuit":["motor-accel","motor-reacceleration","genset-motor-start"],
+ "motor-accel":["motor-reacceleration","genset-motor-start","vfd-savings"],
+ "motor-reacceleration":["voltage-sag","genset-motor-start"],
+ "genset-motor-start":["generator-step-load","generator-governor","generator-excitation","generator-decrement"],
+ "harmonic-distortion":["harmonic-resonance","harmonic-filter","transformer-harmonic-derating","rectifier","frequency-converter","mv-drive"],
+ "harmonic-resonance":["harmonic-filter","capacitor-switching"],
+ "harmonic-filter":["capacitor-switching","rectifier"],
+ "voltage-unbalance":["sc-unbalanced"],
+ "flicker":["voltage-sag","generator-step-load"],
+ "capacitor-switching":["transformer-inrush"],
+ "voltage-sag":["motor-reacceleration"],
+ "grounding-methods":["ngr-sizing","petersen-coil","earthing-system"],
+ "ngr-sizing":["petersen-coil","generator-protection"],
+ "earthing-system":["iec-60909"],
+ "transformer":["transformer-2w","transformer-3w","three-phase"],
+ "transformer-2w":["transformer-3w","transformer-parallel","lf-tap","transformer-loading","transformer-inrush"],
+ "transformer-3w":["transformer-parallel"],
+ "transformer-parallel":["lf-tap","transformer-loading"],
+ "transformer-loading":["transformer-harmonic-derating"],
+ "transformer-harmonic-derating":["rectifier"],
+ "generator-capability":["generator-pq","generator-step-load","generator-decrement","generator-excitation","transient-stability"],
+ "generator-step-load":["generator-excitation","generator-governor"],
+ "generator-droop":["generator-governor","generator-pq","sync-check"],
+ "generator-stability":["rectifier","generator-capability","generator-excitation"],
+ "generator-pq":["generator-limiters","generator-excitation","transient-stability"],
+ "generator-decrement":["generator-excitation","protection-siprotec5"],
+ "generator-governor":["generator-excitation","generator-droop"],
+ "generator-excitation":["generator-pss","generator-limiters"],
+ "transient-stability":["generator-pss","sync-check"],
+ "generator-pss":["generator-limiters"],
+ "generator-limiters":[],
+ "sync-check":[],
+ "rectifier":["inverter","frequency-converter","dc-dc-converter","mv-drive"],
+ "inverter":["frequency-converter","lv-drive","dc-dc-converter","pv-string"],
+ "dc-dc-converter":["battery","pv-string"],
+ "frequency-converter":["lv-drive","mv-drive","vfd-savings"],
+ "lv-drive":["mv-drive","vfd-savings"],
+ "energy-cost":["vfd-savings","battery","pv-string"],
+ "battery":["battery-sizing","ev-charging"],
+ "battery-sizing":[],
+ "vfd-savings":[],
+ "pv-string":["ev-charging"],
+ "ev-charging":["cable-selection"],
+ "reference":["resistors","capacitors"]
+};
+const REL=(()=>{ const m={}; const add=(a,b)=>{ if(a===b) return; (m[a]=m[a]||new Set()).add(b); }; Object.entries(REL_SRC).forEach(([a,l])=>l.forEach(b=>{add(a,b);add(b,a);})); return m; })();
 const SEC_REMOVED={"voltage-drop":"vd-short-cable"};   // merged pages → their replacement
 const SEC_G={"three-phase":"AC Circuits","transformer":"Transformers","lf-tap":"Transformers","cable-size":"Voltage Drop","loop-impedance":"Protection",
   "energy-cost":"Energy & Renewables","battery":"Energy & Renewables","vfd-savings":"Energy & Renewables","pv-string":"Energy & Renewables","ev-charging":"Energy & Renewables"};
@@ -8848,6 +8945,9 @@ function runCalc(sec){
   exState(sec,form,res);
 }
 
+function relatedOf(sec){ const vis=new Set(visible().map(x=>x.id)), byId=new Map(SECTIONS.map(x=>[x.id,x])), ci=g=>{const k=CAT_ORDER.indexOf(g);return k<0?999:k;};
+  return [...(REL[sec.id]||[])].map(id=>byId.get(id)).filter(x=>x&&vis.has(x.id)).sort((a,b)=>(a.g===sec.g?-1:0)-(b.g===sec.g?-1:0)||ci(a.g)-ci(b.g)||SECTIONS.indexOf(a)-SECTIONS.indexOf(b)); }
+const firstSentence=t=>{ const x=strip(t).replace(/\s+/g," ").trim(), m=x.match(/^.*?[.!?](\s|$)/); let r=(m?m[0]:x).trim(); return r.length>150?r.slice(0,147).replace(/\s+\S*$/,"")+"…":r; };
 function renderSection(sec){
   addRecent(sec.id);
   const vis=visible().filter(s=>s.g===sec.g), idx=vis.indexOf(sec), prev=vis[idx-1], next=vis[idx+1], F=FIGS[sec.id]||{}, cs=catSlug(sec.g);
@@ -8860,13 +8960,14 @@ function renderSection(sec){
     <div class="cgrid${INPUT_COLS[sec.id]||WIDE_OUT.has(sec.id)?" wide":""}"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
   if(sec.ex) add("example","Worked example",`${sec.calc?`<div class="exnote" id="exnote"></div>`:""}<div class="ex">${sec.ex}</div>${sec.calc?`<div class="exlive" id="exlive"></div>`:""}`);
   if(sec.text) add("explanation","Explanation",sec.text);
+  const RL=relatedOf(sec); if(RL.length) add("related","Related calculations",`<ul class="rel-list">${RL.map(x=>`<li><a href="#${x.id}"><b>${x.t}</b><span class="rel-cat">${esc(x.g)}</span></a><small>${firstSentence(x.intro)}</small></li>`).join("")}</ul>`);
   if(sec.html) add("ref","",sec.html);
   if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
   if(LIT[sec.id]) add("literature","Relevant literature",`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]}${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. Editions change; use the latest available.</p>`);
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
   let h=`<div class="printhead"><b>${esc(S.title)} — ${sec.t}</b><span>${new Date().toLocaleDateString(S.locale)}</span></div>`;
-  h+=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(sec.g)}<a href="#${catSlug(sec.g)}">${esc(sec.g)}</a> <span>›</span> ${sec.t}</p><h1>${sec.t}</h1><p class="lead">${sec.intro}</p>`;
+  h+=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(sec.g)}<a href="#${catSlug(sec.g)}">${esc(sec.g)}</a> <span>›</span> ${sec.t}</p><h1>${sec.t}</h1><p class="lead">${sec.intro}</p>${RL.length?`<p class="rel-chips"><span>Related:</span>${RL.map(x=>`<a href="#${x.id}">${x.t}</a>`).join("")}</p>`:""}`;
   h+=B.map(b=>`<section class="${b.keep?"kblock":"sblock"}${b.id==="mynotes"&&!S.notes[sec.id]?" notes-empty":""}">${b.title?`<h2 id="s-${b.id}">${b.title}</h2>`:""}${b.html}</section>`).join("");
   h+=`<div class="pager">${prev?`<a href="#${prev.id}"><span>← Previous</span>${prev.t}</a>`:`<a href="#${cs}"><span>← Back to</span>${esc(sec.g)}</a>`}${next?`<a class="nx" href="#${next.id}"><span>Next →</span>${next.t}</a>`:`<a class="nx" href="#${cs}"><span>Back to →</span>${esc(sec.g)}</a>`}</div>`;
   h+=footer()+`</article>`;
