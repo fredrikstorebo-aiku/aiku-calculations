@@ -629,7 +629,7 @@ body.onhome header .search{visibility:hidden}
 .scard{min-width:0;max-width:100%}.scard .cf{overflow-x:auto;max-width:100%}.tblwrap{overflow-x:auto;max-width:100%}.tblwrap .settab{font-size:.8rem}.tblwrap .settab td,.tblwrap .settab th{padding-left:5px;padding-right:5px}
 .valid{margin:6px 0 14px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--panel)}.valid summary{cursor:pointer;font-size:.9rem}.vbadge{display:inline-block;font-weight:700;font-size:.78rem;padding:2px 8px;border-radius:12px;background:#15803d;color:#fff;margin-right:4px}.vbadge.bad{background:var(--err)}.vcase{margin-top:10px}.vcase p{margin:4px 0}.vok{color:#15803d;font-weight:600}.vbad{color:var(--err);font-weight:600}
 @media print{.valid{display:none}}
-.keyf{display:inline-block;margin:2px 0 10px;padding:6px 12px;border-left:3px solid var(--accent);background:var(--soft,var(--panel));font-size:1.02rem}
+.keyf{display:inline-block;margin:2px 0 10px;padding:6px 12px;border-left:3px solid var(--accent);background:var(--soft,var(--panel));font-size:1.08rem;font-family:var(--math)}
 .rel-chips .rel-more,.rel-chips .rel-mob{border:0;background:none;color:var(--accent);font:inherit;font-size:.85rem;cursor:pointer;padding:4px 6px}.rel-chips .rel-mob{display:none}
 @media(max-width:700px){.rel-chips .rc,.rel-chips .rel-more,.rel-chips>span{display:none}.rel-chips .rel-mob{display:inline-block;padding-left:0}}
 .page h3[id^="s-"]{margin:22px 0 8px;font-size:1rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}.page h3[id^="s-"]:first-child{margin-top:4px}
@@ -7884,7 +7884,7 @@ function fmt(x,u,eng){
     if(Math.abs(m)>=1000 && e<9){ e+=3; m=+(m/1000).toPrecision(S.sig); }
     return num(m)+" "+PFX[e]+u;
   }
-  return num(x)+(u?(u==="%"||u==="°"?"":" ")+u:"");
+  return num(x)+(u?(u==="°"?"":" ")+u:"");
 }
 const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const strip = s => String(s||"").replace(/<[^>]+>/g," ");
@@ -9503,20 +9503,21 @@ const CAT_INFO={
   "Capacitors & Inductors":"Combining capacitors and inductors, stored energy, and the time constants of RC and RL circuits.",
   "AC Circuits":"Reactance, impedance, active/reactive/apparent power, power factor correction, and three-phase power.",
   "Three-Phase":"Power in balanced three-phase systems, star and delta connections, and transformer ratios.",
-  "Cables":"Voltage drop, cable sizing, current-carrying capacity with derating, short-circuit withstand and automatic disconnection.",
+  "Cables":"Choosing the conductor: cable selection on all criteria, current-carrying capacity with derating, short-circuit withstand and MV charging current.",
   "Voltage Drop":"Voltage at the load for short cables (exact and approximate), long subsea umbilicals with capacitance, and transformers at any power factor.",
-  "Protection":"Overcurrent protection coordination: grading inverse-time relays so the device nearest the fault trips first.",
-  "Short Circuit":"Fault currents to IEC 60909 for utility-fed systems and IEC 61363 for ships and offshore units.",
+  "Protection":"Protection settings and coordination: overcurrent and earth-fault relays, transformer differential, motor and generator protection, fuse and breaker selectivity, CT sizing, loop impedance and under-frequency load shedding.",
+  "Short Circuit":"Fault currents to IEC 60909 and IEC 61363 (ships and offshore), unbalanced faults, the per-unit method, busbar forces, DC battery systems and the breaker rating check.",
   "Arc Flash":"Incident energy and arc flash boundaries with IEEE 1584-2018, the Lee method and the Doughty–Neal–Floyd method, plus the pressure rise in switchgear rooms from internal arcs.",
   "Harmonics & Power Quality":"Harmonic studies to IEEE 3002.8 (distortion, IEEE 519 limits, resonance, tuned filters), voltage unbalance, voltage changes and flicker.",
   "Grounding & Earthing":"How the system neutral is connected to earth — charging current, grounding resistors, Petersen coils — and earth electrodes with touch and step voltages.",
   "Motor Starting":"Motor-starting studies to IEEE 3002.7: voltage dip, starting methods and acceleration time.",
   "Drives":"Power electronics for drives: rectifiers, inverters, DC–DC converters, frequency converters, and sizing of low- and medium-voltage drives.",
-  "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability, radial feeders and transformer taps.",
-  "Transformers":"Two- and three-winding transformer models, and transformer losses, efficiency and ageing.",
-  "Generators":"Synchronous generator operating point and capability chart, voltage dip on step loads, and load sharing between generators in parallel.",
+  "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability between two buses, and voltage along radial feeders.",
+  "Transformers":"Ratios and rated currents, two- and three-winding models, parallel operation, tap selection, losses and ageing, harmonic derating and inrush current.",
+  "Generators":"Sizing and operation (step loads, rectifier loads, capability, decrement, droop, synchronising) and dynamics and control (governor and excitation models, transient stability, PSS and limiters).",
   "Energy & Renewables":"Energy use and cost, battery runtime and sizing, VFD savings for pumps and fans, PV string sizing and EV charging load.",
-  "Reference":"Metric prefixes, quantities and units, and the resistor colour code."
+  "Reference":"Metric prefixes, quantities and units, and the resistor colour code.",
+  "Marine & Offshore":"Ship and offshore power systems: electrical load analysis, HV shore connection, IEC 60092-352 cable rating, DP worst-case failure and IT-system earth faults."
 };
 // Parent sections that group several categories (Overview → parent → category → calculation)
 const PARENTS={
@@ -9665,14 +9666,14 @@ const HERO_SVG=`<svg class="heroart" viewBox="0 0 520 400" role="img" aria-label
     <path d="M430 240H452V208" class="hlk"/></g>
   <path d="M24 322H496" class="hax"/>
   <g clip-path="url(#wclip)"><g class="hwave">${[0,1,2].map(k=>{let d=""; for(let x=0;x<=944;x+=4){ d+=(x?"L":"M")+(24+x)+" "+(322-38*Math.sin((x/236)*2*Math.PI-k*2*Math.PI/3)).toFixed(1);} return `<path d="${d}" class="w${k}"/>`;}).join("")}</g></g>
-  <text x="28" y="290" class="hk">L1 · L2 · L3</text><text x="492" y="390" class="hk e">50 Hz</text>
+  <text x="28" y="390" class="hk">L1 · L2 · L3</text><text x="492" y="390" class="hk e">50 Hz</text>
 </svg>`;
 const FEATURES=[
   ["Formulas & variables","Every formula with its variables, symbols and units spelled out — no guessing what a letter means.",`<svg viewBox="0 0 24 24"><path d="M6 4h12M6 20h12M8 4l6 8-6 8"/></svg>`],
   ["Live calculators","Change any input and see results instantly. Accepts SI prefixes like 4k7, 10µ or 2M.",`<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h0M8 16h2M12 16h2M16 16h0"/></svg>`],
   ["Live diagrams","Each calculation has an explanatory diagram plus a chart that updates with your values.",`<svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-6 4 3 6-8"/></svg>`],
   ["Worked examples","Step-by-step examples with real numbers so you can check your own calculation.",`<svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg>`],
-  ["Standards referenced","IEC, IEEE and other standards for every method, explained in the Standards Library.",`<svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h4"/></svg>`],
+  ["Standards referenced","IEC, IEEE and other standards for every method, explained on the Standards page.",`<svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h4"/></svg>`],
   ["Share, print & customise","Share a link with your inputs, print a one-page calculation, and set your own defaults.",`<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg>`]
 ];
 function tile(sec){ return `<a class="ptile" href="#${sec.id}">${icon(sec.g,"ico")}<span class="pt"><b>${sec.t}</b><small>${esc(sec.g)}</small><span class="pd">${strip(sec.intro).split(/(?<=[.:;])\s/)[0].slice(0,90)}</span></span><span class="arr">→</span></a>`; }
@@ -9704,7 +9705,7 @@ function renderHome(){
   if(document.activeElement!==qEl) document.body.classList.add("onhome");
   let h=`<div class="front">
   <section class="fhero"><div class="fh-text">
-    <span class="eyebrow">${nCalc} calculators · ${nStd} standards · IEC &amp; IEEE</span>
+    <span class="eyebrow">${nCalc} calculators · ${nStd} standards · ${CLASS_INFO.length} class rules · ${Object.keys(REFS).length} books</span>
     <h1>${esc(S.title)}</h1>
     <p class="lead">${esc(S.subtitle)} From Ohm's law to arc flash, load flow and short-circuit studies — with the formula, the standard and a worked example for every result.</p>
     <div class="fsearch"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -9933,17 +9934,17 @@ function renderSection(sec){
   if(sec.text) P.text=sec.text;
   const RL=relatedOf(sec); if(RL.length) P.related=(`<ul class="rel-list">${RL.map(x=>`<li><a href="#${x.id}"><b>${x.t}</b><span class="rel-cat">${esc(x.g)}</span></a><small>${firstSentence(x.intro)}</small></li>`).join("")}</ul>`);
   if(sec.html) P.ref=(sec.html);
-  if(STDS[sec.id]) P.standards=`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}${stdTargets(c).filter(k=>STD_BY_CODE[k]).map(k=>stdExt(k,"↗")).join("")}${(()=>{const e=stdTargets(c).map(edOf).filter(Boolean);return e.length?`<span class="edn">Ed. ${esc(e.join(" / "))}</span>`:""})()}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`;
+  if(STDS[sec.id]) P.standards=`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}${stdTargets(c).filter(k=>STD_BY_CODE[k]).map(k=>stdExt(k,"↗")).join("")}${(()=>{const e=stdTargets(c).map(edOf).filter(Boolean);return e.length?`<span class="edn">Ed. ${esc(e.join(" / "))}</span>`:""})()}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation on the <a href="#standards">Standards</a> page. Titles are shortened — always use the current edition of each standard.</p>`;
   if(CLASS_MAP[sec.id]) P.classrules=`<table class="stds">${[...CLASS_MAP[sec.id]].sort((a,b)=>(a[0].startsWith("IACS")?0:1)-(b[0].startsWith("IACS")?0:1)).map(([c,n])=>{const e=CLASS_INFO.find(x=>x[0]===c);return `<tr><td class="code"><a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${esc(c)}</a>${clsExt(c,"↗")}${edOf(c)?`<span class="edn">${esc(edOf(c))}</span>`:""}</td><td>${e?esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")):""}<small>${n}</small></td></tr>`}).join("")}${clsHasMain(sec.id)?`<tr><td class="code">${CLS_OTHERS.map(([c,b])=>`<a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${b}</a>${clsExt(c,"↗")}`).join(" · ")}</td><td>Same topic in the Lloyd’s Register, Bureau Veritas and ClassNK rules<small>LR Pt 6 Ch 2 · BV NR467 Pt C Ch 2 · ClassNK Part H</small></td></tr><tr><td class="code">${NO_ROW.map(c=>`<a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${c}</a>${clsExt(c,"↗")}`).join(" · ")}</td><td>Norwegian flag: regulation and the standard used to meet it<small>Forskrift om maritime elektriske anlegg · NEK 410A (IEC 60092 series)</small></td></tr>`:""}</table><p class="small">For ships and offshore units. IACS unified requirements apply under every IACS member society. Click a rule for a summary in the <a href="#class-rules">Class Rules library</a>; ↗ opens it at the society's website. Always use the edition that applies to the vessel.</p>`;
-  if(LIT[sec.id]) P.literature=`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]} <a class="litlink" href="#lit-${k}" title="Open in the Literature Library">Library ›</a>${litExt(k)}${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. See all of them in the <a href="#literature">Literature Library</a>. Editions change; use the latest available.</p>`;
+  if(LIT[sec.id]) P.literature=`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]} <a class="litlink" href="#lit-${k}" title="Open on the Books &amp; papers page">More ›</a>${litExt(k)}${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. See all of them on the <a href="#literature">Books &amp; papers</a> page. Editions change; use the latest available.</p>`;
   if(sec.tips) P.tips=`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`;
   // assemble
   if(P.calc) add("calculator","Calculator",P.calc,true);
   if(P.example) add("example","Worked example",P.example);
   const th=[P.formulas&&`<h3 id="s-formulas">Formulas</h3>${P.formulas}`,P.variables&&`<h3 id="s-variables">Variables</h3>${P.variables}`,P.diagram&&`<h3 id="s-diagram">Diagram</h3>${P.diagram}`,P.text&&`<h3 id="s-explanation">Explanation</h3>${P.text}`,P.ref,P.tips&&`<h3 id="s-notes">Practical notes</h3>${P.tips}`].filter(Boolean);
   if(th.length) add("theory","Theory",th.join(""));
-  const RT3=[["standards","Standards",(STDS[sec.id]||[]).length,P.standards],["classrules","Class rules",(CLASS_MAP[sec.id]||[]).length+(clsHasMain(sec.id)?2:0),P.classrules],["literature","Literature",(LIT[sec.id]||[]).length,P.literature]].filter(x=>x[3]);
-  if(RT3.length) add("references","References",`<details class="refs" id="refs"><summary><span class="refs-sum">${RT3.map(([,l,n])=>`${n} ${n===1?l.toLowerCase().replace(/s$/,"").replace("literature","book or paper"):l.toLowerCase().replace("literature","books & papers")}`).join(" · ")}</span><span class="refs-show"></span></summary>
+  const RT3=[["standards","Standards",(STDS[sec.id]||[]).length,P.standards],["classrules","Class rules",(CLASS_MAP[sec.id]||[]).length+(clsHasMain(sec.id)?2:0),P.classrules],["literature","Books &amp; papers",(LIT[sec.id]||[]).length,P.literature]].filter(x=>x[3]);
+  if(RT3.length) add("references","References",`<details class="refs" id="refs"><summary><span class="refs-sum">${RT3.map(([k,l,n])=>`${n} ${({standards:["standard","standards"],classrules:["class rule","class rules"],literature:["book or paper","books &amp; papers"]})[k][n===1?0:1]}`).join(" · ")}</span><span class="refs-show"></span></summary>
     <div class="rtabs" role="tablist">${RT3.map(([k,l,n],i)=>`<button type="button" role="tab" class="rtab${i?"":" on"}" data-rt="${k}" aria-selected="${!i}">${l} <span>${n}</span></button>`).join("")}</div>
     ${RT3.map(([k,l,n,h],i)=>`<div class="rpanel${i?"":" on"}" id="s-${k}" data-rp="${k}" role="tabpanel"><h3 class="ponly">${l}</h3>${h}</div>`).join("")}</details>`);
   if(P.related) add("related","Related calculations",P.related);
@@ -10312,7 +10313,7 @@ function renderStandards(focus){
   const groups=Object.entries(STD_TOPICS).map(([k,name])=>[k,name,STD_INFO.filter(e=>e[3]===k).sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}))]).filter(g=>g[2].length);
   const bodies=STD_BODIES.filter(b=>STD_INFO.some(e=>e[1]===b));
   let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> References <span>›</span> Standards</p>${refTabs("std")}
-    <h1>Standards Library</h1><p class="lead">All ${STD_INFO.length} IEC, IEEE and other standards referenced on this site — what each one covers, its key content, how it is used in practice and which calculators rely on it.</p>
+    <h1>Standards</h1><p class="lead">All ${STD_INFO.length} IEC, IEEE and other standards referenced on this site — what each one covers, its key content, how it is used in practice and which calculators rely on it.</p>
     <div class="stdtools"><div class="inp"><input id="stdq" type="search" placeholder="Filter standards… (e.g. 60909, harmonics, cable)" aria-label="Filter standards"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${bodies.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
     <p class="small">Summaries are written for orientation and are not a substitute for the standards themselves. Each card shows the edition referenced (checked December 2026). Check the current edition and any national adoption (e.g. NEK, EN) before applying a requirement. “Official page” links open the issuing body’s own site in a new tab.</p>`;
@@ -10360,10 +10361,10 @@ function renderLiterature(focus){
   const keys=Object.keys(REFS), groups=Object.entries(LIT_TOPICS).map(([t,name])=>[t,name,keys.filter(k=>litTopic(k)===t).sort((a,b)=>litSort(a).localeCompare(litSort(b)))]).filter(g=>g[2].length);
   const n={Book:0,Paper:0,Guide:0}; keys.forEach(k=>n[litType(k)]++);
   let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> References <span>›</span> Books &amp; papers</p>${refTabs("lit")}
-    <h1>Literature Library</h1><p class="lead">All ${keys.length} books, papers and guides recommended on this site — the textbooks behind the methods, the original papers, and practical engineering guides — with a summary of each, its key content, what it is best for, and the calculators that cite it.</p>
+    <h1>Books &amp; papers</h1><p class="lead">All ${keys.length} books, papers and guides recommended on this site — the textbooks behind the methods, the original papers, and practical engineering guides — with a summary of each, its key content, what it is best for, and the calculators that cite it.</p>
     <div class="stdtools"><div class="inp"><input id="litq" type="search" placeholder="Filter literature… (e.g. Kundur, harmonics, arc flash)" aria-label="Filter literature"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${["Book","Paper","Guide"].map(b=>`<button type="button" data-b="${b}">${b}s (${n[b]})</button>`).join("")}</div></div>
-    <p class="small">Standards are listed separately in the <a href="#standards">Standards Library</a>. Editions change — check for the latest edition of a book before buying it.</p>`;
+    <p class="small">Standards and class rules have their own tabs above. Editions change — check for the latest edition of a book before buying it.</p>`;
   h+=groups.map(([t,name,list])=>`<section class="stdgrp" data-t="${t}"><h2 id="lt-${t}">${esc(name)} <span class="small">(${list.length})</span></h2>${list.map(litCard).join("")}</section>`).join("");
   h+=`<p class="stdnone" hidden>No literature matches the filter.</p>`+footer()+`</article>`;
   h+=`<aside class="toc"><b>Topics</b>${groups.map(([t,name])=>`<button type="button" data-to="lt-${t}">${esc(name)}</button>`).join("")}</aside></div>`;
@@ -10561,22 +10562,23 @@ function renderAbout(){
   <ul class="about-list">
     <li><b>Fundamentals &amp; circuits</b> — fundamentals, unit conversions, capacitors and inductors, AC circuits and reference tables.</li>
     <li><b>Cables &amp; voltage drop</b> — cable selection and rating, short cables, long umbilicals and transformers.</li>
-    <li><b>Power system studies</b> — load flow, short circuit (IEC 60909, IEC 61363, unbalanced faults), arc flash (IEEE 1584, Lee, Doughty–Neal–Floyd, DC, room pressure), protection, motor starting, harmonics and power quality.</li>
-    <li><b>Grounding &amp; earthing</b> — neutral earthing methods, resistors, Petersen coils and earth electrodes.</li>
+    <li><b>Power system studies</b> — load flow, short circuit (IEC 60909, IEC 61363, unbalanced faults), arc flash (IEEE 1584, Lee, Doughty–Neal–Floyd, DC, room pressure), protection, motor starting, harmonics and power quality, and grounding and earthing (neutral earthing, resistors, Petersen coils, earth electrodes).</li>
     <li><b>Equipment</b> — transformers, generators (capability, decrement, governor and excitation models, stability, PSS, protection) and drives.</li>
+    <li><b>Marine &amp; offshore</b> — electrical load analysis, HV shore connection, IEC 60092-352 cable rating, DP worst-case failure and IT-system earth faults.</li>
     <li><b>Energy &amp; renewables</b> — energy cost, batteries, VFD savings, PV strings and EV charging.</li>
-    <li><b>Libraries</b> — the <a href="#standards">Standards Library</a> explains every standard used, and the <a href="#literature">Literature Library</a> lists the textbooks, papers and guides behind the methods. The <a href="#class-rules">Class Rules</a> page covers the IACS, DNV, ABS, Lloyd’s Register, Bureau Veritas and ClassNK rules for ships and offshore units, and calculator pages list the rules that apply to them.</li>
+    <li><b>References</b> — three linked pages with one shared filter: <a href="#standards">Standards</a> explains every standard used; <a href="#class-rules">Class rules</a> covers IACS, DNV, ABS, Lloyd’s Register, Bureau Veritas, ClassNK and the Norwegian regulations (NEK 410, DSB FMEA); <a href="#literature">Books &amp; papers</a> lists the textbooks, papers and guides behind the methods. Each calculator page lists the ones that apply to it.</li>
+    <li><b>My workspace</b> — <a href="#workspace">favourites and notes</a>, <a href="#system">system data</a> that calculators can start from, and a <a href="#report">study report</a> that collects results and prints them as one document. A <b>rule set</b> (General IEC, IEEE / North America or Marine / class) sets the limits that results are checked against; the badge in the header shows which is active.</li>
   </ul>
 
   <h2 id="a-page">How a calculator page works</h2>
   <p>Every calculator follows the same structure, so you always know where to look:</p>
   <ol class="about-list">
-    <li><b>Formulas</b> and the <b>variables</b> with their units.</li>
-    <li>A <b>diagram</b> explaining the principle.</li>
-    <li>The <b>calculator</b>: change any input and the results update instantly. SI prefixes are accepted (4k7, 10µ, 2M); inputs that don't apply to your choice are hidden, and inputs are grouped by topic.</li>
-    <li><b>Live diagrams</b> that redraw with your values — curves, phasors, bar charts and time simulations.</li>
+    <li>At the top: the title, the <b>key formula</b>, the validation badge where a published example exists, and the most related calculations.</li>
+    <li>The <b>calculator</b>: change any input and the results update instantly, with live diagrams — curves, phasors, bar charts and time simulations. SI prefixes are accepted (4k7, 10µ, 2M); inputs that don't apply to your choice are hidden, and inputs are grouped by topic.</li>
     <li>A <b>worked example</b> with real numbers, compared live with your own inputs.</li>
-    <li>The <b>explanation</b>, <b>related calculations</b>, <b>standards</b>, <b>relevant literature</b> and practical <b>notes</b>.</li>
+    <li><b>Theory</b>: the formulas, the variables with their units, a diagram of the principle, the explanation and practical notes.</li>
+    <li><b>References</b>: the standards, class rules and books that apply, in one block with tabs (it opens in full when printed).</li>
+    <li><b>Related calculations</b> and <b>My notes</b>.</li>
   </ol>
   <p>You can <b>share a link</b> with your inputs, <b>print</b> a one-page calculation, star pages as <b>favourites</b>, write your own notes on each page, and set your defaults (frequency, voltage, units, number format, theme and which sections are shown) under <a href="#" onclick="openPanel();return false">Customize</a>.</p>
 
@@ -10610,10 +10612,10 @@ function renderAbout(){
 function route(){
   document.body.classList.remove("onhome");
   const id=currentId(), sec=SECTIONS.find(s=>s.id===id), cat=catBySlug(id), par=parentBySlug(id);
-  const openUp=g=>{NAV_OPEN[g]=true; const p=parentOf(g); if(p) NAV_OPEN[p]=true; saveNav();};
+  const openUp=g=>{NAV_OPEN={}; NAV_OPEN[g]=true; const p=parentOf(g); if(p) NAV_OPEN[p]=true; saveNav();};
   if(sec && !S.hidden.includes(id)){ openUp(sec.g); renderSection(sec); }
   else if(cat && catList().includes(cat)){ openUp(cat); renderCategory(cat); }
-  else if(par){ NAV_OPEN[par]=true; saveNav(); renderParent(par); }
+  else if(par){ NAV_OPEN={[par]:true}; saveNav(); renderParent(par); }
   else if(id==="about"){ renderAbout(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
   else if(id==="workspace"){ const sc=renderWorkspace(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!sc) window.scrollTo(0,0); return; }
   else if(id==="system"||id==="report"){ (id==="system"?renderSystem:renderReport)(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
