@@ -587,6 +587,8 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .rform{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:baseline}.rform .cf{white-space:normal}.rout{max-width:640px}.rfig{max-width:640px}.repcover{display:none}
 @media print{body.prep .noprint,body.prep .rnote{display:none!important}body.prep .rnotep{display:block;font-style:italic}body.prep .repcover{display:block;break-after:page}body.prep .ritem{break-before:page;border:0;margin:0;padding:0}body.prep .crumb,body.prep .sblock{display:none!important}body.prep .repcover h1{font-size:22pt;margin-top:30mm}body.prep .ritem h3{break-after:avoid}body.prep .ritem table,body.prep .rfig,body.prep .rform{break-inside:avoid}.repinfo td:first-child{font-weight:600;width:40%}}
 .scard{min-width:0;max-width:100%}.scard .cf{overflow-x:auto;max-width:100%}.tblwrap{overflow-x:auto;max-width:100%}.tblwrap .settab{font-size:.8rem}.tblwrap .settab td,.tblwrap .settab th{padding-left:5px;padding-right:5px}
+.valid{margin:6px 0 14px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--panel)}.valid summary{cursor:pointer;font-size:.9rem}.vbadge{display:inline-block;font-weight:700;font-size:.78rem;padding:2px 8px;border-radius:12px;background:#15803d;color:#fff;margin-right:4px}.vbadge.bad{background:var(--err)}.vcase{margin-top:10px}.vcase p{margin:4px 0}.vok{color:#15803d;font-weight:600}.vbad{color:var(--err);font-weight:600}
+@media print{.valid{display:none}}
 .rulenote{display:block;margin-top:4px;font-size:.8rem;color:var(--muted)}.rulenote b{color:var(--text)}
 .extlink{font-size:.78rem;white-space:nowrap;margin-left:6px}.sext{margin:8px 0 0}.sext .extlink{margin:0;font-size:.85rem}table.stds .code .extlink{display:inline-block;margin-left:4px}
 .litlink{font-size:.78rem;white-space:nowrap;margin-left:4px}.litref{margin:6px 0 4px;line-height:1.5}.litused ul{margin:6px 0 0;padding-left:1.1em}.litused li{margin:2px 0;font-size:.88rem}.litused li span{color:var(--muted)}.litused a{display:inline;margin:0;padding:0;border:0;background:none}
@@ -2042,12 +2044,14 @@ const SECTIONS = [
       {k:"ST",label:"Transformer S<sub>rT</sub>",unit:"VA",opt:1,def:"1M"},
       {k:"uk",label:"Transformer u<sub>kr</sub>",unit:"%",p:false,opt:1,def:6},
       {k:"Pk",label:"Load losses P<sub>krT</sub>",unit:"W",opt:1,def:"10.5k"},
+      {k:"UrT",label:"Transformer rated voltage U<sub>rTLV</sub>",unit:"V",opt:1,hint:"Optional — e.g. 410 V for a 400 V system; empty = U<sub>n</sub>"},
       {k:"kt",label:"Apply K<sub>T</sub> correction",type:"select",options:[["1","Yes (network transformer)"],["0","No"]],def:"1"},
       {k:"L",label:"Cable length",unit:"m",p:false,def:50},
       {k:"A",label:"Cross-section per conductor",unit:"mm²",p:false,def:240},
       {k:"np",label:"Parallel cables per phase",p:false,def:1},
       {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
       {k:"xl",label:"Cable reactance X′",unit:"Ω/km",p:false,def:0.08},
+      {k:"rl",label:"Cable resistance R′ at 20 °C",unit:"Ω/km",p:false,opt:1,hint:"Optional — from the data sheet; empty = from ρ and the cross-section"},
       {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:20,hint:"20 °C for max, end-of-fault temperature for min"},
       {k:"SM",label:"Motors at the fault bus, total S<sub>rM</sub>",unit:"VA",opt:1,hint:"Optional — leave empty to ignore motors (use for maximum currents only)"},
       {k:"lrm",show:v=>v.SM!=="",label:"Motor I<sub>LR</sub>/I<sub>rM</sub>",p:false,def:5}
@@ -2057,19 +2061,20 @@ const SECTIONS = [
       if(v.Sk<=0) fail("Network short-circuit power must be greater than zero.");
       if(v.np<1) fail("Number of parallel cables must be at least 1.");
       // Network feeder, referred to fault-side voltage
-      const ZQ=cQ*v.U*v.U/v.Sk, XQ=ZQ/Math.sqrt(1+v.rxQ*v.rxQ), RQ=v.rxQ*XQ;
+      const Ur=v.UrT>0?v.UrT:v.U; if(v.UrT!=null&&!(v.UrT>0)) fail("Transformer rated voltage must be greater than zero.");
+      const ZQ=cQ*Ur*Ur/v.Sk, XQ=ZQ/Math.sqrt(1+v.rxQ*v.rxQ), RQ=v.rxQ*XQ;
       // Transformer
       let RT=0, XT=0, KT=1, hasT=v.ST!=null;
       if(hasT){
         if(v.uk==null||v.Pk==null) fail("Enter u<sub>kr</sub> and P<sub>krT</sub> for the transformer.");
-        const Zb=v.U*v.U/v.ST, ZT=v.uk/100*Zb; RT=v.Pk*v.U*v.U/(v.ST*v.ST);
+        const Zb=Ur*Ur/v.ST, ZT=v.uk/100*Zb; RT=v.Pk*Ur*Ur/(v.ST*v.ST);
         if(RT>=ZT) fail("Load losses are too high for the given u<sub>kr</sub> (R<sub>T</sub> ≥ Z<sub>T</sub>).");
         XT=Math.sqrt(ZT*ZT-RT*RT);
         if(v.kt==="1") KT=0.95*cmax/(1+0.6*XT/Zb);
         RT*=KT; XT*=KT;
       }
       // Cable
-      const RL=v.A>0?rho(v.m)*v.L/(v.A*v.np)*(1+alpha(v.m)*(v.th-20)):0, XL=v.xl*v.L/1000/v.np;
+      const RL=(v.rl>0?v.rl/1000*v.L/v.np:v.A>0?rho(v.m)*v.L/(v.A*v.np):0)*(1+alpha(v.m)*(v.th-20)), XL=v.xl*v.L/1000/v.np;
       const R=RQ+RT+RL, X=XQ+XT+XL, Z=Math.hypot(R,X);
       const Ik3n=c*v.U/(SQ3*Z), kap=1.02+0.98*Math.exp(-3*R/X);
       // Asynchronous motors (IEC 60909-0): Z_M = (1/(I_LR/I_rM))·U²/S_rM, LV motor groups R_M/X_M = 0.42 → κ_M ≈ 1.3
@@ -2097,7 +2102,7 @@ const SECTIONS = [
       r.push({l:"Short-circuit power S″<sub>k</sub>",v:SQ3*v.U*Ik3,u:"VA"});
       r.push({l:"I<sub>b</sub> network part (far from generator)",v:Ik3n,u:"A"});
       r.plot={ZQ:Math.hypot(RQ,XQ),ZT:Math.hypot(RT,XT),ZL:Math.hypot(RL,XL),Z,hasT};   // used by the live figure
-      return r;
+      r.zz={RQ,XQ,RT,XT,KT,RL,XL,Ik3:Ik3n}; return r;
     }
   },
   text:`<p>IEC 60909-0 replaces all sources with one <b>equivalent voltage source</b> c·U<sub>n</sub>/√3 at the fault location. All other sources are short-circuited and only their internal impedances remain. Load currents, line capacitances and non-rotating loads are neglected. The voltage factor c covers voltage variations, transformer tap positions and the simplifications.</p>
@@ -9823,7 +9828,7 @@ function renderSection(sec){
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
   let h=`<div class="printhead"><b>${esc(S.title)} — ${sec.t}</b><span>${new Date().toLocaleDateString(S.locale)}</span></div>`;
-  h+=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(sec.g)}<a href="#${catSlug(sec.g)}">${esc(sec.g)}</a> <span>›</span> ${sec.t}</p><h1>${sec.t} ${favBtn(sec.id)}</h1><p class="lead">${sec.intro}</p>${RL.length?`<p class="rel-chips"><span>Related:</span>${RL.map(x=>`<a href="#${x.id}">${x.t}</a>`).join("")}</p>`:""}`;
+  h+=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(sec.g)}<a href="#${catSlug(sec.g)}">${esc(sec.g)}</a> <span>›</span> ${sec.t}</p><h1>${sec.t} ${favBtn(sec.id)}</h1><p class="lead">${sec.intro}</p>${validHTML(sec)}${RL.length?`<p class="rel-chips"><span>Related:</span>${RL.map(x=>`<a href="#${x.id}">${x.t}</a>`).join("")}</p>`:""}`;
   h+=B.map(b=>`<section class="${b.keep?"kblock":"sblock"}${b.id==="mynotes"&&!S.notes[sec.id]?" notes-empty":""}">${b.title?`<h2 id="s-${b.id}">${b.title}</h2>`:""}${b.html}</section>`).join("");
   h+=`<div class="pager">${prev?`<a href="#${prev.id}"><span>← Previous</span>${prev.t}</a>`:`<a href="#${cs}"><span>← Back to</span>${esc(sec.g)}</a>`}${next?`<a class="nx" href="#${next.id}"><span>Next →</span>${next.t}</a>`:`<a class="nx" href="#${cs}"><span>Back to →</span>${esc(sec.g)}</a>`}</div>`;
   h+=footer()+`</article>`;
@@ -10312,6 +10317,39 @@ function bindRep(){
 }
 
 /* =====================================================================
+   VALIDATION — calculators re-run on published worked examples; shown on the page as "Validated against …"
+   ===================================================================== */
+const vnum=(res,re)=>{ const r=res.find(x=>re.test(String(x.l).replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim())); if(!r) return NaN; return typeof r.v==="number"?r.v:parseFloat(strip(String(r.v)).replace(/,/g,"")); };
+const VALID={
+ "arc-flash-ieee1584":[
+  {src:"IEEE 1584-2018, Annex D.2 — 480 V switchgear",desc:"VCB, 45 kA, 32 mm gap, 610 × 610 × 254 mm enclosure, 609.6 mm working distance, 61.3 ms / 319 ms",
+   inp:{V:480,ec:"VCB",Ibf:45000,G:32,D:609.6,T:0.0613,Tmin:0.319,H:610,W:610,Dp:254},
+   chk:[["Incident energy at I<sub>arc</sub>",r=>vnum(r,/^Incident energy at Iarc$/),11.585,"J/cm²"],["Incident energy at I<sub>arc,min</sub>",r=>vnum(r,/^Incident energy at Iarc,min$/),53.156,"J/cm²"],["Arc flash boundary",r=>vnum(r,/^Worst case arc flash boundary$/),2669,"mm"]]},
+  {src:"IEEE 1584-2018, Annex D.1 — 4.16 kV switchgear",desc:"VCB, 15 kA, 104 mm gap, 1143 × 762 mm enclosure, 914.4 mm working distance, 197 ms / 223 ms",
+   inp:{V:4160,ec:"VCB",Ibf:15000,G:104,D:914.4,T:0.197,Tmin:0.223,H:1143,W:762,Dp:762},
+   chk:[["Incident energy (reduced arcing current, governing)",r=>vnum(r,/^Incident energy at Iarc,min$/),13.343,"J/cm²"],["Arc flash boundary",r=>vnum(r,/^Worst case arc flash boundary$/),1704,"mm"]]}],
+ "iec-60909":[
+  {src:"IEC TR 60909-4:2021, Clause 5 — 400 V network",desc:"Feeder 20 kV / 10 kA, transformer T1 630 kVA 4 % 6.5 kW (410 V), cable L1 2 × 4 × 240 mm², 10 m; element impedances referred to 410 V",
+   inp:{c:"1.05",U:400,Sk:346410162,rxQ:0.1,ST:630000,uk:4,Pk:6500,UrT:410,kt:"1",L:10,A:240,np:2,m:"cu",xl:0.079,rl:0.077,th:20,SM:null},
+   chk:[["X<sub>Qt</sub>",r=>r.zz.XQ*1e3,0.531,"mΩ"],["K<sub>T</sub>",r=>r.zz.KT,0.975,""],["R<sub>T1K</sub>",r=>r.zz.RT*1e3,2.684,"mΩ"],["X<sub>T1K</sub>",r=>r.zz.XT*1e3,10.054,"mΩ"],["R<sub>L1</sub> + jX<sub>L1</sub>",r=>Math.hypot(r.zz.RL,r.zz.XL)*1e3,Math.hypot(0.385,0.395),"mΩ"]]}],
+ "cable-adiabatic":[
+  {src:"IEC 60364-5-54, Table A.54.4 / IEC 60949 — k factors",desc:"Copper, PVC 70 → 160 °C",inp:{m:"cu",ins:"70-160"},chk:[["k (Cu, PVC)",r=>vnum(r,/^k factor$/),115,""]]},
+  {src:"IEC 60364-5-54, Table A.54.4 / IEC 60949 — k factors",desc:"Copper, XLPE/EPR 90 → 250 °C",inp:{m:"cu",ins:"90-250"},chk:[["k (Cu, XLPE)",r=>vnum(r,/^k factor$/),143,""]]}],
+ "marine-cable-rating":[
+  {src:"IEC 60092-352, Table B.4 — 90 °C, 45 °C ambient",desc:"3 or 4 core cable, 180 A design current",inp:{I:180,ins:"90",cores:"3",amb:45,bun:"0",n:1},chk:[["Rating of the selected 95 mm² cable",r=>vnum(r,/^Current-carrying capacity Iz$/),205,"A"]]}]
+};
+function runCase(sec,c){ const d={}; for(const i of sec.calc.inputs){ const x=String(typeof i.def==="function"?i.def():(i.def??"")).trim();
+    d[i.k]=i.type==="select"||i.type==="text"?x:i.type==="list"?x.split(/[\s,;]+/).filter(Boolean).map(q=>parseNum(q,true)):(x===""?null:parseNum(x,i.p!==false)); }
+  Object.assign(d,c.inp); return sec.calc.compute(d); }
+function validHTML(sec){ const L=VALID[sec.id]; if(!L) return ""; let all=true;
+  const rows=L.map((c,ci)=>{ let res=null; try{ res=runCase(sec,c); }catch(e){} const lines=c.chk.map(([l,g,pub,u])=>{ const v=res?g(res):NaN, dv=isFinite(v)?Math.abs(v-pub)/Math.abs(pub)*100:Infinity, ok=dv<=0.5; if(!ok) all=false;
+      const f=x=>isFinite(x)?(+x.toPrecision(5)).toLocaleString(S.locale,{maximumFractionDigits:3}):"—";
+      return `<tr><td>${l}</td><td>${f(pub)} ${u}</td><td>${f(v)} ${u}</td><td class="${ok?"vok":"vbad"}">${ok?"✓":"✗"} ${isFinite(dv)?dv.toFixed(2)+" %":""}</td></tr>`; }).join("");
+    const q=Object.entries(c.inp).filter(([,x])=>x!=null).map(([k,x])=>encodeURIComponent(k)+"="+encodeURIComponent(x)).join("&");
+    return `<div class="vcase"><p><b>${c.src}</b><br><span class="small">${c.desc}</span> <a class="small" href="#${sec.id}?${q}" onclick="setTimeout(()=>route(),0)">Load this case</a></p><div class="tblwrap"><table class="settab"><tr><th></th><th>Published</th><th>This calculator</th><th>Deviation</th></tr>${lines}</table></div></div>`; }).join("");
+  return `<details class="valid"${all?"":" open"}><summary><span class="vbadge${all?"":" bad"}">${all?"✓ Validated":"⚠ Check"}</span> against ${L.length} published worked example${L.length>1?"s":""} — ${[...new Set(L.map(c=>c.src.split(",")[0].split(" —")[0]))].join(", ")}</summary>${rows}<p class="small">The calculator is run live on the published inputs every time this page opens; a match is a deviation of 0.5 % or less.</p></details>`; }
+
+/* =====================================================================
    ABOUT PAGE  (#about)
    ===================================================================== */
 function renderAbout(){
@@ -10321,6 +10359,7 @@ function renderAbout(){
   let h=`<div class="secwrap"><article class="page about"><p class="crumb"><a href="#home">Overview</a> <span>›</span> About</p>
   <h1>About ${esc(S.title)}</h1>
   <p class="lead">A free, open collection of electrical engineering calculators — each with the formula, the variables, a diagram, a worked example, the explanation and the standards behind it.</p>
+  <p><b>Validated against published examples.</b> Where a standard or technical report publishes a worked example, the calculator is re-run on it every time the page opens and the comparison is shown under the title — for example IEEE 1584-2018 Annex D, IEC TR 60909-4 and the IEC 60092-352 and IEC 60364-5-54 tables.</p>
   <p><b>Works offline.</b> After your first visit the whole site is stored in your browser, so it also works on board or on site without a connection. You can install it as an app: in Chrome or Edge use <i>Install app</i> in the address bar or menu; on iPhone and iPad use <i>Share → Add to Home Screen</i>; on Android <i>Add to Home screen</i>. Your favourites, notes, system data and study report stay in that browser.</p>
   <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${nCat}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${nLit}</b>books &amp; papers</a></div>
 
