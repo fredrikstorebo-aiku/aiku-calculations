@@ -575,7 +575,7 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 @media print{.rel-chips{display:none}}
 .litlink{font-size:.78rem;white-space:nowrap;margin-left:4px}.litref{margin:6px 0 4px;line-height:1.5}.litused ul{margin:6px 0 0;padding-left:1.1em}.litused li{margin:2px 0;font-size:.88rem}.litused li span{color:var(--muted)}.litused a{display:inline;margin:0;padding:0;border:0;background:none}
 .favbtn{font:inherit;font-size:.62em;line-height:1;vertical-align:.18em;margin-left:.2em;padding:.12em .22em;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:4px}.favbtn:hover{color:var(--accent)}.favbtn.on{color:var(--accent)}
-.favtile{position:relative}.favtile .favbtn{position:absolute;top:8px;right:8px;font-size:1.1rem;vertical-align:0;background:var(--panel)}.favempty{color:var(--muted);margin:4px 0 0;padding:14px 16px;border:1px dashed var(--line);border-radius:6px}
+.stdcard .shead .sbody{margin-left:auto}.stdcard .shead .favbtn{font-size:1.15rem;vertical-align:0;margin-left:4px;align-self:center}.favtile{position:relative}.favtile .favbtn{position:absolute;top:8px;right:8px;font-size:1.1rem;vertical-align:0;background:var(--panel)}.favempty{color:var(--muted);margin:4px 0 0;padding:14px 16px;border:1px dashed var(--line);border-radius:6px}
 nav a.isfav::after{content:" ★";color:var(--accent);font-size:.8em}
 @media print{.favbtn{display:none}}
 .about h2{scroll-margin-top:80px;margin-top:2.2em}.about p,.about li{line-height:1.7}.about-list{padding-left:1.3em}.about-list li{margin:0 0 8px}.about .fstats{margin:26px 0 10px}.about .btn{margin:6px 8px 0 0}
@@ -9148,8 +9148,12 @@ function renderHome(){
   </div><div class="fh-art">${HERO_SVG}</div></section>
   <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${Object.keys(REFS).length}</b>books &amp; papers</a><span><b>100%</b>free, in your browser</span></div>`;
   if(!vis.length){ mainEl.innerHTML=h+`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p></div>`; wireFront(); return; }
-  const favs=getFav().map(id=>vis.find(s=>s.id===id)).filter(Boolean);
-  h+=`<section class="fsec ffav"><div class="fsh"><h2>★ Favourites</h2>${favs.length?`<span class="small">${favs.length} saved in this browser</span>`:""}</div>${favs.length?`<div class="ptiles">${favs.map(s=>`<div class="favtile">${tile(s)}${favBtn(s.id)}</div>`).join("")}</div>`:`<p class="favempty">Click the ☆ next to a calculator's title to pin it here.</p>`}</section>`;
+  const favTile=id=>{ const sec=vis.find(s=>s.id===id); if(sec) return [0,tile(sec)];
+      if(id.startsWith("std-")){ const e=STD_INFO.find(x=>stdSlug(x[0])===id); if(e) return [1,`<a class="ptile" href="#${id}"><span class="ico">§</span><span class="pt"><b>${esc(e[0])}</b><small>Standard · ${esc(e[1])}</small><span class="pd">${esc(e[2]).slice(0,90)}</span></span><span class="arr">→</span></a>`]; }
+      if(id.startsWith("lit-")){ const k=id.slice(4); if(REFS[k]){ const t=strip(REFS[k]).replace(/\s+/g," ").replace(/\s+,/g,","), q=t.match(/“([^”]+)”/), m=REFS[k].match(/<i>(.*?)<\/i>/), title=q?q[1].replace(/,$/,""):m?strip(m[1]):t, auth=t.split(/,\s*(?=[“"]|[A-Z][a-z])/)[0]; return [2,`<a class="ptile" href="#${id}"><span class="ico">¶</span><span class="pt"><b>${esc(title.length>70?title.slice(0,68)+"…":title)}</b><small>${litType(k)} · ${esc(auth.slice(0,60))}</small><span class="pd">${esc(t.slice(0,90))}</span></span><span class="arr">→</span></a>`]; } }
+      return null; };
+  const favs=getFav().map(id=>[id,favTile(id)]).filter(x=>x[1]).sort((a,b)=>a[1][0]-b[1][0]);
+  h+=`<section class="fsec ffav"><div class="fsh"><h2>★ Favourites</h2>${favs.length?`<span class="small">${favs.length} saved in this browser</span>`:""}</div>${favs.length?`<div class="ptiles">${favs.map(([id,t])=>`<div class="favtile">${t[1]}${favBtn(id)}</div>`).join("")}</div>`:`<p class="favempty">Click the ☆ next to a calculator's title, a standard or a book in the libraries to pin it here.</p>`}</section>`;
   const recent=getRecent().map(id=>vis.find(s=>s.id===id)).filter(Boolean).slice(0,4);
   if(recent.length) h+=`<section class="fsec"><div class="fsh"><h2>Continue where you left off</h2><button type="button" class="linkbtn" id="clrRecent">Clear</button></div><div class="ptiles">${recent.map(tile).join("")}</div></section>`;
   const pop=POPULAR.map(id=>vis.find(s=>s.id===id)).filter(Boolean).filter(s=>!recent.includes(s)).slice(0,6);
@@ -9385,7 +9389,7 @@ const STD_BODIES=["IEC","IEEE","ISO","ISO/IEC","CENELEC","EU","NFPA","NEMA","CSA
 function stdCard(e){
   const [code,body,title,topic,scope,keys,note]=e, used=[...(STD_USED[code]||[])].map(id=>SECTIONS.find(s=>s.id===id)).filter(Boolean);
   return `<article class="stdcard" id="${stdSlug(code)}" data-body="${esc(body)}" data-q="${esc((code+" "+title+" "+scope+" "+keys).toLowerCase())}">
-    <div class="shead"><span class="scode">${esc(code)}</span><span class="sbody">${esc(body)}</span></div>
+    <div class="shead"><span class="scode">${esc(code)}</span><span class="sbody">${esc(body)}</span>${favBtn(stdSlug(code))}</div>
     <h3>${esc(title)}</h3>
     <p>${esc(scope)}</p>
     <div class="skeys"><b>Key content</b><ul>${keys.split("|").map(k=>`<li>${esc(k)}</li>`).join("")}</ul></div>
@@ -9431,7 +9435,7 @@ const litSort=k=>REFS[k].replace(/<[^>]+>/g,"").replace(/^[^A-Za-z]+/,"");
 function litCard(k){
   const used=(LIT_USED[k]||[]).map(([id,n])=>[SECTIONS.find(s=>s.id===id),n]).filter(x=>x[0]&&!S.hidden.includes(x[0].id)), ty=litType(k);
   return `<article class="stdcard litcard" id="lit-${k}" data-body="${ty}" data-q="${esc((strip(REFS[k])+" "+used.map(u=>u[0].t+" "+strip(u[1])).join(" ")).toLowerCase())}">
-    <div class="shead"><span class="scode">${ty}</span><span class="sbody">${esc(LIT_TOPICS[litTopic(k)])}</span></div>
+    <div class="shead"><span class="scode">${ty}</span><span class="sbody">${esc(LIT_TOPICS[litTopic(k)])}</span>${favBtn("lit-"+k)}</div>
     <p class="litref">${REFS[k]}</p>
     ${used.length?`<div class="sused litused"><b>Cited on this site</b><ul>${used.map(([s,n])=>`<li><a href="#${s.id}">${s.t}</a>${n?` — <span>${n}</span>`:""}</li>`).join("")}</ul></div>`:""}
   </article>`;
