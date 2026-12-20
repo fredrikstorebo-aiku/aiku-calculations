@@ -9823,7 +9823,7 @@ function renderSection(sec){
   const RL=relatedOf(sec); if(RL.length) add("related","Related calculations",`<ul class="rel-list">${RL.map(x=>`<li><a href="#${x.id}"><b>${x.t}</b><span class="rel-cat">${esc(x.g)}</span></a><small>${firstSentence(x.intro)}</small></li>`).join("")}</ul>`);
   if(sec.html) add("ref","",sec.html);
   if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}${stdTargets(c).filter(k=>STD_BY_CODE[k]).map(k=>stdExt(k,"↗")).join("")}${(()=>{const e=stdTargets(c).map(edOf).filter(Boolean);return e.length?`<span class="edn">Ed. ${esc(e.join(" / "))}</span>`:""})()}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
-  if(CLASS_MAP[sec.id]) add("classrules","Class rules",`<table class="stds">${[...CLASS_MAP[sec.id]].sort((a,b)=>(a[0].startsWith("IACS")?0:1)-(b[0].startsWith("IACS")?0:1)).map(([c,n])=>{const e=CLASS_INFO.find(x=>x[0]===c);return `<tr><td class="code"><a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${esc(c)}</a>${clsExt(c,"↗")}${edOf(c)?`<span class="edn">${esc(edOf(c))}</span>`:""}</td><td>${e?esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")):""}<small>${n}</small></td></tr>`}).join("")}${clsHasMain(sec.id)?`<tr><td class="code">${CLS_OTHERS.map(([c,b])=>`<a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${b}</a>${clsExt(c,"↗")}`).join(" · ")}</td><td>Same topic in the Lloyd’s Register, Bureau Veritas and ClassNK rules<small>LR Pt 6 Ch 2 · BV NR467 Pt C Ch 2 · ClassNK Part H</small></td></tr>`:""}</table><p class="small">For ships and offshore units. IACS unified requirements apply under every IACS member society. Click a rule for a summary in the <a href="#class-rules">Class Rules library</a>; ↗ opens it at the society's website. Always use the edition that applies to the vessel.</p>`);
+  if(CLASS_MAP[sec.id]) add("classrules","Class rules",`<table class="stds">${[...CLASS_MAP[sec.id]].sort((a,b)=>(a[0].startsWith("IACS")?0:1)-(b[0].startsWith("IACS")?0:1)).map(([c,n])=>{const e=CLASS_INFO.find(x=>x[0]===c);return `<tr><td class="code"><a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${esc(c)}</a>${clsExt(c,"↗")}${edOf(c)?`<span class="edn">${esc(edOf(c))}</span>`:""}</td><td>${e?esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")):""}<small>${n}</small></td></tr>`}).join("")}${clsHasMain(sec.id)?`<tr><td class="code">${CLS_OTHERS.map(([c,b])=>`<a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${b}</a>${clsExt(c,"↗")}`).join(" · ")}</td><td>Same topic in the Lloyd’s Register, Bureau Veritas and ClassNK rules<small>LR Pt 6 Ch 2 · BV NR467 Pt C Ch 2 · ClassNK Part H</small></td></tr><tr><td class="code">${NO_ROW.map(c=>`<a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${c}</a>${clsExt(c,"↗")}`).join(" · ")}</td><td>Norwegian flag: regulation and the standard used to meet it<small>Forskrift om maritime elektriske anlegg · NEK 410A (IEC 60092 series)</small></td></tr>`:""}</table><p class="small">For ships and offshore units. IACS unified requirements apply under every IACS member society. Click a rule for a summary in the <a href="#class-rules">Class Rules library</a>; ↗ opens it at the society's website. Always use the edition that applies to the vessel.</p>`);
   if(LIT[sec.id]) add("literature","Relevant literature",`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]} <a class="litlink" href="#lit-${k}" title="Open in the Literature Library">Library ›</a>${litExt(k)}${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. See all of them in the <a href="#literature">Literature Library</a>. Editions change; use the latest available.</p>`);
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
@@ -9907,8 +9907,8 @@ function litUrl(k){
 }
 function litExt(k){const [u,l]=litUrl(k); return `<a class="extlink" href="${u}" target="_blank" rel="noopener" title="Look up this reference (opens in a new tab)">${l} ↗</a>`;}
 /* ---- Class rules: DNV and ABS (classification societies) ---- */
-const CLS_BODIES=["IACS","DNV","ABS","LR","BV","ClassNK"];
-const CLS_TOPICS={I:"IACS unified requirements (all member societies)",R:"Main class rules – electrical",O:"Offshore units",N:"Additional class notations & guides",G:"Guidance notes"};
+const CLS_BODIES=["IACS","DNV","ABS","LR","BV","ClassNK","Norway"];
+const CLS_TOPICS={I:"IACS unified requirements (all member societies)",W:"Norwegian regulations & standards",R:"Main class rules – electrical",O:"Offshore units",N:"Additional class notations & guides",G:"Guidance notes"};
 // [code, body, title, topicLetter, scope, "k1|k2", note]
 const CLASS_INFO=[
 ["LR Ships Pt 6 Ch 2","LR","Lloyd’s Register Rules and Regulations for the Classification of Ships – Part 6 Control, Electrical, Refrigeration and Fire, Chapter 2 Electrical Engineering","R",
@@ -9943,6 +9943,30 @@ const CLASS_INFO=[
  "Requires monitoring of harmonic distortion on ships where harmonic filters are installed on the main busbars, so that filter deterioration is detected early. Filters for single-application drives such as pump motors are excluded.",
  "Applies where harmonic filters are fitted on main busbars|Distortion measured under seagoing conditions and recorded|Re-measurement after changes to the distribution system or consumers|Existing ships: measurement at periodical surveys",
  "Applies on top of the THD limit in each society's rules (typically 8 %)."],
+["FME","Norway","Forskrift om maritime elektriske anlegg (FME) — Regulations relating to maritime electrical installations","W",
+ "The Norwegian regulation for electrical installations on Norwegian ships, mobile offshore units and other maritime installations, low and high voltage. It sets functional safety requirements; DSB (Norwegian Directorate for Civil Protection) supervises it alongside the Norwegian Maritime Authority, and the Norwegian Ocean Industry Authority (Havindustritilsynet) for petroleum activities.",
+ "Functional requirements for safety, power quality and availability of supply|Documentation, declaration of conformity and notification of work|Qualification of the electrical contractor and the designer|Inspection and supervision by DSB|Points to NEK 410 as the method to meet the requirements",
+ "Applies to Norwegian-flagged ships and units in addition to class rules. Designing to NEK 410 is the accepted way to show compliance."],
+["NEK 410A","Norway","NEK 410A — Elektriske installasjoner i skip (Electrical installations in ships): design, equipment, installation, verification and testing","W",
+ "The Norwegian standard collection for ship electrical installations, based on the IEC 60092 series. It is the central reference of FME and also builds on the standards that SOLAS refers to.",
+ "System design, sources of power, distribution and protection (IEC 60092-101/-201/-202)|Equipment requirements (generators, motors, transformers, switchgear)|Installation, verification and testing|Norwegian national notes and interpretations (www.nek410.no)",
+ "Use NEK 410A for the general design; the special installations are in NEK 410B."],
+["NEK 410B","Norway","NEK 410B — Elektriske installasjoner i skip, spesielle anlegg (special installations)","W",
+ "The second part of NEK 410: special installations — electric propulsion, steering gear, tankers, ships carrying dangerous goods, small vessels, and the selection and installation of cables (NEK IEC 60092-352). Replaces NEK 410-2:2010.",
+ "Electric propulsion plant (IEC 60092-501)|Tankers and dangerous goods|Small vessels|Choice and installation of cables (NEK IEC 60092-352)|Special installations and EMC",
+ "The cable ratings on the marine cable page follow IEC 60092-352, which NEK 410B adopts."],
+["NORSOK E-001","Norway","NORSOK E-001 — Electrical systems","W",
+ "The Norwegian petroleum-industry standard for electrical systems on offshore installations on the Norwegian continental shelf, up to 35 kV AC and 1500 V DC. It follows the IEC 61892 series clause by clause and adds Norwegian requirements.",
+ "System design, load studies and power system studies|Earthing and protection|Equipment requirements (switchgear, transformers, motors, UPS, batteries)|Hazardous areas|Installation and documentation",
+ "Used with IEC 61892 for fixed and mobile units in petroleum activities on the NCS."],
+["NEK 400","Norway","NEK 400 — Elektriske lavspenningsinstallasjoner (Low-voltage electrical installations)","W",
+ "The Norwegian low-voltage installation standard, based on IEC 60364 / HD 60364 with national requirements. Amendment 2 adds NEK 400-8-825 on the supply of electric vessels from shore.",
+ "Protection against electric shock and overcurrent|Selection of cables, voltage drop and current-carrying capacity|Verification and documentation|Special installations, including 8-825 supply of electric vessels (shore charging)",
+ "Applies to land installations under FEL; for the ship side use FME / NEK 410."],
+["NEK NSPEK 411","Norway","NEK NSPEK 411 — Maritime battery systems","W",
+ "Norwegian specification for maritime battery systems, followed up by NEK's committee NK 18 together with NEK 410.",
+ "Battery system design and safety|Battery room and ventilation|Monitoring and protection|Installation and testing",
+ "Relevant for hybrid and battery-electric vessels under Norwegian flag."],
 ["DNV-RU-SHIP Pt.4 Ch.8","DNV","Rules for classification: Ships – Part 4 Systems and components, Chapter 8 Electrical installations","R",
  "DNV's main-class requirements for electrical installations on ships. Covers electric power supply systems, battery systems, power distribution, switchgear and controlgear assemblies, rotating machines, electrical equipment and cables, hazardous areas, electric propulsion and installation. Sec.2 System design holds most of the system-level requirements used on this site.",
  "Sec.2 System design: capacity and redundancy of main and emergency power, voltage and frequency tolerances, harmonic distortion limits, protection and selectivity, short-circuit calculation, earthing|Main power must cover normal operation and habitable conditions without the emergency source|Generator transient response, load shedding and preferential tripping|Rotating machines, transformers, semiconductor converters, batteries|Cables: selection, current rating, voltage drop and short-circuit withstand|Switchgear: ratings, internal arc and protection|Electric propulsion and documentation/testing requirements",
@@ -10005,11 +10029,12 @@ const CL_HARM=[[D8,"Sec.2: harmonic distortion limits"],[A8,"4-8-2 harmonic dist
 const CL_GEN=[["IACS UR E5","Transient voltage ±20 % / 1.5 s, frequency ±10 % / 5 s"],[D8,"Sec.2: generator capacity, transient voltage and frequency"],[A8,"4-8-2 power sources; 4-8-3 generators"],[DO,"Offshore units"]];
 const CL_DRV=[[D8,"Semiconductor converters and harmonics"],[A8,"4-8-3 semiconductor converters; 4-8-5 electric propulsion"],["ABS 150","Drive harmonics"]];
 const CLASS_MAP={
-  "marine-ela":[[D8,"Sec.2: capacity of main and emergency power, one generator in reserve"],[A8,"4-8-2 sources of power"],[DO,"Offshore units"],[AO,"Offshore units"]],
-  "shore-connection":[[D8,"HV systems and shore connection"],[A8,"4-8-5 high voltage systems"],["IACS UR E11","HV systems above 1 kV"]],
-  "marine-cable-rating":[[D8,"Cables: current rating at 45 °C, voltage drop"],[A8,"4-8-3 cables"],[DO,"Offshore units"]],
-  "dp-wcf":[[D63,"DP notations: redundancy and worst-case failure"],["ABS 191","DP power systems"],[D8,"Power supply redundancy"]],
-  "it-insulation":[[D8,"Earth-fault detection on insulated systems"],[A8,"4-8-2 earth detection"],[DO,"Offshore units"]],
+  "iec-61363":[["NORSOK E-001","Offshore (NCS): short-circuit studies"]],
+  "marine-ela":[[D8,"Sec.2: capacity of main and emergency power, one generator in reserve"],[A8,"4-8-2 sources of power"],[DO,"Offshore units"],[AO,"Offshore units"],["NORSOK E-001","Offshore (NCS): load studies and power supply design"]],
+  "shore-connection":[[D8,"HV systems and shore connection"],[A8,"4-8-5 high voltage systems"],["IACS UR E11","HV systems above 1 kV"],["NEK 400","NEK 400-8-825: supply of electric vessels from shore"]],
+  "marine-cable-rating":[[D8,"Cables: current rating at 45 °C, voltage drop"],[A8,"4-8-3 cables"],[DO,"Offshore units"],["NEK 410B","Adopts IEC 60092-352 cable selection and ratings"]],
+  "dp-wcf":[[D63,"DP notations: redundancy and worst-case failure"],["ABS 191","DP power systems"],[D8,"Power supply redundancy"],["NORSOK E-001","Offshore (NCS): power system design"]],
+  "it-insulation":[[D8,"Earth-fault detection on insulated systems"],[A8,"4-8-2 earth detection"],[DO,"Offshore units"],["NORSOK E-001","Offshore (NCS): earthing and earth-fault monitoring"]],
   "generator-decrement":[["IACS UR E13","Generator short-circuit test"]],
   "voltage-drop":CL_CAB,"cable-size":CL_CAB,"cable-ampacity":CL_CAB,"cable-selection":CL_CAB,"vd-short-cable":CL_CAB,
   "cable-adiabatic":[[D8,"Cables must withstand the short-circuit until protection clears"],[A8,"4-8-3 cable short-circuit rating"]],
@@ -10026,7 +10051,7 @@ const CLASS_MAP={
   "harmonic-distortion":CL_HARM,"harmonic-resonance":CL_HARM,"harmonic-filter":CL_HARM,"harmonic-filter-sizing":CL_HARM,
   "transformer-harmonic-derating":[[D8,"Transformers feeding converters"],["ABS 150","Effect of harmonics on transformers"]],
   "voltage-unbalance":[[D8,"Sec.2: voltage quality"],[A8,"4-8-2 voltage quality"]],
-  "grounding-methods":[["IACS UR E11","HV system earthing"],[D8,"Sec.2: system earthing, earth-fault current limits"],[A8,"4-8-2 earthing; 4-8-5 high voltage"],[DO,"Offshore units"],[AO,"Offshore units"]],
+  "grounding-methods":[["IACS UR E11","HV system earthing"],[D8,"Sec.2: system earthing, earth-fault current limits"],[A8,"4-8-2 earthing; 4-8-5 high voltage"],[DO,"Offshore units"],[AO,"Offshore units"],["NORSOK E-001","Offshore (NCS): system earthing"]],
   "ngr-sizing":[["IACS UR E11","HV neutral earthing and earth-fault detection"],[D8,"HV neutral earthing"],[A8,"4-8-5 high voltage systems"]],
   "earth-fault-protection":[[D8,"Earth-fault detection and indication"],[A8,"4-8-2 earth detection"]],
   "motor-start-voltage":[["IACS UR E5","Transient voltage limit during motor start"],[D8,"Transient voltage dip when starting large motors"],[A8,"4-8-2 voltage variation"]],
@@ -10046,17 +10071,20 @@ const CLASS_MAP={
   "transformer-parallel":[[D8,"Transformers for essential services, redundancy"],[A8,"4-8-3 transformers"]],
   "transformer-inrush":[[D8,"Transformer protection"],[A8,"4-8-2 transformer protection"]],
   "rectifier":CL_DRV,"frequency-converter":CL_DRV,"lv-drive":CL_DRV,"mv-drive":[...CL_DRV,["IACS UR E11","Systems above 1 kV"],[D63,"DP vessels: thruster drives"],["ABS 191","DP power systems"]],
-  "battery-sizing":[["IACS UR E21","UPS as alternative / transitional power"],[D62,"Battery(Power) / Battery(Safety)"],["ABS 275","Li-ion battery systems"],["ABS 319","Hybrid power systems"]],
-  "battery":[["IACS UR E21","UPS autonomy"],[D62,"Battery notations"],["ABS 275","Li-ion battery systems"]],
+  "battery-sizing":[["IACS UR E21","UPS as alternative / transitional power"],[D62,"Battery(Power) / Battery(Safety)"],["ABS 275","Li-ion battery systems"],["ABS 319","Hybrid power systems"],["NEK NSPEK 411","Maritime battery systems (Norway)"]],
+  "battery":[["IACS UR E21","UPS autonomy"],[D62,"Battery notations"],["ABS 275","Li-ion battery systems"],["NEK NSPEK 411","Maritime battery systems (Norway)"]],
   "transient-stability":[[D63,"DP: fault ride-through of the power plant"],["ABS 191","DP power systems"]]
 };
 const CLS_OTHERS=[["LR Ships Pt 6 Ch 2","LR"],["BV NR467 Pt C Ch 2","BV"],["ClassNK Part H","ClassNK"]];
 const clsHasMain=id=>(CLASS_MAP[id]||[]).some(([c])=>c===D8||c===A8);
-const CLS_USED={}; for(const id in CLASS_MAP) if(clsHasMain(id)) for(const [c] of CLS_OTHERS) (CLS_USED[c]=CLS_USED[c]||new Set()).add(id); for(const [id,l] of Object.entries(CLASS_MAP)) for(const [c] of l) (CLS_USED[c]=CLS_USED[c]||new Set()).add(id);
+for(const [id,c,n] of [["voltage-drop","NEK 400","Voltage drop in Norwegian LV installations"],["cable-selection","NEK 400","Norwegian LV installations (IEC 60364 based)"],["cable-ampacity","NEK 400","Norwegian LV installations (IEC 60364 based)"],["loop-impedance","NEK 400","Automatic disconnection (Norwegian IT and TN systems)"]]) CLASS_MAP[id]=[...(CLASS_MAP[id]||[]),[c,n]];
+const NO_ROW=["FME","NEK 410A"];
+const CLS_USED={}; for(const id in CLASS_MAP) if(clsHasMain(id)) for(const c of [...CLS_OTHERS.map(x=>x[0]),...NO_ROW]) (CLS_USED[c]=CLS_USED[c]||new Set()).add(id); for(const [id,l] of Object.entries(CLASS_MAP)) for(const [c] of l) (CLS_USED[c]=CLS_USED[c]||new Set()).add(id);
 const clsSlug=c=>"cls-"+c.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-+$/,"");
-const CLS_SITE={DNV:["dnv.com","DNV"],ABS:["eagle.org","ABS"],LR:["lr.org","Lloyd’s Register"],BV:["marine-offshore.bureauveritas.com","Bureau Veritas"],ClassNK:["classnk.or.jp","ClassNK"],IACS:["iacs.org.uk","IACS"]};
-function clsExt(code,label){const b=(CLASS_INFO.find(e=>e[0]===code)||[])[1]; if(!b) return ""; const st=CLS_SITE[b];
-  return `<a class="extlink" href="${ddgLucky("site:"+st[0]+" "+(b==="DNV"?code:b==="ABS"?"ABS "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/ – .*/,""):b==="IACS"?code+" "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/^.*? – /,""):(CLASS_INFO.find(e=>e[0]===code)[2])))}" target="_blank" rel="noopener" title="Find ${esc(code)} on the ${st[1]} website (free download)">${label==="↗"?"↗":(label||st[1])+" ↗"}</a>`;}
+const CLS_SITE_DOC={"FME":["lovdata.no","Lovdata"],"NEK 410A":["nek.no","NEK"],"NEK 410B":["nek.no","NEK"],"NEK 400":["nek.no","NEK"],"NEK NSPEK 411":["nek.no","NEK"],"NORSOK E-001":["standard.no","Standard Norge"]};
+const CLS_SITE={Norway:["nek.no","NEK"],DNV:["dnv.com","DNV"],ABS:["eagle.org","ABS"],LR:["lr.org","Lloyd’s Register"],BV:["marine-offshore.bureauveritas.com","Bureau Veritas"],ClassNK:["classnk.or.jp","ClassNK"],IACS:["iacs.org.uk","IACS"]};
+function clsExt(code,label){const b=(CLASS_INFO.find(e=>e[0]===code)||[])[1]; if(!b) return ""; const st=CLS_SITE_DOC[code]||CLS_SITE[b];
+  return `<a class="extlink" href="${ddgLucky("site:"+st[0]+" "+(b==="Norway"?(code==="FME"?"forskrift om maritime elektriske anlegg":code):b==="DNV"?code:b==="ABS"?"ABS "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/ – .*/,""):b==="IACS"?code+" "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/^.*? – /,""):(CLASS_INFO.find(e=>e[0]===code)[2])))}" target="_blank" rel="noopener" title="Find ${esc(code)} on the ${st[1]} website (free download)">${label==="↗"?"↗":(label||st[1])+" ↗"}</a>`;}
 
 /* ---- Edition referenced for each standard and class rule (checked Dec 2026) ---- */
 const STD_ED={
@@ -10101,7 +10129,7 @@ const CLS_ED={
 "DNV-OS-D201":"July 2026 rule set (in force 1 Jan 2027)","DNV-OS-D202":"July 2026 rule set (in force 1 Jan 2027)",
 "ABS MVR Pt.4 Ch.8":"January 2026","ABS MOU Pt.4 Ch.3":"Revised annually (January)","ABS 150":"May 2006","ABS 275":"December 2025","ABS 293":"July 2022",
 "ABS 319":"April 2024","ABS 191":"February 2024","LR Ships Pt 6 Ch 2":"Revised annually – see lr.org","BV NR467 Pt C Ch 2":"July 2026 (in force 1 Jul 2026)",
-"ClassNK Part H":"Revised annually – see classnk.or.jp"
+"ClassNK Part H":"Revised annually – see classnk.or.jp","FME":"In force, as amended (DSB guidance updated)","NEK 410A":"2021","NEK 410B":"2021","NORSOK E-001":"Edition 6, 2016","NEK 400":"2022 + AMD2:2025","NEK NSPEK 411":"See nek.no for current edition"
 };
 const edOf=c=>STD_ED[c]||CLS_ED[c]||"";
 const edShort=c=>{const m=/\b(19|20)\d{2}\b/.exec(edOf(c)); return m?m[0]:"";};
@@ -10208,7 +10236,7 @@ function clsCard(e){
 function renderClassRules(focus){
   const groups=Object.entries(CLS_TOPICS).map(([k,name])=>[k,name,CLASS_INFO.filter(e=>e[3]===k)]).filter(g=>g[2].length);
   let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Class Rules</p>
-    <h1>Class Rules – IACS, DNV, ABS, LR, BV &amp; ClassNK</h1><p class="lead">The ${CLASS_INFO.length} classification-society rules and guides behind the marine and offshore side of this site: the IACS unified requirements that all member societies apply, and the main electrical rules of DNV, ABS, Lloyd’s Register, Bureau Veritas and ClassNK. Each card says what the rule covers, its key content and which calculators it applies to. Calculator pages list the relevant rules under “Class rules”. To have the pass/fail checks use the class limits (IACS UR E5 dips, 6 % voltage drop, 45 °C ambient), choose <b>Marine (IACS / class)</b> under <a href="#" onclick="openPanel();return false">Customize → Rule set for limits</a>.</p>
+    <h1>Class Rules – IACS, DNV, ABS, LR, BV, ClassNK &amp; Norway</h1><p class="lead">The ${CLASS_INFO.length} classification-society rules and guides behind the marine and offshore side of this site: the IACS unified requirements that all member societies apply, the main electrical rules of DNV, ABS, Lloyd’s Register, Bureau Veritas and ClassNK, and the Norwegian regulations and standards (FME, NEK 410, NORSOK E-001, NEK 400). Each card says what the rule covers, its key content and which calculators it applies to. Calculator pages list the relevant rules under “Class rules”. To have the pass/fail checks use the class limits (IACS UR E5 dips, 6 % voltage drop, 45 °C ambient), choose <b>Marine (IACS / class)</b> under <a href="#" onclick="openPanel();return false">Customize → Rule set for limits</a>.</p>
     <div class="stdtools"><div class="inp"><input id="clsq" type="search" placeholder="Filter rules… (e.g. harmonics, battery, E24, DP)" aria-label="Filter class rules"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${CLS_BODIES.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
     <p class="small">IACS and all these societies publish their rules free of charge on their websites. Each card shows the edition referenced (checked December 2026). Rules are revised every year — check the edition that applies to the contract or the vessel's keel-laying date. Summaries are for orientation and do not replace the rules; values quoted on calculator pages are typical IACS-based figures.</p>`;
