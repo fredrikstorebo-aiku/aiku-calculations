@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c2410c">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Electrical Calculations</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -10316,6 +10321,7 @@ function renderAbout(){
   let h=`<div class="secwrap"><article class="page about"><p class="crumb"><a href="#home">Overview</a> <span>›</span> About</p>
   <h1>About ${esc(S.title)}</h1>
   <p class="lead">A free, open collection of electrical engineering calculators — each with the formula, the variables, a diagram, a worked example, the explanation and the standards behind it.</p>
+  <p><b>Works offline.</b> After your first visit the whole site is stored in your browser, so it also works on board or on site without a connection. You can install it as an app: in Chrome or Edge use <i>Install app</i> in the address bar or menu; on iPhone and iPad use <i>Share → Add to Home Screen</i>; on Android <i>Add to Home screen</i>. Your favourites, notes, system data and study report stay in that browser.</p>
   <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${nCat}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${nLit}</b>books &amp; papers</a></div>
 
   <h2 id="a-what">What this site is</h2>
@@ -10540,6 +10546,9 @@ if(window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListene
 window.addEventListener("hashchange",route);
 applySettings();
 route();
+
+/* offline support (installable app) */
+if("serviceWorker" in navigator && /^https?:/.test(location.protocol)) window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 </body>
 </html>
