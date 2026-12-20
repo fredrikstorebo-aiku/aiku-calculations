@@ -2115,7 +2115,7 @@ const SECTIONS = [
   <p><b>Motor contribution:</b> asynchronous motors feed the fault for a short time with roughly their locked-rotor current, Z<sub>M</sub> = (1 / (I<sub>LR</sub>/I<sub>rM</sub>)) · U<sub>rM</sub><sup>2</sup>/S<sub>rM</sub>. The calculator treats the motors as connected at the faulted bus, in parallel with the network, with R<sub>M</sub>/X<sub>M</sub> = 0.42 (κ<sub>M</sub> ≈ 1.3) as given for low-voltage motor groups. Their partial currents add to I″<sub>k</sub> and i<sub>p</sub>; their contribution to the breaking current decays quickly. They can be neglected if their total rated current is below 1 % of I″<sub>k</sub> without motors.</p>
   <p class="small">*The line-to-earth estimate assumes a Dyn transformer (Z<sub>(0)T</sub> ≈ Z<sub>T</sub>), a TN system, neutral/PE conductors the same size as the phase (R<sub>(0)L</sub> ≈ 4·R<sub>L</sub>) and X<sub>(0)L</sub> ≈ 3·X<sub>L</sub>. Use real zero-sequence data from the cable manufacturer for design work.</p>`,
   ex:`<p>400 V, S″<sub>kQ</sub> = 250 MVA, 1000 kVA transformer (u<sub>k</sub> = 6 %, P<sub>k</sub> = 10.5 kW), 50 m of 240 mm² Cu, c = 1.10: the calculator gives Z<sub>k</sub> ≈ 15.2 mΩ, I″<sub>k3</sub> ≈ <b>16.7 kA</b> and i<sub>p</sub> ≈ <b>31.6 kA</b> (κ ≈ 1.34).</p>`,
-  tips:["Meshed networks, multiple sources and generator-near faults need a full network calculation (software such as a dedicated power-system tool). This calculator covers one radial path.","The method is described in IEC 60909-0; IEC TR 60909-4 contains worked examples useful for checking your own calculations."]
+  tips:["IEC 60909-0 edition 3.0 was published in July 2026 (it adds, among other things, modelling of power electronic converters). This calculator follows the 2016 method, which is unchanged for networks, transformers, cables and motors — check the new edition for converter-fed sources.","Meshed networks, multiple sources and generator-near faults need a full network calculation (software such as a dedicated power-system tool). This calculator covers one radial path.","The method is described in IEC 60909-0; IEC TR 60909-4 contains worked examples useful for checking your own calculations."]
 },
 {
   id:"iec-61363", g:"Short Circuit", t:"Short Circuit – IEC 61363 (Ships & Offshore)",
@@ -9879,6 +9879,32 @@ function printPage(calcOnly){
   window.addEventListener("afterprint",done); window.print(); setTimeout(done,1500);
 }
 
+/* ---- Second live diagrams: sweeps of one input, re-using the page's own calculation ---- */
+function SWEEP(id,v,k,xs,get){ const s=SECTIONS.find(x=>x.id===id); return xs.map(x=>{ try{ const r=s.calc.compute(Object.assign({},v,{[k]:x})); const y=get(r); return isFinite(y)?y:NaN; }catch(e){ return NaN; } }); }
+function sweepCurve(xs,ys){ const X=[],Y=[]; xs.forEach((x,i)=>{ if(isFinite(ys[i])){ X.push(x); Y.push(ys[i]); } }); return X.length>1?{f:INTERP(X,Y),x0:X[0],x1:X[X.length-1],ymax:Math.max(...Y),ymin:Math.min(...Y)}:null; }
+const lin=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
+const EXTRA_FIGS={
+  "iec-60909":(v,res)=>{ if(!(v.L>=0)) return ""; const xm=Math.max(3*v.L,100), xs=lin(0,xm,60), ys=SWEEP("iec-60909",v,"L",xs,r=>r.zz.Ik3/1e3), c=sweepCurve(xs,ys); if(!c) return "";
+    return XYPLOT({x:[0,xm],y:[0,c.ymax*1.1],xl:"cable length (m)",yl:"I″k3 network part (kA)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[c.f,"a thick2"]],pts:[[v.L,c.f(v.L),fmt(c.f(v.L)*1e3,"A")]]},
+      "Three-phase fault current against the cable length — how quickly the cable reduces the fault level (useful for protection and breaking-capacity checks)."); },
+  "motor-start-voltage":(v,res)=>{ if(!(v.L>0)) return ""; const xm=Math.max(3*v.L,200), xs=lin(1,xm,60), ys=SWEEP("motor-start-voltage",v,"L",xs,r=>vnum(r,/^Motor terminal voltage$/)), c=sweepCurve(xs,ys); if(!c) return "";
+    const lim=RULE().mot; return XYPLOT({x:[0,xm],y:[Math.min(c.ymin,lim)-5,100],xl:"cable length (m)",yl:"motor terminal voltage during start (%)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[c.f,"a thick2"]],hl:[[lim,`criterion ${lim} %`]],pts:[[v.L,c.f(v.L),c.f(v.L).toFixed(1)+" %"]]},
+      "Motor terminal voltage during the start against the cable length — the longest cable that keeps the motor above the criterion."); },
+  "cable-ampacity":(v,res)=>{ const tc=+v.ins, xs=lin(10,tc-5,50), ys=SWEEP("cable-ampacity",v,"amb",xs,r=>vnum(r,/^Corrected capacity Iz$/)), c=sweepCurve(xs,ys); if(!c) return "";
+    return XYPLOT({x:[10,tc-5],y:[0,c.ymax*1.1],xl:"ambient temperature (°C)",yl:"corrected capacity Iz (A)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[c.f,"a thick2"]],hl:[[v.IB,"design current I_B"]],pts:[[v.amb,c.f(v.amb),fmt(c.f(v.amb),"A")]]},
+      "Corrected current-carrying capacity against the ambient temperature; where the curve crosses I_B the cable is fully loaded."); },
+  "arc-flash-ieee1584":(v,res)=>{ const tm=Math.max(v.T,v.Tmin||0), xm=Math.max(2*tm,0.5), xs=lin(0.01,xm,40),
+      ys=SWEEP("arc-flash-ieee1584",v,"T",xs,r=>vnum(r,/^Incident energy at Iarc$/)/4.184), c=sweepCurve(xs,ys); if(!c) return "";
+    const cats=[[1.2,"onset of 2nd-degree burn"],[8,"8 cal/cm²"],[25,"25 cal/cm²"],[40,"40 cal/cm²"]].filter(x=>x[0]<=Math.max(c.ymax*1.1,10));
+    return XYPLOT({x:[0,xm],y:[0,Math.max(c.ymax*1.1,10)],xl:"arc duration at I_arc (s)",yl:"incident energy (cal/cm²)",xf:z=>fmt(z,"s",1),yf:z=>fmt(z,"",0),curves:[[c.f,"a thick2"]],hl:cats,pts:[[v.T,c.f(v.T),c.f(v.T).toFixed(1)]]},
+      "Incident energy rises linearly with the arc duration — faster protection (bus differential, arc-flash relays, maintenance switch) is the strongest lever."); },
+  "shore-connection":(v,res)=>{ const xm=Math.max(1.5*v.S,v.ST), xs=lin(0,xm,40), ys=SWEEP("shore-connection",v,"S",xs.map(x=>Math.max(x,1)),r=>vnum(r,/^Voltage drop at full load$/)), c=sweepCurve(xs,ys); if(!c) return "";
+    return XYPLOT({x:[0,xm],y:[0,Math.max(c.ymax*1.1,6)],xl:"ship's demand (VA)",yl:"voltage drop (%)",xf:z=>fmt(z,"VA"),yf:z=>fmt(z,"",0),curves:[[c.f,"a thick2"]],vl:[[v.ST,"transformer rating"]],pts:[[v.S,c.f(v.S),c.f(v.S).toFixed(1)+" %"]]},
+      "Voltage drop at the ship's switchboard against the demand, at the power factor entered."); },
+  "dp-wcf":(v,res)=>{ const p=res.plot; if(!p) return ""; return BARS(p.cases.map(c=>[c.c,isFinite(c.ld)?c.ld:0,"%",!c.ok]),`Loading of the surviving generators after each failure (limit ${p.lm} %); highlighted cases fail a criterion.`); }
+};
+for(const id in EXTRA_FIGS){ const F=FIGS[id]; if(!F) continue; const old=F.dfig; F.dfig=(v,res)=>{ const a=old?old(v,res)||"":""; let b=""; try{ b=EXTRA_FIGS[id](v,res)||""; if(/NaN|Infinity/.test(b.replace(/isFinite/g,""))) b=""; }catch(e){ b=""; } return a+b; }; }
+
 /* =====================================================================
    STANDARDS LIBRARY PAGE  (#standards, #std-<code>)
    ===================================================================== */
@@ -9914,7 +9940,7 @@ const CLASS_INFO=[
 ["LR Ships Pt 6 Ch 2","LR","Lloyd’s Register Rules and Regulations for the Classification of Ships – Part 6 Control, Electrical, Refrigeration and Fire, Chapter 2 Electrical Engineering","R",
  "Lloyd’s Register's main-class requirements for electrical engineering on ships: system design, power sources, distribution, protection, equipment, cables, electric propulsion and testing. Incorporates the IACS unified requirements (E-series).",
  "System design: main and emergency power, voltage and frequency variations, harmonics|Protection, discrimination and short-circuit|Earthing and high-voltage systems|Generators, motors, transformers, converters, batteries|Cables: selection, rating and installation|Electric propulsion and testing",
- "Applies to LR-classed ships. Values follow IACS UR E5 / E11 / E24; confirm in the edition that applies to the vessel."],
+ "Applies to LR-classed ships. LR publishes its rules through Regs4ships (OneOcean), free after registration. Values follow IACS UR E5 / E11 / E24; confirm the chapter numbering and the edition that applies to the vessel."],
 ["BV NR467 Pt C Ch 2","BV","Bureau Veritas NR467 Rules for the Classification of Steel Ships – Part C Machinery, Electricity, Automation and Fire Protection, Chapter 2 Electrical Installations","R",
  "Bureau Veritas' main-class requirements for electrical installations on seagoing steel ships. The rules are issued in January and July editions, each listing the new IACS unified requirements, interpretations and recommendations taken into Chapter 2.",
  "General: application, documentation to submit, definitions|System design: power supply, distribution, voltage and frequency, harmonics, protection|Rotating machines and transformers|Semiconductor converters and battery systems|Cables, location and installation|Electric propulsion plant and testing",
@@ -10096,9 +10122,9 @@ const STD_ED={
 "IEEE 835":"1994","IEC TR 61597":"1995","IEC 60898-1":"2015 + A1:2019","IEC 60269-1":"2024","IEC 61008-1":"2024","IEC 61009-1":"2024",
 "IEC 60947-2":"2024","IEC 60947-4-1":"2023","IEC 60947-4-2":"2020 + A1:2024","IEC 61869-2":"2012","IEC 60255-151":"2009","IEC 60255-149":"2013",
 "IEEE C37.112":"2018","IEEE 242":"2001 (Buff Book)","IEC 62271-100":"2021","IEC 62271-202":"2022","IEC 62271-200":"2021","IEEE C37.20.7":"2017",
-"IEC 60909-0":"2016","IEC TR 60909-1":"2002","IEC TR 60909-2":"2008","IEC 60909-3":"2009","IEC TR 60909-4":"2021","IEC 61363-1":"1998",
+"IEC 60909-0":"2026 (ed. 3.0) — the calculators follow the 2016 edition","IEC TR 60909-1":"2002","IEC TR 60909-2":"2008","IEC 60909-3":"2009","IEC TR 60909-4":"2021","IEC 61363-1":"1998 (still current; edition 2 in development)",
 "IEC 61660-1":"1997","IEC 61660-2":"1997","IEC 60865-1":"2011","IEC TR 60865-2":"2015","IEEE 551":"2006 (Violet Book)","IEEE 3002.3":"2018",
-"IEEE C37.010":"2016","IEEE 1584":"2018","IEEE 1584.1":"2022","NFPA 70E":"2024","CSA Z462":"2024","IEC 61482-1-1":"2019","IEC 61482-1-2":"2014",
+"IEEE C37.010":"2016","IEEE 1584":"2018 (revision project approved Sep 2026)","IEEE 1584.1":"2022","NFPA 70E":"2027","CSA Z462":"2024","IEC 61482-1-1":"2019","IEC 61482-1-2":"2014",
 "IEC 61482-2":"2018","IEC/TS 60479-1":"2005 + A1:2016","IEC 60071-1":"2019","IEEE 519":"2022","IEEE 3002.8":"2018","IEEE 1531":"2020",
 "IEC 61642":"1997","IEC TR 61000-3-6":"2008","IEC 61000-2-2":"2002 + A1:2017, A2:2018","IEC 61000-2-4":"2024","IEC 61000-3-2":"2018 + A1:2020, A2:2024",
 "IEC 61000-3-12":"2011 + A1:2021","IEC 61000-3-3":"2013 + A1:2017, A2:2021","IEC 61000-3-11":"2017","IEC 61000-4-7":"2002 + A1:2008","IEC 61000-4-15":"2010",
@@ -10128,7 +10154,7 @@ const CLS_ED={
 "DNV-RU-SHIP Pt.6 Ch.2":"July 2026 rule set (in force 1 Jan 2027)","DNV-RU-SHIP Pt.6 Ch.3":"July 2026 rule set (in force 1 Jan 2027)",
 "DNV-OS-D201":"July 2026 rule set (in force 1 Jan 2027)","DNV-OS-D202":"July 2026 rule set (in force 1 Jan 2027)",
 "ABS MVR Pt.4 Ch.8":"January 2026","ABS MOU Pt.4 Ch.3":"Revised annually (January)","ABS 150":"May 2006","ABS 275":"December 2025","ABS 293":"July 2022",
-"ABS 319":"April 2024","ABS 191":"February 2024","LR Ships Pt 6 Ch 2":"Revised annually – see lr.org","BV NR467 Pt C Ch 2":"July 2026 (in force 1 Jul 2026)",
+"ABS 319":"April 2024","ABS 191":"February 2024","LR Ships Pt 6 Ch 2":"July 2026 rule set (via Regs4ships)","BV NR467 Pt C Ch 2":"July 2026 (in force 1 Jul 2026)",
 "ClassNK Part H":"Revised annually – see classnk.or.jp","FME":"In force, as amended (DSB guidance updated)","NEK 410A":"2021","NEK 410B":"2021","NORSOK E-001":"Edition 6, 2016","NEK 400":"2022 + AMD2:2025","NEK NSPEK 411":"See nek.no for current edition"
 };
 const edOf=c=>STD_ED[c]||CLS_ED[c]||"";
