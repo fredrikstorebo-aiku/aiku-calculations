@@ -574,6 +574,7 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .rel-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.rel-list li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}.rel-list a{text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}.rel-list .rel-cat{order:-1}.rel-list a:hover b{color:var(--accent)}.rel-list .rel-cat{font-size:.72rem;color:var(--muted);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}.rel-list small{display:block;color:var(--muted);margin-top:4px;line-height:1.4;font-size:.82rem}
 @media print{.rel-chips{display:none}}
 .sed{font:600 .72rem/1 var(--mono,monospace);padding:3px 6px;border-radius:4px;background:var(--soft,#f2f2f2);color:var(--muted,#666);margin-left:8px}.sedition{margin:2px 0 8px;font-size:.88rem;color:var(--muted,#555)}td.code .edn{display:block;font-size:.74rem;font-weight:500;line-height:1.35;color:var(--muted,#666);margin-top:3px}
+.rulenote{display:block;margin-top:4px;font-size:.8rem;color:var(--muted)}.rulenote b{color:var(--text)}
 .extlink{font-size:.78rem;white-space:nowrap;margin-left:6px}.sext{margin:8px 0 0}.sext .extlink{margin:0;font-size:.85rem}table.stds .code .extlink{display:inline-block;margin-left:4px}
 .litlink{font-size:.78rem;white-space:nowrap;margin-left:4px}.litref{margin:6px 0 4px;line-height:1.5}.litused ul{margin:6px 0 0;padding-left:1.1em}.litused li{margin:2px 0;font-size:.88rem}.litused li span{color:var(--muted)}.litused a{display:inline;margin:0;padding:0;border:0;background:none}
 .favbtn{font:inherit;font-size:.62em;line-height:1;vertical-align:.18em;margin-left:.2em;padding:.12em .22em;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:4px}.favbtn:hover{color:var(--accent)}.favbtn.on{color:var(--accent)}
@@ -692,6 +693,7 @@ const DEFAULTS = {
   voltage: 230,           // default single-phase voltage (V)
   voltage3: 400,          // default three-phase line voltage (V)
   freq: 50,               // default frequency (Hz)
+  rules: "gen",           // rule set for limits: gen | ieee | marine
   rhoCu: 0.0172,          // copper resistivity at 20 °C (Ω·mm²/m)
   rhoAl: 0.0282,          // aluminium resistivity at 20 °C (Ω·mm²/m)
   currency: "kr",
@@ -707,6 +709,19 @@ function loadSettings(){
     return o; }
   catch(e){ return Object.assign({}, DEFAULTS); }
 }
+/* ---- Rule sets: which limits the pass/fail checks use ---- */
+const RULESETS={
+  gen:{name:"General (IEC)",short:"IEC",vd:null,dip:null,mot:80,bus:85,amb:null,thd:8,gcls:"G2",
+    src:"IEC 60364-5-52 (voltage drop), ISO 8528-5 (generating sets), IEC 61000-2-4 class 2 (harmonics)"},
+  ieee:{name:"IEEE / North America",short:"IEEE",vd:null,vdI:[3,5],dip:null,mot:80,bus:85,amb:30,thd:8,gcls:"G2",
+    src:"NEC informational notes (3 % feeder or branch, 5 % total), IEEE 3002.7 (motor starting), IEEE 519-2022 (harmonics)"},
+  marine:{name:"Marine (IACS / class)",short:"Marine",vd:6,dip:15,mot:80,bus:85,amb:45,thd:8,gcls:"IACS",
+    src:"IACS UR E5 (±20 % / 1.5 s, frequency ±10 % / 5 s), class generator requirements (dip ≤ 15 %, recovery ±3 % in 1.5 s), IEC 60092-201 / class (voltage drop 6 %), IEC 60092-352 (45 °C ambient), class THD 8 %"}
+};
+const RULE=()=>RULESETS[S.rules]||RULESETS.gen;
+// value for an input default: general value per page, IEEE alternative, marine/class value from the rule set
+const RLV=(k,gen,ieee)=>{const r=RULE(); if(S.rules==="marine"&&r[k]!=null) return r[k]; if(S.rules==="ieee"&&ieee!=null) return ieee; return gen;};
+const RULE_PAGES=new Set(["generator-step-load","motor-start-voltage","genset-motor-start","generator-governor","generator-excitation","cable-size","cable-selection","vd-short-cable","cable-ampacity"]);
 function saveSettings(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
 
 /* =====================================================================
@@ -1424,7 +1439,7 @@ const SECTIONS = [
       {k:"U",label:"Nominal voltage",unit:"V",def:()=>S.voltage},
       {k:"I",label:"Load current",unit:"A",def:16},
       {k:"L",label:"Cable length (one way)",unit:"m",p:false,def:30},
-      {k:"pct",label:"Max voltage drop",unit:"%",p:false,def:3},
+      {k:"pct",label:"Max voltage drop",unit:"%",p:false,def:()=>RLV("vd",3,3)},
       {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
       {k:"pf",label:"Power factor cos φ",p:false,def:1},
       {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:70},
@@ -1464,7 +1479,7 @@ const SECTIONS = [
       {k:"I0",label:"Tabulated capacity I<sub>0</sub>",unit:"A",def:36},
       {k:"ins",label:"Insulation",type:"select",options:[["70","PVC (70 °C)"],["90","XLPE / EPR (90 °C)"]],def:"90"},
       {k:"ref",label:"Installed in",type:"select",options:[["30","Air (reference 30 °C)"],["20","Ground (reference 20 °C)"]],def:"30"},
-      {k:"amb",label:"Ambient temperature",unit:"°C",p:false,def:40},
+      {k:"amb",label:"Ambient temperature",unit:"°C",p:false,def:()=>RLV("amb",40)},
       {k:"kg",label:"Grouping factor k<sub>g</sub>",p:false,def:0.8,hint:"From the grouping tables, e.g. 0.8 for 2 circuits touching"},
       {k:"kx",label:"Other factors k<sub>x</sub>",p:false,def:1},
       {k:"IB",label:"Design current I<sub>B</sub>",unit:"A",def:20},
@@ -1604,7 +1619,7 @@ const SECTIONS = [
       {k:"m",label:"Material",type:"select",options:MAT,def:"cu"},
       {k:"th",label:"Conductor temperature θ",unit:"°C",p:false,def:70},
       {k:"x",label:"Reactance x",unit:"Ω/km",p:false,def:0.08},
-      {k:"lim",label:"Permitted voltage drop",unit:"%",p:false,def:5}
+      {k:"lim",label:"Permitted voltage drop",unit:"%",p:false,def:()=>RLV("vd",5,5)}
     ],
     compute(v){
       if(!(v.U>0&&v.I>=0&&v.L>0&&v.A>0&&v.n>=1)) fail("Enter positive values (n ≥ 1).");
@@ -3172,7 +3187,7 @@ const SECTIONS = [
       const out=[{l:"Rated current I<sub>n</sub>",v:In,u:"A"},{l:"Locked-rotor current at U<sub>n</sub>",v:ms.ILR,u:"A"},{l:"Locked-rotor kVA S<sub>LR</sub>",v:ms.SLR,u:"VA"},
         {l:"Actual starting current",v:ms.I,u:"A"},{l:"Bus voltage during start",v:ms.ub*100,u:"%",e:0,b:1},{l:"Voltage dip at bus",v:(v.u0/100-ms.ub)*100,u:"%",e:0},
         {l:"Motor terminal voltage",v:ms.um*100,u:"%",e:0,b:1},{l:"Starting torque",v:v.tlr*ms.um**2,u:"% Tₙ",e:0},
-        {l:"Check",v:ms.um>=0.8&&ms.ub>=0.85?"✓ Within common criteria (motor ≥ 80 %, bus ≥ 85 %)":ms.um<0.8?"✗ Motor terminal voltage below 80 % — the motor may not accelerate":"⚠ Bus dip larger than 15 % — check other loads, contactors and lighting"}];
+        {l:"Check",v:(()=>{const R=RULE(),m=R.mot/100,b=R.bus/100,src=S.rules==="marine"?"IACS UR E5 / class":S.rules==="ieee"?"IEEE 3002.7":"common criteria";return ms.um>=m&&ms.ub>=b?`✓ Within ${src} (motor ≥ ${R.mot} %, bus ≥ ${R.bus} %)`:ms.um<m?`✗ Motor terminal voltage below ${R.mot} % — the motor may not accelerate`:`⚠ Bus dip larger than ${100-R.bus} % — check other loads, contactors and lighting${S.rules==="marine"?" (class: generator voltage not below 85 %)":""}`})()}];
       out.plot={ub:ms.ub,um:ms.um,u0:v.u0/100};
       return out;
     }
@@ -4087,11 +4102,11 @@ const SECTIONS = [
       {k:"In",label:"Device rated current I<sub>n</sub>",unit:"A",def:100},
       {k:"Ia",show:v=>v.dev==="gG"||v.dev==="CB",label:"Disconnection current I<sub>a</sub>",unit:"A",def:550,hint:"Current for disconnection within 5 s (distribution) or 0.4 s (final circuits), from the device curve"},
       {k:"meth",label:"Installation (IEC 60364-5-52)",type:"select",options:[["CX","C — clipped direct, XLPE"],["CP","C — clipped direct, PVC"],["EX","E — free air / tray, XLPE"],["EP","E — free air / tray, PVC"]],def:"CX"},
-      {k:"amb",label:"Ambient temperature",unit:"°C",p:false,def:30},
+      {k:"amb",label:"Ambient temperature",unit:"°C",p:false,def:()=>RLV("amb",30)},
       {k:"kg",label:"Grouping factor k<sub>g</sub>",p:false,def:1},
       {k:"L",label:"Length",unit:"m",p:false,def:120},
       {k:"pf",label:"Power factor cos φ",p:false,def:0.85},
-      {k:"vd",label:"Maximum voltage drop",unit:"%",p:false,def:4},
+      {k:"vd",label:"Maximum voltage drop",unit:"%",p:false,def:()=>RLV("vd",4,5)},
       {k:"Ze",label:"External loop impedance Z<sub>e</sub>",unit:"Ω",p:false,def:0.05},
       {k:"Ik",label:"Maximum fault current at the origin",unit:"A",def:"15k"},
       {k:"tk",label:"Clearing time for that fault",unit:"s",p:false,def:0.1}
@@ -4797,7 +4812,7 @@ const SECTIONS = [
       {k:"klr",label:"Motor I<sub>LR</sub>/I<sub>N</sub>",p:false,def:7},
       {k:"eff",label:"Motor efficiency",p:false,def:0.92},
       {k:"pfm",label:"Motor power factor",p:false,def:0.85},
-      {k:"crit",label:"Permitted dip",unit:"%",p:false,def:15}
+      {k:"crit",label:"Permitted dip",unit:"%",p:false,def:()=>RLV("dip",15)}
     ],
     compute(v){
       if(!(v.SG>0&&v.xd>0&&v.crit>0&&v.crit<100)) fail("Enter positive values (dip below 100 %).");
@@ -5154,7 +5169,7 @@ const SECTIONS = [
       {k:"hAt",show:v=>v.gm==="hygov",label:"Turbine gain A<sub>t</sub>",p:false,def:1.2},
       {k:"hq",show:v=>v.gm==="hygov",label:"No-load flow q<sub>NL</sub>",unit:"p.u.",p:false,def:0.08},
       {k:"hD",show:v=>v.gm==="hygov",label:"Turbine damping D<sub>t</sub>",p:false,def:0.5},
-      {k:"cls",label:"Check against ISO 8528-5",type:"select",options:[["G2","Class G2 (−10 %, 5 s)"],["G3","Class G3 (−7 %, 3 s)"],["G1","Class G1 (−15 %, 10 s)"],["","No class check"]],def:"G2"}
+      {k:"cls",label:"Check against ISO 8528-5",type:"select",options:[["G2","Class G2 (−10 %, 5 s)"],["G3","Class G3 (−7 %, 3 s)"],["G1","Class G1 (−15 %, 10 s)"],["IACS","IACS / class (−10 %, 5 s)"],["","No class check"]],def:()=>RLV("gcls","G2")}
     ],
     compute(v){
       if(!(v.f>0&&v.H>0)) fail("Frequency and H must be greater than zero.");
@@ -5181,8 +5196,8 @@ const SECTIONS = [
       out.push({l:"Mechanical power after the step",v:r.PM[n-1]*100,u:"%",e:0});
       if(Pmx>=lim-1e-3&&!up) out.push({l:"Note",v:"The fuel/valve limit was reached — the engine cannot deliver more power, so the frequency recovers more slowly or not at all."});
       if(ff<0.8*v.f) out.push({l:"Note",v:"The frequency collapses — the load after the step exceeds what the prime mover can deliver."});
-      const C={G1:[15,18,10],G2:[10,12,5],G3:[7,10,3]}[v.cls];
-      if(C){ const lm=up?C[1]:C[0], okd=Math.abs(dev)<=lm, okt=settled&&trec<=C[2]; out.push({l:`ISO 8528-5 class ${v.cls}`,v:`deviation ${fmt(Math.abs(dev),"%",false)} ≤ ${lm} % ${okd?"✓":"✗"} · recovery ${settled?fmt(trec,"s"):"—"} ≤ ${C[2]} s ${okt?"✓":"✗"}`,b:1}); }
+      const C={G1:[15,18,10],G2:[10,12,5],G3:[7,10,3],IACS:[10,10,5]}[v.cls];
+      if(C){ const lm=up?C[1]:C[0], okd=Math.abs(dev)<=lm, okt=settled&&trec<=C[2]; out.push({l:v.cls==="IACS"?"IACS UR E5 / class":`ISO 8528-5 class ${v.cls}`,v:`deviation ${fmt(Math.abs(dev),"%",false)} ≤ ${lm} % ${okd?"✓":"✗"} · recovery ${settled?fmt(trec,"s"):"—"} ≤ ${C[2]} s ${okt?"✓":"✗"}`,b:1}); }
       out.plot={r,f:v.f,ff,tm:up?tmx:tmn,fm:up?mx:mn,C:C?(up?v.f*(1+C[1]/100):v.f*(1-C[0]/100)):null,PL:P0+dP,P0,gm:v.gm,lim};
       return out;
     }
@@ -5246,7 +5261,7 @@ const SECTIONS = [
       {k:"tTB",show:v=>v.em==="st1a",label:"Lag T<sub>B</sub>",unit:"s",p:false,def:10,hint:"T<sub>C</sub>/T<sub>B</sub> < 1 reduces the transient gain"},
       {k:"tVRmax",show:v=>v.em==="st1a",label:"V<sub>Rmax</sub>",unit:"p.u.",p:false,def:6.43},
       {k:"tKC",show:v=>v.em==="st1a",label:"Commutation factor K<sub>C</sub>",p:false,def:0.038},
-      {k:"cls",label:"Check against ISO 8528-5",show:v=>v.test==="load",type:"select",options:[["G2","Class G2 (−20 %, 6 s)"],["G3","Class G3 (−15 %, 4 s)"],["G1","Class G1 (−25 %, 10 s)"],["","No class check"]],def:"G2"}
+      {k:"cls",label:"Check against ISO 8528-5",show:v=>v.test==="load",type:"select",options:[["G2","Class G2 (−20 %, 6 s)"],["G3","Class G3 (−15 %, 4 s)"],["G1","Class G1 (−25 %, 10 s)"],["IACS","IACS / class (−15 %, 1.5 s)"],["","No class check"]],def:()=>RLV("gcls","G2")}
     ],
     compute(v){
       if(!(v.xd>0&&v.xdt>0&&v.xdt<v.xd&&v.Tdo>0)) fail("Enter 0 < x′<sub>d</sub> < x<sub>d</sub> and a positive T′<sub>do</sub>.");
@@ -5271,11 +5286,11 @@ const SECTIONS = [
         const settled=Math.abs(vf-Vs[Math.floor(n*0.9)])<0.004, dip=(1-mn)*100, rec=trec-0.5;
         out.push({l:"Instantaneous dip (x′<sub>d</sub> only)",v:(1-v0)*100,u:"%",e:0},{l:"Maximum voltage dip",v:dip,u:"%",e:0,b:1},{l:"Time of the minimum",v:tmn-0.5,u:"s"},
           {l:"Recovery time (within ±2 % of the final value)",v:settled?rec:"— not settled",u:settled?"s":"",e:0,b:1},{l:"Final voltage",v:vf*100,u:"%",e:0});
-        const C={G1:[25,10],G2:[20,6],G3:[15,4]}[v.cls]; if(C) out.push({l:`ISO 8528-5 class ${v.cls}`,v:`dip ${fmt(dip,"%",false)} ≤ ${C[0]} % ${dip<=C[0]?"✓":"✗"} · recovery ${settled?fmt(rec,"s"):"—"} ≤ ${C[1]} s ${settled&&rec<=C[1]?"✓":"✗"}`,b:1}); }
+        const C={G1:[25,10],G2:[20,6],G3:[15,4],IACS:[15,1.5]}[v.cls]; if(C) out.push({l:v.cls==="IACS"?"Class generator requirement":`ISO 8528-5 class ${v.cls}`,v:`dip ${fmt(dip,"%",false)} ≤ ${C[0]} % ${dip<=C[0]?"✓":"✗"} · recovery ${settled?fmt(rec,"s"):"—"} ≤ ${C[1]} s ${settled&&rec<=C[1]?"✓":"✗"}`,b:1}); }
       out.push({l:"Highest field voltage E<sub>fd</sub>",v:Emx,u:"p.u.",e:0});
       if(ceil!=null&&Emx>=ceil*(v.em==="st1a"?Math.min(...Vs):1)-0.02) out.push({l:"Note",v:"The exciter reached its ceiling — the response is limited by the field forcing, not by the AVR tuning."});
       if(v.em==="st1a"&&!step) out.push({l:"Note",v:"A static exciter fed from the terminals loses ceiling voltage when the terminal voltage dips — the reason ST-type systems need a high V<sub>Rmax</sub> or a current boost."});
-      out.plot={r,step,vf,em:v.em,dV:o.dV,C:!step&&v.cls?{G1:25,G2:20,G3:15}[v.cls]:null};
+      out.plot={r,step,vf,em:v.em,dV:o.dV,C:!step&&v.cls?{G1:25,G2:20,G3:15,IACS:15}[v.cls]:null};
       return out;
     }
   },
@@ -5397,7 +5412,7 @@ const SECTIONS = [
       {k:"Rc",label:"Feeder resistance",unit:"Ω",p:false,def:0.004},
       {k:"Xc",label:"Feeder reactance",unit:"Ω",p:false,def:0.006},
       {k:"te",label:"Simulated time",unit:"s",p:false,def:10},
-      {k:"cls",label:"Check against ISO 8528-5",type:"select",options:[["G2","Class G2"],["G3","Class G3"],["G1","Class G1"],["","No class check"]],def:"G2"}
+      {k:"cls",label:"Check against ISO 8528-5",type:"select",options:[["G2","Class G2"],["G3","Class G3"],["G1","Class G1"],["IACS","IACS / class (U −15 %/1.5 s, f −10 %/5 s)"],["","No class check"]],def:()=>RLV("gcls","G2")}
     ],
     compute(v){
       if(!(v.SG>0&&v.U>0&&v.f>0&&v.P>0)) fail("Ratings and voltage must be greater than zero."); pfCheck(v.pf); pfCheck(v.pflr,"Locked-rotor power factor");
@@ -5422,8 +5437,8 @@ const SECTIONS = [
         {l:"Frequency nadir",v:fmin*v.f,u:"Hz",e:0,b:1},{l:"Motor run-up time",v:stalled?"✗ did not reach speed — stalls or runs at low speed":tup,u:stalled?"":"s",e:0,b:1},
         {l:"Peak motor starting current",v:`${fmt(Imx,"A")} (${fmt(Imx/In,"",false)} × I<sub>N</sub>)`},
         {l:"Voltage recovery (within ±2 % of the final value)",v:tv,u:"s",e:0},{l:"Frequency recovery (within ±1 %)",v:tf,u:"s",e:0},{l:"Voltage overshoot when the motor reaches speed",v:Math.max(0,(Math.max(...r.VT)-1)*100),u:"%",e:0}];
-      const C={G1:[25,10,15,10],G2:[20,6,10,5],G3:[15,4,7,3]}[v.cls];
-      if(C){ const dv=(1-vmin)*100, df=(1-fmin)*100; out.push({l:`ISO 8528-5 class ${v.cls}`,v:`voltage dip ${fmt(dv,"%",false)} ≤ ${C[0]} % ${dv<=C[0]?"✓":"✗"} · ${fmt(tv,"s")} ≤ ${C[1]} s ${tv<=C[1]?"✓":"✗"} · frequency dip ${fmt(df,"%",false)} ≤ ${C[2]} % ${df<=C[2]?"✓":"✗"} · ${fmt(tf,"s")} ≤ ${C[3]} s ${tf<=C[3]?"✓":"✗"}`,b:1}); }
+      const C={G1:[25,10,15,10],G2:[20,6,10,5],G3:[15,4,7,3],IACS:[15,1.5,10,5]}[v.cls];
+      if(C){ const dv=(1-vmin)*100, df=(1-fmin)*100; out.push({l:v.cls==="IACS"?"Class / IACS UR E5":`ISO 8528-5 class ${v.cls}`,v:`voltage dip ${fmt(dv,"%",false)} ≤ ${C[0]} % ${dv<=C[0]?"✓":"✗"} · ${fmt(tv,"s")} ≤ ${C[1]} s ${tv<=C[1]?"✓":"✗"} · frequency dip ${fmt(df,"%",false)} ≤ ${C[2]} % ${df<=C[2]?"✓":"✗"} · ${fmt(tf,"s")} ≤ ${C[3]} s ${tf<=C[3]?"✓":"✗"}`,b:1}); }
       if(vmm<0.8&&!stalled) out.push({l:"Note",v:"The motor sees less than 80 % voltage at start — its torque is below 64 % of the full-voltage value; check the run-up against the motor's thermal limit (locked-rotor time)."});
       out.plot={r,ton,f:v.f,tup,lsr:1-v.sr/100,C};
       return out;
@@ -8943,7 +8958,7 @@ FIGS["motor-start-voltage"]={
   dfig(v,res){const p=res.plot; if(!p) return ""; const bars=[["Before start",p.u0],["Bus during start",p.ub],["Motor during start",p.um]], Y=x=>190-(x-0.5)/0.6*160;
     let b=P("M70 24V190H480","m")+[0.5,0.6,0.7,0.8,0.9,1.0,1.1].map(x=>T(64,Y(x)+4,Math.round(x*100)+" %","ts m","end")).join("")+
       P(`M70 ${Y(0.85)}H480`,"dash m")+T(476,Y(0.85)-5,"85 % bus","ts m","end")+P(`M70 ${Y(0.8)}H480`,"dash")+T(476,Y(0.8)+15,"80 % motor","ts","end");
-    bars.forEach(([l,x],k)=>{const bx=90+k*115, cls=k===0?"barf":(k===1?x>=0.85:x>=0.8)?"accf":"errf";
+    bars.forEach(([l,x],k)=>{const bx=90+k*115, cls=k===0?"barf":(k===1?x>=RULE().bus/100:x>=RULE().mot/100)?"accf":"errf";
       b+=`<rect class="${cls}" x="${bx}" y="${Y(Math.max(0.5,x)).toFixed(1)}" width="70" height="${(190-Y(Math.max(0.5,x))).toFixed(1)}" rx="3"/>`+T(bx+35,Y(Math.max(0.5,x))-6,fmt(x*100,"%",0),k?"ts ta":"ts")+T(bx+35,208,l,"ts");});
     return FIG(520,222,b,"Voltages during the start against common criteria (red = below the criterion). The axis starts at 50 %.");}
 };
@@ -9415,7 +9430,7 @@ function renderSection(sec){
   if(sec.f) add("formulas","Formulas",`<div class="formulas">${sec.f.map(([f,d])=>`<div class="f">${RT(f)}${d?`<span class="d">${d}</span>`:""}</div>`).join("")}</div>`);
   if(sec.vars) add("variables","Variables",`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${RT(s)}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`);
   if(F.fig) add("diagram","Diagram",F.fig);
-  if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}</span><span class="acts"><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
+  if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}${RULE_PAGES.has(sec.id)?`<span class="rulenote">Limits follow the <b>${RULE().name}</b> rule set · <a href="#" onclick="openPanel();return false">change</a></span>`:""}</span><span class="acts"><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
     <div class="cgrid${INPUT_COLS[sec.id]||WIDE_OUT.has(sec.id)?" wide":""}"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
   if(sec.ex) add("example","Worked example",`${sec.calc?`<div class="exnote" id="exnote"></div>`:""}<div class="ex">${sec.ex}</div>${sec.calc?`<div class="exlive" id="exlive"></div>`:""}`);
   if(sec.text) add("explanation","Explanation",sec.text);
@@ -9801,7 +9816,7 @@ function clsCard(e){
 function renderClassRules(focus){
   const groups=Object.entries(CLS_TOPICS).map(([k,name])=>[k,name,CLASS_INFO.filter(e=>e[3]===k)]).filter(g=>g[2].length);
   let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Class Rules</p>
-    <h1>Class Rules – IACS, DNV, ABS, LR, BV &amp; ClassNK</h1><p class="lead">The ${CLASS_INFO.length} classification-society rules and guides behind the marine and offshore side of this site: the IACS unified requirements that all member societies apply, and the main electrical rules of DNV, ABS, Lloyd’s Register, Bureau Veritas and ClassNK. Each card says what the rule covers, its key content and which calculators it applies to. Calculator pages list the relevant rules under “Class rules”.</p>
+    <h1>Class Rules – IACS, DNV, ABS, LR, BV &amp; ClassNK</h1><p class="lead">The ${CLASS_INFO.length} classification-society rules and guides behind the marine and offshore side of this site: the IACS unified requirements that all member societies apply, and the main electrical rules of DNV, ABS, Lloyd’s Register, Bureau Veritas and ClassNK. Each card says what the rule covers, its key content and which calculators it applies to. Calculator pages list the relevant rules under “Class rules”. To have the pass/fail checks use the class limits (IACS UR E5 dips, 6 % voltage drop, 45 °C ambient), choose <b>Marine (IACS / class)</b> under <a href="#" onclick="openPanel();return false">Customize → Rule set for limits</a>.</p>
     <div class="stdtools"><div class="inp"><input id="clsq" type="search" placeholder="Filter rules… (e.g. harmonics, battery, E24, DP)" aria-label="Filter class rules"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${CLS_BODIES.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
     <p class="small">IACS and all these societies publish their rules free of charge on their websites. Each card shows the edition referenced (checked December 2026). Rules are revised every year — check the edition that applies to the contract or the vessel's keel-laying date. Summaries are for orientation and do not replace the rules; values quoted on calculator pages are typical IACS-based figures.</p>`;
@@ -9947,6 +9962,7 @@ function renderPanel(){
   ${field("Single-phase voltage",txt("voltage","number",'step="any"'),"V · standard 230")}
   ${field("Three-phase line voltage",txt("voltage3","number",'step="any"'),"V · standard 400")}
   ${field("Frequency",sel("freq",[[50,"50 Hz"],[60,"60 Hz"]]))}
+  ${field("Rule set for limits",sel("rules",Object.entries(RULESETS).map(([k,r])=>[k,r.name])),"Sets the voltage-drop, dip, motor-start and ambient limits the checks use")}
   ${field("Copper resistivity ρ",txt("rhoCu","number",'step="any"'),"Ω·mm²/m at 20 °C · standard 0.0172")}
   ${field("Aluminium resistivity ρ",txt("rhoAl","number",'step="any"'),"Ω·mm²/m at 20 °C · standard 0.0282")}
   ${field("Currency",txt("currency","text",'style="font-family:var(--sans)"'),"Used in energy cost results")}
