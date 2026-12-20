@@ -908,6 +908,22 @@ function uflsSim(o){ // MW: Sr remaining capacity, P0 load, Pg0 remaining output
     df+=dt*(Pm-PLd)/(2*o.Hr*o.Sr); if(f<30) break; }
   return {T,F,PM,PL,log,shed};
 }
+/* multi-branch single-tuned filter sizing: harmonic current division, background distortion, IEEE 18 capacitor duty */
+function hfDesign(o){ // o={U,f,Ssc,xr,I1,orders[],ih[] (A),bg[] (% of Uph),tune[],share[],Q,qf}
+  const Uph=o.U/Math.sqrt(3), Xs=o.U*o.U/o.Ssc, Rs=Xs/o.xr, C=(a,b)=>[a,b], add=(a,b)=>[a[0]+b[0],a[1]+b[1]], mul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]], div=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return [(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d];}, ab=a=>Math.hypot(a[0],a[1]), inv=a=>div([1,0],a);
+  const br=o.tune.map((hn,k)=>{ const Qk=o.Q*o.share[k]/100, Xe=o.U*o.U/Qk, Xc=Xe*hn*hn/(hn*hn-1), Xl=Xc/(hn*hn), R=(Xc/hn)/o.qf; return {hn,Qk,Xc,Xl,R}; });
+  const Zs=h=>C(Rs*Math.sqrt(h),h*Xs), Zb=(b,h)=>C(b.R,h*b.Xl-b.Xc/h), Zf=h=>inv(br.reduce((s,b)=>add(s,inv(Zb(b,h))),[0,0]));
+  const par=(a,b)=>div(mul(a,b),add(a,b));
+  const rows=o.orders.map((h,i)=>{ const I=o.ih[i], zs=Zs(h), zf=Zf(h), zp=par(zs,zf), Vb=o.bg[i]/100*Uph;
+    const Isys=I*ab(div(zf,add(zf,zs))), If=I*ab(div(zs,add(zf,zs))), Ibg=Vb/ab(add(zs,zf)), V0=I*ab(zs), V=I*ab(zp)+Vb*ab(div(zf,add(zf,zs)));
+    const Ift=If+Ibg, bI=br.map(b=>Ift*ab(div(zf,Zb(b,h)))); return {h,I,Isys:Isys+Ibg,If:Ift,V0:V0+Vb,V,bI}; });
+  const bduty=br.map((b,k)=>{ const z1=Zb(b,1), I1=Uph/ab(z1), U1=I1*b.Xc; let su=U1*U1, si=I1*I1, pk=U1, q=U1*I1, loss=I1*I1*b.R;
+    rows.forEach(r=>{ const Ih=r.bI[k], Uh=Ih*b.Xc/r.h; su+=Uh*Uh; si+=Ih*Ih; pk+=Uh; q+=Uh*Ih; loss+=Ih*Ih*b.R; });
+    return {...b,I1,U1,Urms:Math.sqrt(su),Upk:pk,Irms:Math.sqrt(si),Q3:3*q,loss:3*loss,C:1/(2*Math.PI*o.f*b.Xc),L:b.Xl/(2*Math.PI*o.f)}; });
+  // parallel resonances: local maxima of |Zs || Zf| from h = 1.5 to 50
+  const res=[]; let prev=0,prev2=0; for(let h=1.2;h<=50;h+=0.01){ const z=ab(par(Zs(h),Zf(h))); if(prev>prev2&&prev>z&&prev>1.5*Xs*(h-0.01)) res.push(+(h-0.01).toFixed(2)); prev2=prev; prev=z; }
+  return {br:bduty,rows,res,Xs,Rs,Zs,Zf,par,ab,Uph};
+}
 const SECTIONS = [
 /* ---------------- FUNDAMENTALS ---------------- */
 {
@@ -2585,6 +2601,83 @@ const SECTIONS = [
   <p>Filters are normally tuned slightly <b>below</b> the target harmonic (e.g. 4.7 instead of 5) because capacitance decreases with age and temperature, which would push the tuning upwards towards resonance; and because the filter creates a new <b>parallel resonance</b> with the supply below its tuning frequency, which must not coincide with any harmonic present.</p>
   <p>IEEE 3002.8 treats filter design as part of the harmonic study: the filter must be checked in the frequency scan and harmonic load flow for all operating cases, and its components rated for the combined fundamental and harmonic duty (IEEE 18 for capacitors, IEEE 1531 for filter application).</p>`,
   tips:["Rate the capacitor for the voltage rise U<sub>C</sub> plus the harmonic voltage, and check rms current and peak voltage limits.","A filter absorbs harmonics from the whole network, not only from your load — check that it won't be overloaded by background distortion.","When several filters are used (5th, 7th, 11th), switch them on from the lowest order upwards and off in the reverse order.","A detuned capacitor bank (reactor without the aim of absorbing harmonics, tuned around h = 3.8–4.3) is the simpler option when only power factor correction without resonance is needed."]
+},
+
+{
+  id:"harmonic-filter-sizing", g:"Harmonics & Power Quality", t:"Harmonic Filter Sizing",
+  kw:"harmonic filter sizing design passive filter tuned branches 5th 7th 11th detuned capacitor bank power factor correction thd tdd ieee 519 ieee 18 capacitor duty rated voltage kvar reactor rating filter losses parallel resonance background distortion iec 61642 ieee 1531",
+  intro:"Size a passive harmonic filter for a plant: the reactive power from the power-factor target, one or more tuned branches, how the harmonic currents divide between filter and supply, THD and TDD before and after, the new parallel resonances, and the capacitor and reactor ratings checked against IEEE 18.",
+  f:[
+    ["Q<sub>F</sub> = P · (tan φ<sub>1</sub> − tan φ<sub>2</sub>)","Reactive power the filter must supply at the fundamental — shared between the branches"],
+    ["X<sub>C,k</sub> = (U<sup>2</sup>/Q<sub>k</sub>) · h<sub>n,k</sub><sup>2</sup>/(h<sub>n,k</sub><sup>2</sup> − 1), &nbsp; X<sub>L,k</sub> = X<sub>C,k</sub>/h<sub>n,k</sub><sup>2</sup>, &nbsp; R<sub>k</sub> = X<sub>C,k</sub>/(h<sub>n,k</sub> · q)","Components of branch k, tuned to h<sub>n,k</sub> with quality factor q"],
+    ["Z<sub>F</sub>(h) = [Σ 1/(R<sub>k</sub> + j(hX<sub>L,k</sub> − X<sub>C,k</sub>/h))]<sup>−1</sup>, &nbsp; Z<sub>S</sub>(h) = R<sub>S</sub>√h + jhX<sub>S</sub>, &nbsp; X<sub>S</sub> = U<sup>2</sup>/S<sub>k</sub>","Filter and supply impedance at harmonic h"],
+    ["I<sub>S,h</sub> = I<sub>h</sub> · Z<sub>F</sub>/(Z<sub>F</sub> + Z<sub>S</sub>) &nbsp;&nbsp; I<sub>F,h</sub> = I<sub>h</sub> · Z<sub>S</sub>/(Z<sub>F</sub> + Z<sub>S</sub>) + U<sub>bg,h</sub>/(Z<sub>S</sub> + Z<sub>F</sub>)","Division of the load harmonic current, plus the current the filter draws from background distortion"],
+    ["U<sub>h</sub> = I<sub>h</sub> · |Z<sub>S</sub> ∥ Z<sub>F</sub>| &nbsp;&nbsp; THD<sub>U</sub> = √ΣU<sub>h</sub><sup>2</sup>/U<sub>1</sub> &nbsp;&nbsp; TDD = √ΣI<sub>S,h</sub><sup>2</sup>/I<sub>L</sub>","Harmonic voltages and distortion with the filter in service"],
+    ["U<sub>C,rms</sub> ≤ 1.10 U<sub>N</sub>, &nbsp; ΣU<sub>C,h</sub> ≤ 1.20 √2 U<sub>N</sub> (peak), &nbsp; I<sub>rms</sub> ≤ 1.35 I<sub>N</sub>, &nbsp; Q ≤ 1.35 Q<sub>N</sub>","IEEE 18 continuous capacitor limits — the nameplate voltage U<sub>N</sub> is chosen to meet them"]
+  ],
+  vars:[["P, cos φ<sub>1</sub>, cos φ<sub>2</sub>","Load active power, present and target power factor","W, —"],["Q<sub>F</sub>, Q<sub>k</sub>","Total filter reactive power and the share of branch k (at bus voltage)","var"],["h<sub>n,k</sub>","Tuning order of branch k (just below the harmonic it targets)","—"],["q","Reactor quality factor X/R at the tuning frequency","—"],["I<sub>h</sub>","Harmonic current of the load at order h","A"],["U<sub>bg,h</sub>","Background harmonic voltage of the supply (without the plant)","% of U<sub>ph</sub>"],["S<sub>k</sub>, X/R","Supply short-circuit power and X/R ratio","VA, —"],["I<sub>L</sub>","Maximum demand load current (for TDD)","A"],["U<sub>N</sub>, Q<sub>N</sub>, I<sub>N</sub>","Capacitor nameplate voltage, power and current","V, var, A"]],
+  calc:{
+    hint:"Harmonic currents in % of the fundamental load current — take them from the drive manufacturer or a measurement. The supply is modelled as its short-circuit impedance with a background voltage; other loads and cables are not included.",
+    inputs:[
+      {k:"U",label:"Bus voltage U",unit:"V",def:()=>S.voltage3},
+      {k:"f",label:"Frequency",unit:"Hz",def:()=>S.freq},
+      {k:"Sk",label:"Supply short-circuit power S<sub>k</sub>",unit:"VA",def:"15.6M"},
+      {k:"xr",label:"Supply X/R",p:false,def:10},
+      {k:"P",label:"Load active power P",unit:"W",def:"500k"},
+      {k:"pf1",label:"Present power factor cos φ<sub>1</sub>",p:false,def:0.85},
+      {k:"pf2",label:"Target power factor cos φ<sub>2</sub>",p:false,def:0.97},
+      {k:"ho",label:"Harmonic orders",type:"list",def:"5, 7, 11, 13"},
+      {k:"hi",label:"Harmonic currents",unit:"% of I<sub>1</sub>",type:"list",def:"30, 10, 6, 4",hint:"Typical 6-pulse drive load with DC choke; use the measured or data-sheet spectrum"},
+      {k:"bg",label:"Background harmonic voltage",unit:"% of U",type:"list",def:"1, 0.5, 0, 0",hint:"Supply distortion without the plant, same order as above — it loads the filter too"},
+      {k:"tn",label:"Tuning orders of the branches",type:"list",def:"4.7",hint:"E.g. 4.7 for a 5th filter, or 4.7, 6.7 for 5th + 7th branches"},
+      {k:"sh",label:"Share of the reactive power per branch",unit:"%",type:"list",def:"100",hint:"Same number of values as tuning orders, summing to 100 %"},
+      {k:"qf",label:"Reactor quality factor q",p:false,def:30},
+      {k:"IL",label:"Maximum demand current I<sub>L</sub>",unit:"A",opt:1,hint:"For IEEE 519 TDD; default = the load current at the present power factor"}
+    ],
+    compute(v){
+      if(!(v.U>0&&v.f>0&&v.Sk>0&&v.xr>0&&v.P>0)) fail("Voltage, frequency, short-circuit power, X/R and load power must be greater than zero.");
+      pfCheck(v.pf1,"Present power factor"); pfCheck(v.pf2,"Target power factor"); if(!(v.pf2>v.pf1)) fail("The target power factor must be higher than the present one.");
+      const ho=v.ho||[], hi=v.hi||[], bg=v.bg||[], tn=v.tn||[], sh=v.sh||[];
+      if(!(ho.length&&ho.length===hi.length&&bg.length===ho.length)) fail("Enter the same number of harmonic orders, currents and background voltages.");
+      if(ho.some(h=>!(h>=2&&h<=50))||hi.some(x=>!(x>=0&&x<=200))||bg.some(x=>!(x>=0&&x<=20))) fail("Orders 2–50, currents 0–200 % and background voltages 0–20 %.");
+      if(!(tn.length&&tn.length===sh.length)) fail("Enter one share for each tuning order."); if(tn.some(x=>!(x>1.2&&x<50))||sh.some(x=>!(x>0))) fail("Tuning orders must be between 1.2 and 50 and shares positive.");
+      if(Math.abs(sh.reduce((a,b)=>a+b,0)-100)>0.5) fail("The shares must add up to 100 %."); if(!(v.qf>0&&v.qf<=500)) fail("Quality factor between 0 and 500.");
+      if(new Set(tn).size!==tn.length) fail("Each branch needs its own tuning order.");
+      const I1=v.P/(SQ3*v.U*v.pf1), IL=v.IL>0?v.IL:I1, Q=v.P*(Math.tan(Math.acos(v.pf1))-Math.tan(Math.acos(v.pf2)));
+      const r=hfDesign({U:v.U,f:v.f,Ssc:v.Sk,xr:v.xr,I1,orders:ho,ih:hi.map(x=>x/100*I1),bg,tune:tn,share:sh,Q,qf:v.qf});
+      const ss=a=>Math.sqrt(a.reduce((s,x)=>s+x*x,0)), Uph=r.Uph, thd0=ss(r.rows.map(x=>x.V0))/Uph*100, thd1=ss(r.rows.map(x=>x.V))/Uph*100, tdd0=ss(r.rows.map(x=>x.I))/IL*100, tdd1=ss(r.rows.map(x=>x.Isys))/IL*100;
+      const Isc=v.Sk/(SQ3*v.U), lim=ieee519(Isc/IL), okI=r.rows.every(x=>{const L=ieee519h(lim,x.h); return L==null||x.Isys/IL*100<=L;});
+      const STD=[220,230,240,380,400,415,440,480,525,550,600,690,720,800,1000], nameU=u=>{ if(u<=1000){ const s=STD.find(x=>x>=u-0.5); return s||Math.ceil(u/50)*50; } return Math.ceil(u/100)*100; };
+      const out=[{l:"Filter reactive power Q<sub>F</sub> (at bus voltage)",v:Q,u:"var",b:1},{l:"Load current I<sub>1</sub>",v:I1,u:"A"},
+        {l:"THD<sub>U</sub> at the bus: without → with filter",v:`${fmt(thd0,"%",false)} → ${fmt(thd1,"%",false)}`,b:1},
+        {l:"TDD into the supply: without → with filter",v:`${fmt(tdd0,"%",false)} → ${fmt(tdd1,"%",false)}`,b:1},
+        {l:`IEEE 519 (I<sub>SC</sub>/I<sub>L</sub> = ${fmt(Isc/IL,"",0)})`,v:`TDD ${fmt(tdd1,"%",false)} ≤ ${lim.tdd} % ${tdd1<=lim.tdd?"✓":"✗"} · individual harmonics ${okI?"✓":"✗"} · THD<sub>U</sub> ${fmt(thd1,"%",false)} ≤ ${v.U<=1000?8:5} % ${thd1<=(v.U<=1000?8:5)?"✓":"✗"}`,b:1},
+        (()=>{ const tddQ=q=>{ const rr=hfDesign({U:v.U,f:v.f,Ssc:v.Sk,xr:v.xr,I1,orders:ho,ih:hi.map(x=>x/100*I1),bg,tune:tn,share:sh,Q:q,qf:v.qf}); return ss(rr.rows.map(x=>x.Isys))/IL*100; };
+          if(tdd1<=lim.tdd) return {l:"Filter size for the IEEE 519 TDD limit",v:"✓ already met with Q<sub>F</sub>"};
+          let qa=Q,qb=Q; for(let k=0;k<12&&tddQ(qb)>lim.tdd;k++) qb*=1.5; if(tddQ(qb)>lim.tdd) return {l:"Filter size for the IEEE 519 TDD limit",v:`— not reachable with these branches (even ${fmt(qb,"var")}); add branches or use an active filter`};
+          for(let k=0;k<40;k++){ const m=(qa+qb)/2; if(tddQ(m)>lim.tdd) qa=m; else qb=m; }
+          const Qp=v.P*Math.tan(Math.acos(v.pf1))-qb, pfn=v.P/Math.hypot(v.P,Qp); return {l:"Filter size for the IEEE 519 TDD limit",v:`${fmt(qb,"var")} (same branch split) — power factor would be ${fmt(pfn,"",false)} ${Qp<0?"leading":"lagging"}${qb>2*Q?". Too large to be practical — consider an active filter, a C-type/high-pass branch, or 12/18-pulse or active-front-end drives":""}`,b:1}; })(),
+        {l:"Parallel resonances with the filter in service",v:r.res.length?r.res.map(h=>"h = "+fmt(h,"",false)).join(", "):"none below h = 50"}];
+      const near=r.res.find(h=>ho.some(o=>Math.abs(o-h)<0.35)); if(near) out.push({l:"Warning",v:`A parallel resonance at h = ${fmt(near,"",false)} lies close to a harmonic present — retune or add a branch.`});
+      const duty=(b,Un)=>{ const ul=b.Urms*SQ3, up=b.Upk*SQ3, Qn=Un*Un/b.Xc, In=Qn/(SQ3*Un); return {Un,Qn,chk:[["U rms",ul/Un*100,110],["U peak",up/Un*100,120],["I rms",b.Irms/In*100,135],["kvar",b.Q3/Qn*100,135]]}; };
+      const pick=b=>{ let Un=nameU(Math.max(b.Urms*SQ3/1.1,b.Upk*SQ3/1.2)), d=duty(b,Un), n=0; while(d.chk.some(([,x,L])=>x>L)&&n<12){ Un=nameU(Un+1); d=duty(b,Un); n++; } return d; };
+      r.br.forEach((b,k)=>{ const d=pick(b), Un=d.Un, Qn=d.Qn; b.Un=Un; b.Qn=Qn; b.chk=d.chk;
+        const pre=tn.length>1?`Branch ${k+1} (h<sub>n</sub> = ${fmt(b.hn,"",false)}): `:"";
+        out.push({l:pre+"C per phase (star) / L / R",v:`${fmt(b.C,"F")} / ${fmt(b.L,"H")} / ${fmt(b.R,"Ω")}`,b:1},
+          {l:pre+"capacitor nameplate",v:`${fmt(Un,"V")}, ${fmt(Qn,"var")} (bus-voltage output ${fmt(b.Qk,"var")})`,b:1},
+          {l:pre+"capacitor duty (IEEE 18)",v:b.chk.map(([n,x,L])=>`${n} ${fmt(x,"%",0)} ${x<=L?"✓":"✗"}`).join(" · ")},
+          {l:pre+"reactor",v:`${fmt(b.L,"H")}, I<sub>rms</sub> ${fmt(b.Irms,"A")} (fundamental ${fmt(b.I1,"A")})`},
+          {l:pre+"losses (3 phases)",v:b.loss,u:"W"}); });
+      out.plot={r,ho,IL,lim,thd0,thd1,f:v.f,tn};
+      return out;
+    }
+  },
+  ex:`<p>A 400 V, 50 Hz bus with S<sub>k</sub> = 15.6 MVA (X/R 10) feeds a 500 kW drive load at cos φ 0.85 (I<sub>1</sub> = 849 A) with 30/10/6/4 % 5th/7th/11th/13th harmonic current, on a supply that already has 1 % 5th and 0.5 % 7th background distortion. The target power factor of 0.97 needs Q<sub>F</sub> = 500 · (0.620 − 0.251) = <b>185 kvar</b>.</p>
+  <p>One branch tuned to 4.7 (C = <b>3505 µF</b> per phase, L = <b>0.131 mH</b>) takes about two thirds of the 5th harmonic: THD<sub>U</sub> falls from <b>8.0 %</b> to <b>3.9 %</b> and the TDD from 32 % to 16 %. The new parallel resonance is at h = 4.19, safely below the 5th. The capacitor sees 106 % voltage rms and 123 % peak relative to 400 V, so the next standard voltage, <b>415 V</b> (190 kvar nameplate), is needed to meet IEEE 18. The TDD is still above the IEEE 519 limit of 8 % for this bus: the filter that the power factor calls for is too small. The page finds the size that would meet the limit — about <b>1.4 Mvar</b>, which would push the power factor to 0.41 leading: not practical. For this load, a 12-pulse or active-front-end drive, or an active filter, is the realistic route; the passive filter still halves the voltage distortion.</p>`,
+  text:`<p>Sizing a passive filter is a loop: the <b>reactive power</b> comes from the power-factor requirement; the <b>tuning</b> is set just below the dominant harmonic (4.7 for the 5th, 6.7 for the 7th); and the result is checked for <b>how much harmonic current it absorbs</b>, where the new <b>parallel resonance</b> falls, and whether the <b>components survive</b> the combined fundamental and harmonic duty.</p>
+  <p>The filter and the supply form a current divider at each harmonic. The lower the filter impedance compared with the supply, the more it absorbs — which is why a strong supply (high S<sub>k</sub>) is harder to filter, and why the filter also draws current from <b>background distortion</b> in the grid. Every tuned branch creates a parallel resonance with the supply below its tuning frequency; with several branches they must be switched in from the lowest order upwards.</p>
+  <p>The capacitor sees more than the bus voltage: the reactor raises the fundamental voltage by h<sub>n</sub>²/(h<sub>n</sub>² − 1), and the harmonic voltages add to the peak. IEEE 18 sets the continuous limits (110 % rms, 120 % peak, 135 % current and kvar), so the capacitor nameplate voltage is normally one or two standard steps above the bus voltage — and its nameplate kvar correspondingly higher than the kvar it delivers.</p>`,
+  tips:["Check the design for every operating case: all drives running, part load, supply switched to a weaker source (e.g. a generator), and filter branches out of service.","Detuned capacitor banks (tuned around h = 3.8–4.3) are used for power-factor correction where filtering is not the aim; they avoid resonance but absorb little harmonic current.","Leave margin on the tuning: capacitance drops with age and temperature and raises the tuning frequency towards the harmonic.","For very strict limits or varying loads, active filters or 12/18-pulse and active-front-end drives may be the better solution."]
 },
 
 {
@@ -5778,7 +5871,7 @@ const SECTIONS = [
 ];
 
 /* ---- Input groups of the longer calculators: first input key → group title ---- */
-const INPUT_GROUPS={"motor-reacceleration":{"P":"Motor","H":"Load","Sk":"Supply","Ud":"Voltage dip"},
+const INPUT_GROUPS={"harmonic-filter-sizing":{"U":"Supply","P":"Load & power factor","ho":"Harmonics","tn":"Filter branches"},"motor-reacceleration":{"P":"Motor","H":"Load","Sk":"Supply","Ud":"Voltage dip"},
 "genset-motor-start":{"SG":"Generator","Kp":"AVR","Kpg":"Governor","P":"Motor","Hm":"Load & starting method","Rc":"Feeder, simulation & check"},
 "transient-stability":{"P":"Operating point","xdt":"Network","H":"Machine","fl":"Fault & clearing"},
 "generator-pss":{"P":"Operating point","xd":"Generator","Xe":"Network & machine","KA":"Exciter","Kpss":"PSS1A","dPm":"Disturbance"},
@@ -5929,6 +6022,7 @@ const LIT={
  "harmonic-distortion":[["arrillaga","Harmonic sources, propagation and measurement"],["dugan","Harmonics in power quality practice"],["das_harm","Harmonic limits and analysis"]],
  "harmonic-resonance":[["das_harm","Parallel and series resonance with capacitor banks"],["arrillaga","Frequency scans and resonance"]],
  "harmonic-filter":[["das_harm","Design of single-tuned and damped filters"],["dugan","Filter application in industrial systems"]],
+ "harmonic-filter-sizing":[["das_harm","Step-by-step passive filter design with worked examples"],["arrillaga","Filter design and harmonic penetration"],["dugan","Practical filter application and pitfalls"]],
  "voltage-unbalance":[["pillay","Comparison of the NEMA, IEEE and IEC unbalance definitions"],["dugan","Causes and effects of unbalance"]],
  "flicker":[["kusko","Voltage fluctuations and flicker"],["dugan","Flicker sources and mitigation"]],
  "capacitor-switching":[["greenwood","Capacitor switching transients and inrush"],["das_harm","Capacitor bank application"]],
@@ -6025,7 +6119,8 @@ const REL_SRC={
  "genset-motor-start":["generator-step-load","generator-governor","generator-excitation","generator-decrement"],
  "harmonic-distortion":["harmonic-resonance","harmonic-filter","transformer-harmonic-derating","rectifier","frequency-converter","mv-drive"],
  "harmonic-resonance":["harmonic-filter","capacitor-switching"],
- "harmonic-filter":["capacitor-switching","rectifier"],
+ "harmonic-filter":["capacitor-switching","rectifier","harmonic-filter-sizing"],
+ "harmonic-filter-sizing":["harmonic-distortion","harmonic-resonance","power-factor","capacitor-switching","rectifier","frequency-converter","transformer-harmonic-derating"],
  "voltage-unbalance":["sc-unbalanced"],
  "flicker":["voltage-sag","generator-step-load"],
  "capacitor-switching":["transformer-inrush"],
@@ -6158,6 +6253,7 @@ const STDS={
 "generator-protection":[["IEEE C37.102","IEEE Guide for AC Generator Protection","The setting practices used here for 40, 32, 46, 24, 51V and 59N/27TN"],["IEEE C37.101","IEEE Guide for Generator Ground Protection","Stator earth-fault protection of high-resistance earthed generators"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Continuous and short-time negative-sequence capability (I<sub>2</sub>, I<sub>2</sub>²t)"],["IEEE C50.13","IEEE Standard for Cylindrical-Rotor Synchronous Generators Rated 10 MVA and Above","Overexcitation and unbalance capability of large generators"],["IEC 60255-151","Measuring relays and protection equipment – Functional requirements for over/under current protection","Characteristics of the overcurrent elements"]],
 "ufls":[["IEEE C37.117","IEEE Guide for the Application of Protective Relays Used for Abnormal Frequency Load Shedding and Restoration","Design of under-frequency load-shedding schemes"],["IEEE C37.106","IEEE Guide for Abnormal Frequency Protection for Power Generating Plants","Generator under-frequency limits the scheme must stay above"],["ISO 8528-5","Reciprocating internal combustion engine driven AC generating sets – Part 5: Generating sets","Load acceptance and frequency behaviour of gensets"],["IEC 60255-181","Measuring relays and protection equipment – Functional requirements for frequency protection","Requirements for frequency (81) relays"]],
 "sync-check":[["IEEE C50.12","IEEE Standard for Salient-Pole 50 Hz and 60 Hz Synchronous Generators and Generator/Motors for Hydraulic Turbine Applications Rated 5 MVA and Above","Synchronising limits: angle ±10°, voltage 0 to +5 %, slip ±0.067 Hz"],["IEEE C50.13","IEEE Standard for Cylindrical-Rotor 50 Hz and 60 Hz Synchronous Generators Rated 10 MVA and Above","Same synchronising limits for round-rotor machines"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Sync-check (25) and inadvertent energization protection"],["IEEE 67","IEEE Guide for Operation and Maintenance of Turbine Generators","Synchronising practice"]],
+"harmonic-filter-sizing":[["IEEE 1531","IEEE Guide for the Application and Specification of Harmonic Filters","Filter design procedure, ratings and specification"],["IEEE 18","IEEE Standard for Shunt Power Capacitors","Continuous limits: 110 % voltage, 120 % peak, 135 % current and kvar"],["IEEE 519","IEEE Standard for Harmonic Control in Electric Power Systems","Current (TDD) and voltage (THD) limits at the PCC"],["IEC 61642","Industrial a.c. networks affected by harmonics – Application of filters and shunt capacitors","IEC guidance on filter application"],["IEC 60831-1","Shunt power capacitors of the self-healing type for a.c. systems up to 1 kV","Ratings and overload limits of LV capacitors"],["IEC 60871-1","Shunt capacitors for a.c. power systems having a rated voltage above 1 kV","Ratings of MV capacitors"],["IEEE 3002.8","IEEE Recommended Practice for Conducting Harmonic Studies and Analysis of Industrial and Commercial Power Systems","Harmonic study procedure including filter design"]],
 "generator-capability":[["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated output, power factor and permissible voltage/frequency zones"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","Determining x_d, x_q, x′_d, x″_d"],["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","Generator correction factor K_G and fictitious resistance R_G"],["IEEE C50.13","IEEE Standard for Cylindrical-Rotor 50 Hz and 60 Hz Synchronous Generators Rated 10 MVA and Above","Capability and reactive power requirements"],["IEEE C37.102","IEEE Guide for AC Generator Protection","Loss-of-field, over- and under-excitation protection related to the capability chart"],["ISO 8528-3","Reciprocating internal combustion engine driven alternating current generating sets – Alternating current generators for generating sets","Generator ratings for gensets"]],
 "generator-droop":[["ISO 8528-5","Reciprocating internal combustion engine driven alternating current generating sets – Generating sets","Speed droop, frequency and voltage tolerances for parallel operation"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated operation of generators"],["IEEE 1547","IEEE Standard for Interconnection and Interoperability of Distributed Energy Resources","Frequency and voltage droop response when connected to the grid"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Parallel operation and load sharing requirements on ships"]],
 "generator-stability":[["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X_d, X_q, X′_d, X′_q, X″_d and X″_q are determined"],["IEC 60034-1","Rotating electrical machines – Rating and performance","Rated values and performance of generators"],["IEC 60146-1-1","Semiconductor converters – General requirements and line commutated converters – Part 1-1: Specification of basic requirements","Commutation, overlap and converter ratings"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","Ship systems, including DC distribution"],["IEC 61000-2-4","Electromagnetic compatibility – Compatibility levels in industrial plants for low-frequency conducted disturbances","Voltage THD limits on the AC side of the rectifier"]],
@@ -6785,6 +6881,10 @@ const STD_INFO=[
  "Requirements for LV power factor correction capacitors.",
  "Permissible overvoltage 1.10 UN (8 h per day), 1.15 UN, 1.20 UN, 1.30 UN for shorter times|Maximum current 1.3 × rated current (including harmonics)|Self-healing metallised film and internal protection",
  "In detuned filters the capacitor voltage is higher than the bus voltage — choose a capacitor rated for it."],
+["IEC 60831-1","IEC","Shunt power capacitors of the self-healing type for a.c. systems having a rated voltage up to and including 1 000 V – Part 1: General","K",
+ "Performance, testing and rating of low-voltage self-healing (metallised film) power capacitors.",
+ "Rated voltage, output and current|Permissible overvoltages (e.g. 1.10 U<sub>N</sub> 8 h per day) and overcurrent (1.3 I<sub>N</sub>)|Temperature categories|Safety and discharge requirements",
+ "Detuned and filter capacitors are chosen with a rated voltage above the bus voltage to cover the reactor's voltage rise and harmonics."],
 ["IEC 60871-1","IEC","Shunt capacitors for a.c. power systems having a rated voltage above 1 000 V – Part 1: General","K",
  "Requirements for MV/HV shunt capacitors.",
  "Overvoltage and overcurrent capability|Discharge devices and safety|Tests",
@@ -8418,6 +8518,21 @@ FIGS["sync-check"]={
   dfig(v,res){const p=res.plot; if(!p) return ""; const I=a=>{const ph=a*Math.PI/180; return Math.sqrt(p.Ug*p.Ug+1-2*p.Ug*Math.cos(ph))/p.X;}, Tq=a=>p.Ug*Math.sin(a*Math.PI/180)/p.X/p.pfr;
     const ym=Math.max(I(180),Math.max(...Array.from({length:181},(_,a)=>Tq(a))))*1.1;
     return XYPLOT({x:[0,180],y:[0,ym],xl:"closing angle φ (°)",yl:"closing current (× I_r) and torque (× rated)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[I,"thick2"],[Tq,"a thick2"]],vl:[[p.alim,"limit"]],pts:[[Math.abs(p.phi),Tq(Math.abs(p.phi)),""],[Math.abs(p.phi),I(Math.abs(p.phi)),""]]},"Closing current (black) and torque step (orange) against the angle at contact touch; dots: your closing angle.");}
+};
+
+FIGS["harmonic-filter-sizing"]={
+  fig:(()=>{let b=P("M40 60H480","bus")+T(478,50,"plant bus","ts m","end")+P("M90 60V30","w")+`<circle class="w bg" cx="90" cy="22" r="10"/>`+T(110,22,"supply S_k","ts","start");
+    b+=P("M200 60V96","w")+`<rect class="w bg" x="178" y="96" width="44" height="34" rx="3"/>`+T(200,118,"drive","ts","middle")+AR(200,150,200,134,1)+T(206,162,"I_h","ts ta","start");
+    for(const [x,l] of [[320,"4.7"],[420,"6.7"]]){ b+=P(`M${x} 60V82`,"w")+P(`M${x-14} 82H${x+14}M${x-14} 90H${x+14}`,"thick2")+P(`M${x} 90V100`,"w")+P(`M${x} 100`+"q10 6 0 12".repeat(4),"w")+P(`M${x} 148V156l-6 4 12 6 -12 6 12 6 -6 4V188`,"w")+GND(x,188)+T(x+18,132,"h_n = "+l,"ts m","start"); }
+    b+=AR(300,74,260,74,1)+T(280,68,"I_F","ts ta","middle")+AR(110,48,140,48,1)+T(124,42,"I_S","ts ta","middle");
+    return FIG(520,214,b,"The drive's harmonic current divides between the filter branches (C–L–R, each tuned just below a harmonic) and the supply. The lower the filter impedance compared with the supply, the more it absorbs.");})(),
+  dfig(v,res){const p=res.plot; if(!p) return ""; const r=p.r, Z=h=>r.ab(r.par(r.Zs(h),r.Zf(h))), Z0=h=>r.ab(r.Zs(h)), ym=Math.max(...Array.from({length:240},(_,i)=>Z(1+i*0.1)).filter(isFinite));
+    const g1=XYPLOT({x:[1,25],y:[0,Math.min(ym*1.1,Z0(25)*3)],xl:"harmonic order h",yl:"impedance at the bus (Ω)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[Z0,"dash"],[Z,"a thick2"]],vl:p.ho.map(h=>[h,""])},"Frequency scan: supply alone (dashed) and with the filter (orange). The notches are the tuned branches, the peaks the new parallel resonances"+(r.res.length?" (h = "+r.res.map(h=>fmt(h,"",false)).join(", ")+")":"")+"; dashed lines mark the load harmonics.");
+    const rows=[]; r.rows.forEach(x=>{ const L=ieee519h(p.lim,x.h); rows.push([`h${x.h} without`,x.I/p.IL*100,"%",0],[`h${x.h} with filter${L!=null?" (limit "+L+" %)":""}`,x.Isys/p.IL*100,"%",L!=null&&x.Isys/p.IL*100>L?0:1]); });
+    const g2=BARS(rows,"Harmonic current into the supply in % of I_L, without and with the filter; highlighted bars meet the IEEE 519 limit.");
+    const cr=[]; r.br.forEach((b,k)=>b.chk.forEach(([n,x,L])=>cr.push([(p.tn.length>1?"B"+(k+1)+" ":"")+n+" (limit "+L+" %)",x,"%",x<=L?1:0])));
+    const g3=BARS(cr,"Capacitor duty in % of the nameplate rating against the IEEE 18 limits (highlighted = within the limit).");
+    return g1+g2+g3;}
 };
 
 FIGS["generator-droop"]={
