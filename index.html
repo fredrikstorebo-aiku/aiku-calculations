@@ -109,7 +109,26 @@ nav .items[hidden]{display:none}
 .exlive-h{font-weight:700;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;color:var(--accent)}
 .exdiff{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.85rem;margin-bottom:10px}.exdiff th,.exdiff td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line,#ddd);vertical-align:top}.exdiff th{font-size:.75rem;opacity:.75;font-weight:600}
 @media print{.exnote .btn{display:none}}
-nav .tools{display:flex;gap:10px;margin:10px 10px 2px;font-size:.78rem}
+nav .tools{display:flex;gap:10px;margin:0 10px 4px;font-size:.78rem}
+nav .navh{margin:18px 10px 4px;font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+nav .items .subh{margin:8px 0 2px;padding:0 10px;font-size:.7rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);opacity:.85}
+nav .items .subh:first-child{margin-top:2px}
+.reftabs{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 6px;border-bottom:1px solid var(--line)}
+.reftabs a{padding:8px 14px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;color:var(--muted);font-weight:600;font-size:.92rem;margin-bottom:-1px}
+.reftabs a:hover{color:var(--accent);text-decoration:none;background:var(--soft)}
+.reftabs a.on{color:var(--accent);background:var(--panel,var(--bg));border-color:var(--line)}
+.reftabs .n{display:inline-block;min-width:1.6em;text-align:center;font-size:.75rem;padding:1px 6px;border-radius:99px;background:var(--soft);color:var(--muted);margin-left:2px}
+.reftabs a.hit .n{background:var(--accent);color:#fff}.reftabs a.zero{opacity:.55}
+.wsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin:18px 0 6px}
+.wsbox{display:block;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text)}
+.wsbox:hover{border-color:var(--accent);text-decoration:none}
+.wsbox b{display:block;font-size:1.6rem;line-height:1.1;margin-bottom:4px}.wsbox span{font-size:.85rem;color:var(--muted)}
+.wsnotes{display:grid;gap:10px}
+.wsnote{display:block;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--panel);color:var(--text)}
+.wsnote:hover{text-decoration:none;border-color:var(--accent)}
+.wsnote small{display:block;color:var(--muted);font-size:.78rem;margin:1px 0 6px}.wsnote span{display:block;white-space:pre-line;font-size:.9rem;color:var(--muted)}
+.hdr-about{text-decoration:none;color:var(--text)}.hdr-about:hover{text-decoration:none}
+@media (max-width:560px){.hdr-about{display:none}}
 nav .tools button{border:0;background:none;padding:0;color:var(--muted);cursor:pointer}
 nav .tools button:hover{color:var(--accent)}
 nav a{display:block;padding:5px 10px;border-radius:6px;color:var(--text);font-size:.93rem}
@@ -458,7 +477,8 @@ a.stdlink:hover{color:var(--accent)}
 .stdcard .sused a:hover{border-color:var(--accent);color:var(--accent)}
 [data-theme="dark"] .stdcard .sused a{border-radius:20px}
 .stdgrp h2 .small{font-weight:400;letter-spacing:0;text-transform:none}
-nav .stdnav{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+nav .stdnav{margin-top:0;padding:1px 0}
+nav .navh{border-top:1px solid var(--line);padding-top:14px}
 nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .ni>span,.ico>span{display:inline-flex;align-items:baseline;white-space:nowrap}
 .ni svg,.ico svg{display:block}
@@ -690,6 +710,7 @@ nav a.isfav::after{content:" ★";color:var(--accent);font-size:.8em}
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Search formulas… (e.g. voltage drop)" autocomplete="off">
   </div>
+  <a class="btn hdr-about" href="#about" title="About this site">About</a>
   <button class="btn" id="setBtn" aria-label="Customize"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="bt"> Customize</span></button>
 </header>
 
@@ -6812,8 +6833,8 @@ const REL=(()=>{ const m={}; const add=(a,b)=>{ if(a===b) return; (m[a]=m[a]||ne
 const SEC_REMOVED={"voltage-drop":"vd-short-cable"};   // merged pages → their replacement
 const SEC_G={"three-phase":"AC Circuits","transformer":"Transformers","lf-tap":"Transformers","cable-size":"Voltage Drop","loop-impedance":"Protection",
   "energy-cost":"Energy & Renewables","battery":"Energy & Renewables","vfd-savings":"Energy & Renewables","pv-string":"Energy & Renewables","ev-charging":"Energy & Renewables"};
-const CAT_ORDER=["Fundamentals","Capacitors & Inductors","AC Circuits","Cables","Voltage Drop","Load Flow","Short Circuit","Arc Flash","Protection","Motor Starting",
-  "Harmonics & Power Quality","Grounding & Earthing","Transformers","Generators","Drives","Marine & Offshore","Energy & Renewables","Reference"];
+const CAT_ORDER=["Fundamentals","Capacitors & Inductors","AC Circuits","Reference","Cables","Voltage Drop","Load Flow","Short Circuit","Arc Flash","Protection","Motor Starting",
+  "Harmonics & Power Quality","Grounding & Earthing","Transformers","Generators","Drives","Marine & Offshore","Energy & Renewables"];
 const SEC_ORDER=["cable-selection","cable-ampacity","cable-adiabatic","cable-charging",
   "vd-short-cable","cable-size","vd-umbilical","vd-transformer",
   "sc-estimate","iec-60909","sc-unbalanced","iec-61363","per-unit","busbar-forces","dc-short-circuit","breaker-rating",
@@ -9478,13 +9499,21 @@ const CAT_INFO={
 };
 // Parent sections that group several categories (Overview → parent → category → calculation)
 const PARENTS={
-  "Base":{desc:"The basics: circuit fundamentals, capacitors and inductors, AC and three-phase circuits, and cable installation and sizing.",
-          cats:["Fundamentals","Capacitors & Inductors","AC Circuits","Cables"]},
-  "Power System Studies":{desc:"The studies of a power system design: load flow, short circuit, arc flash, protection coordination, motor starting and power quality.",
-          cats:["Load Flow","Short Circuit","Arc Flash","Protection","Motor Starting","Harmonics & Power Quality"]},
+  "Fundamentals & Circuits":{desc:"Circuit fundamentals, capacitors and inductors, AC and three-phase circuits, unit conversions and reference tables.",
+          cats:["Fundamentals","Capacitors & Inductors","AC Circuits","Reference"]},
+  "Cables & Voltage Drop":{desc:"Cable selection, current rating, short-circuit withstand and charging current, and voltage drop in cables, umbilicals and transformers.",
+          cats:["Cables","Voltage Drop"]},
+  "Power System Studies":{desc:"The studies of a power system design: load flow, short circuit, arc flash, protection coordination, motor starting, power quality and earthing.",
+          cats:["Load Flow","Short Circuit","Arc Flash","Protection","Motor Starting","Harmonics & Power Quality","Grounding & Earthing"]},
   "Equipment":{desc:"Sizing and behaviour of the main equipment: transformers, generators and drives.",
           cats:["Transformers","Generators","Drives"]}
 };
+/* Sub-headings inside a long category (side menu and category page) */
+const CAT_SUB={"Generators":[["Sizing & operation",["generator-step-load","generator-stability","generator-capability","generator-pq","generator-decrement","generator-droop","sync-check"]],
+  ["Dynamics & control",["generator-governor","generator-excitation","transient-stability","generator-pss","generator-limiters"]]]};
+function subSplit(g,items){ const sub=CAT_SUB[g]; if(!sub) return null;
+  const out=sub.map(([n,ids])=>[n,ids.map(id=>items.find(s=>s.id===id)).filter(Boolean)]).filter(x=>x[1].length);
+  const rest=items.filter(s=>!sub.some(([,ids])=>ids.includes(s.id))); if(rest.length) out.push(["Other",rest]); return out; }
 const short=s=>s.t.startsWith(s.g+" – ")?s.t.slice(s.g.length+3):s.t;
 const parentOf=g=>Object.keys(PARENTS).find(p=>PARENTS[p].cats.includes(g));
 /* Math fonts that are missing on some systems draw √ below the line — draw it in the text font */
@@ -9513,7 +9542,7 @@ function matches(s,q){
   const hay=(s.t+" "+s.g+" "+(s.kw||"")+" "+s.intro+" "+strip((s.f||[]).map(f=>f.join(" ")).join(" "))+" "+(STDS[s.id]||[]).map(x=>x[0]).join(" ")).toLowerCase();
   return q.toLowerCase().split(/\s+/).every(w=>hay.includes(w));
 }
-const ID_ALIAS={"short-circuit-calculations":"short-circuit","installation-cables":"cables","voltage-drop":"vd-short-cable","energy":"energy-renewables","renewables-ev":"energy-renewables",...SEC_REMOVED};
+const ID_ALIAS={"base":"fundamentals-circuits","references":"standards","favourites":"workspace","short-circuit-calculations":"short-circuit","installation-cables":"cables","voltage-drop":"vd-short-cable","energy":"energy-renewables","renewables-ev":"energy-renewables",...SEC_REMOVED};
 function currentId(){ const id=decodeURIComponent((location.hash||"").slice(1).split("?")[0]); return ID_ALIAS[id]||id; }
 function hashParams(){ const q=(location.hash||"").split("?")[1]; return q?new URLSearchParams(q):null; }
 
@@ -9522,7 +9551,7 @@ const SVG_BOLT=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14
 const SVG_GND=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9M4 12h16M7 16.5h10M10 21h4"/></svg>`;
 const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3.5-4 5-3"/></svg>`;
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
-const ICON={"Marine & Offshore":"⚓","Base":"Ω","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
+const ICON={"Marine & Offshore":"⚓","Fundamentals & Circuits":"Ω","Cables & Voltage Drop":"mm²","Favourites":"★","My notes":"✎","My workspace":"☰","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
   "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
   "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶","Class Rules":"⚓","System data":"⚙︎","Study report":"▤","About":"i"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
@@ -9537,10 +9566,12 @@ function renderNav(){
   FAVSET=new Set(getFav());
   const q=qEl.value.trim(), list=visible().filter(s=>matches(s,q)), cur=currentId();
   let h=`<a href="#home" class="${!cur||cur==="home"?"on":""}">Overview</a>`;
+  h+=`<div class="navh">Calculators</div>`;
   if(!q) h+=`<div class="tools"><button type="button" data-all="1">Expand all</button><button type="button" data-all="0">Collapse all</button></div>`;
-  const catRow=(g,items)=>{const hasCur=items.some(s=>s.id===cur)||catSlug(g)===cur, open=!!q || !!NAV_OPEN[g];
+  const link=s=>`<a href="#${s.id}" class="${s.id===cur?"on":""}${FAVSET.has(s.id)?" isfav":""}">${short(s)}</a>`;
+  const catRow=(g,items)=>{const hasCur=items.some(s=>s.id===cur)||catSlug(g)===cur, open=!!q || !!NAV_OPEN[g], sub=!q&&subSplit(g,items);
     return `<div class="grp${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(g)}" aria-expanded="${open}" aria-label="Show or hide ${esc(g)}">${CHEV}</button><a class="gn" href="#${catSlug(g)}">${icon(g,"ni")}<span>${esc(g)}</span></a><span class="cnt">${items.length}</span></div>`
-      +`<div class="items"${open?"":" hidden"}>`+items.map(s=>`<a href="#${s.id}" class="${s.id===cur?"on":""}${FAVSET.has(s.id)?" isfav":""}">${short(s)}</a>`).join("")+`</div>`;};
+      +`<div class="items"${open?"":" hidden"}>`+(sub?sub.map(([n,l])=>`<div class="subh">${esc(n)}</div>`+l.map(link).join("")).join(""):items.map(link).join(""))+`</div>`;};
   for(const t of topItems(list)){
     if(t.p){ const open=!!q||!!NAV_OPEN[t.p], hasCur=parentSlug(t.p)===cur||t.cats.some(([g,items])=>catSlug(g)===cur||items.some(s=>s.id===cur));
       h+=`<div class="grp parent${open?" open":""}${hasCur?" cur":""}"><button type="button" class="tog" data-g="${esc(t.p)}" aria-expanded="${open}" aria-label="Show or hide ${esc(t.p)}">${CHEV}</button><a class="gn" href="#${parentSlug(t.p)}">${icon(t.p,"ni")}<span>${esc(t.p)}</span></a><span class="cnt">${t.cats.length}</span></div>`
@@ -9548,17 +9579,17 @@ function renderNav(){
     } else h+=catRow(t.g,t.items);
   }
   if(!list.length) h+=`<div class="empty">No sections match “${esc(q)}”.</div>`;
-  const onStd=cur==="standards"||cur.startsWith("std-");
-  h+=`<div class="grp stdnav${onStd?" cur":""}"><span class="tog"></span><a class="gn${onStd?" on":""}" href="#standards">${icon("Standards Library","ni")}<span>Standards Library</span></a><span class="cnt">${STD_INFO.length}</span></div>`;
-  const nSys=Object.values(S.sys||{}).filter(x=>String(x).trim()!=="").length, nRep=getRep().items.length;
-  h+=`<div class="grp stdnav${cur==="system"?" cur":""}"><span class="tog"></span><a class="gn${cur==="system"?" on":""}" href="#system">${icon("System data","ni")}<span>System data</span></a>${nSys?`<span class="cnt">${nSys}</span>`:""}</div>`;
-  h+=`<div class="grp stdnav${cur==="report"?" cur":""}"><span class="tog"></span><a class="gn${cur==="report"?" on":""}" href="#report">${icon("Study report","ni")}<span>Study report</span></a>${nRep?`<span class="cnt">${nRep}</span>`:""}</div>`;
-  const onCls=cur==="class-rules"||cur.startsWith("cls-");
-  h+=`<div class="grp stdnav${onCls?" cur":""}"><span class="tog"></span><a class="gn${onCls?" on":""}" href="#class-rules">${icon("Class Rules","ni")}<span>Class Rules</span></a><span class="cnt">${CLASS_INFO.length}</span></div>`;
-  const onLit=cur==="literature"||cur.startsWith("lit-");
-  h+=`<div class="grp stdnav litnav${onLit?" cur":""}"><span class="tog"></span><a class="gn${onLit?" on":""}" href="#literature">${icon("Literature Library","ni")}<span>Literature Library</span></a><span class="cnt">${Object.keys(REFS).length}</span></div>`;
-  const onAbout=cur==="about";
-  h+=`<div class="grp stdnav${onAbout?" cur":""}"><span class="tog"></span><a class="gn${onAbout?" on":""}" href="#about">${icon("About","ni")}<span>About</span></a></div>`;
+  const row=(href,on,name,label,cnt,cls="")=>`<div class="grp stdnav${cls}${on?" cur":""}"><span class="tog"></span><a class="gn${on?" on":""}" href="#${href}">${icon(name,"ni")}<span>${label}</span></a>${cnt?`<span class="cnt">${cnt}</span>`:""}</div>`;
+  h+=`<div class="navh">References</div>`;
+  h+=row("standards",cur==="standards"||cur.startsWith("std-"),"Standards Library","Standards",STD_INFO.length);
+  h+=row("class-rules",cur==="class-rules"||cur.startsWith("cls-"),"Class Rules","Class rules",CLASS_INFO.length);
+  h+=row("literature",cur==="literature"||cur.startsWith("lit-"),"Literature Library","Books &amp; papers",Object.keys(REFS).length," litnav");
+  const nSys=Object.values(S.sys||{}).filter(x=>String(x).trim()!=="").length, nRep=getRep().items.length, nFav=getFav().length, nNotes=notedIds().length, wsTo=hashParams()?.get("to");
+  h+=`<div class="navh">My workspace</div>`;
+  h+=row("workspace",cur==="workspace"&&wsTo!=="notes","Favourites","Favourites",nFav);
+  h+=row("system",cur==="system","System data","System data",nSys);
+  h+=row("report",cur==="report","Study report","Study report",nRep);
+  h+=row("workspace?to=notes",cur==="workspace"&&wsTo==="notes","My notes","My notes",nNotes);
   navEl.innerHTML=h;
 }
 navEl.addEventListener("click",e=>{
@@ -9623,9 +9654,14 @@ function siteFooter(){
   return `<footer class="sitefoot"><div class="fcols">
     <div><div class="fbrand"><span class="logo">⚡</span> ${esc(S.title)}</div><p>${esc(S.subtitle)}</p><p class="small">Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</p></div>
     <div><b>Calculators</b>${cats.map(([n,h])=>`<a href="${h}">${esc(n)}</a>`).join("")}</div>
-    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a><a href="#class-rules">Class Rules</a><a href="#system">System data</a><a href="#report">Study report</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
+    <div><b>References &amp; workspace</b><a href="#standards">Standards</a><a href="#class-rules">Class rules</a><a href="#literature">Books &amp; papers</a><a href="#workspace">My workspace</a><a href="#system">System data</a><a href="#report">Study report</a><a href="#about">About this site</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
   </div></footer>`;
 }
+function favTile(id){ const vis=visible(), sec=vis.find(s=>s.id===id); if(sec) return [0,tile(sec)];
+      if(id.startsWith("std-")){ const e=STD_INFO.find(x=>stdSlug(x[0])===id); if(e) return [1,`<a class="ptile" href="#${id}"><span class="ico">§</span><span class="pt"><b>${esc(e[0])}</b><small>Standard · ${esc(e[1])}</small><span class="pd">${esc(e[2]).slice(0,90)}</span></span><span class="arr">→</span></a>`]; }
+      if(id.startsWith("cls-")){ const e=CLASS_INFO.find(x=>clsSlug(x[0])===id); if(e) return [1.5,`<a class="ptile" href="#${id}"><span class="ico">⚓</span><span class="pt"><b>${esc(e[0])}</b><small>Class rule · ${e[1]}</small><span class="pd">${esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")).slice(0,90)}</span></span><span class="arr">→</span></a>`]; }
+      if(id.startsWith("lit-")){ const k=id.slice(4); if(REFS[k]){ const t=strip(REFS[k]).replace(/\s+/g," ").replace(/\s+,/g,","), q=t.match(/“([^”]+)”/), m=REFS[k].match(/<i>(.*?)<\/i>/), title=q?q[1].replace(/,$/,""):m?strip(m[1]):t, auth=t.split(/,\s*(?=[“"]|[A-Z][a-z])/)[0]; return [2,`<a class="ptile" href="#${id}"><span class="ico">¶</span><span class="pt"><b>${esc(title.length>70?title.slice(0,68)+"…":title)}</b><small>${litType(k)} · ${esc(auth.slice(0,60))}</small><span class="pd">${esc(t.slice(0,90))}</span></span><span class="arr">→</span></a>`]; } }
+      return null; }
 function renderHome(){
   const q=qEl.value.trim(), vis=visible(), list=vis.filter(s=>matches(s,q));
   const nStd=STD_INFO.length, nCalc=vis.filter(s=>s.calc).length;
@@ -9650,11 +9686,6 @@ function renderHome(){
   </div><div class="fh-art">${HERO_SVG}</div></section>
   <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${Object.keys(REFS).length}</b>books &amp; papers</a><a href="#class-rules" class="statlink"><b>${CLASS_INFO.length}</b>class rules</a><span><b>100%</b>free, in your browser</span></div>`;
   if(!vis.length){ mainEl.innerHTML=h+`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p></div>`; wireFront(); return; }
-  const favTile=id=>{ const sec=vis.find(s=>s.id===id); if(sec) return [0,tile(sec)];
-      if(id.startsWith("std-")){ const e=STD_INFO.find(x=>stdSlug(x[0])===id); if(e) return [1,`<a class="ptile" href="#${id}"><span class="ico">§</span><span class="pt"><b>${esc(e[0])}</b><small>Standard · ${esc(e[1])}</small><span class="pd">${esc(e[2]).slice(0,90)}</span></span><span class="arr">→</span></a>`]; }
-      if(id.startsWith("cls-")){ const e=CLASS_INFO.find(x=>clsSlug(x[0])===id); if(e) return [1.5,`<a class="ptile" href="#${id}"><span class="ico">⚓</span><span class="pt"><b>${esc(e[0])}</b><small>Class rule · ${e[1]}</small><span class="pd">${esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")).slice(0,90)}</span></span><span class="arr">→</span></a>`]; }
-      if(id.startsWith("lit-")){ const k=id.slice(4); if(REFS[k]){ const t=strip(REFS[k]).replace(/\s+/g," ").replace(/\s+,/g,","), q=t.match(/“([^”]+)”/), m=REFS[k].match(/<i>(.*?)<\/i>/), title=q?q[1].replace(/,$/,""):m?strip(m[1]):t, auth=t.split(/,\s*(?=[“"]|[A-Z][a-z])/)[0]; return [2,`<a class="ptile" href="#${id}"><span class="ico">¶</span><span class="pt"><b>${esc(title.length>70?title.slice(0,68)+"…":title)}</b><small>${litType(k)} · ${esc(auth.slice(0,60))}</small><span class="pd">${esc(t.slice(0,90))}</span></span><span class="arr">→</span></a>`]; } }
-      return null; };
   const favs=getFav().map(id=>[id,favTile(id)]).filter(x=>x[1]).sort((a,b)=>a[1][0]-b[1][0]);
   h+=`<section class="fsec ffav"><div class="fsh"><h2>★ Favourites</h2>${favs.length?`<span class="small">${favs.length} saved in this browser</span>`:""}</div>${favs.length?`<div class="ptiles">${favs.map(([id,t])=>`<div class="favtile">${t[1]}${favBtn(id)}</div>`).join("")}</div>`:`<p class="favempty">Click the ☆ next to a calculator's title, a standard, a class rule or a book in the libraries to pin it here.</p>`}</section>`;
   const recent=getRecent().map(id=>vis.find(s=>s.id===id)).filter(Boolean).slice(0,4);
@@ -9691,6 +9722,32 @@ function wireFront(){
   const c=$("#clrRecent"); if(c) c.onclick=()=>{ try{ localStorage.removeItem(RKEY); }catch(e){} renderHome(); };
 }
 
+/* =====================================================================
+   MY WORKSPACE  (#workspace, #workspace?to=notes) — favourites, notes, system data, report
+   ===================================================================== */
+const notedIds=()=>Object.keys(S.notes||{}).filter(id=>String(S.notes[id]).trim()&&visible().some(s=>s.id===id));
+function renderWorkspace(){
+  const favs=getFav().map(id=>[id,favTile(id)]).filter(x=>x[1]).sort((a,b)=>a[1][0]-b[1][0]);
+  const notes=notedIds().map(id=>SECTIONS.find(s=>s.id===id));
+  const nSys=Object.values(S.sys||{}).filter(x=>String(x).trim()!=="").length, rep=getRep();
+  let h=`<div class="page wspage"><p class="crumb"><a href="#home">Overview</a> <span>›</span> My workspace</p><h1>My workspace</h1>
+    <p class="lead">Your favourites, notes, system data and study report. Everything here is saved in this browser only — nothing is sent anywhere.</p>
+    <div class="wsgrid">
+      <a class="wsbox" href="#workspace" data-to="ws-fav"><b>${favs.length}</b><span>★ Favourites</span></a>
+      <a class="wsbox" href="#system"><b>${nSys}</b><span>⚙︎ System data fields</span></a>
+      <a class="wsbox" href="#report"><b>${rep.items.length}</b><span>▤ Results in study report</span></a>
+      <a class="wsbox" href="#workspace?to=notes" data-to="ws-notes"><b>${notes.length}</b><span>✎ Pages with notes</span></a>
+    </div>
+    <h2 id="ws-fav">★ Favourites</h2>${favs.length?`<div class="ptiles">${favs.map(([id,t])=>`<div class="favtile">${t[1]}${favBtn(id)}</div>`).join("")}</div>`:`<p class="favempty">Click the ☆ next to a calculator, standard, class rule or book to keep it here.</p>`}
+    <h2 id="ws-notes">✎ My notes</h2>${notes.length?`<div class="wsnotes">${notes.map(s=>`<a class="wsnote" href="#${s.id}?to=notes"><b>${s.t}</b><small>${esc(s.g)}</small><span>${esc(String(S.notes[s.id]).trim().slice(0,220))}${String(S.notes[s.id]).trim().length>220?"…":""}</span></a>`).join("")}</div>`:`<p class="favempty">Write in the “My notes” box at the bottom of any calculator page; the pages with notes are listed here.</p>`}
+    <h2 id="ws-sys">System data &amp; study report</h2>
+    <p><a href="#system">System data</a> holds your network values (voltages, fault level, frequency…). When “Use system data” is on, calculators start from these values instead of the examples${S.sysOn?" — it is <b>on</b>":" — it is <b>off</b>"}.</p>
+    <p>The <a href="#report">study report</a> collects results you add with “Add to report” on any calculator, and prints them as one document${rep.items.length?` — it has <b>${rep.items.length}</b> result${rep.items.length===1?"":"s"}`:""}.</p>`;
+  mainEl.innerHTML=h+footer()+`</div>`;
+  mainEl.querySelectorAll(".wsbox[data-to]").forEach(a=>a.onclick=e=>{ const el=document.getElementById(a.dataset.to); if(el&&currentId()==="workspace"){ e.preventDefault(); el.scrollIntoView({behavior:"smooth",block:"start"}); } });
+  if(hashParams()?.get("to")==="notes"){ requestAnimationFrame(()=>document.getElementById("ws-notes")?.scrollIntoView({block:"start"})); return true; }
+  return false;
+}
 function renderParent(p){
   const cats=PARENTS[p].cats.filter(g=>catList().includes(g));
   let h=`<div class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${esc(p)}</p><h1>${esc(p)}</h1><p class="lead">${PARENTS[p].desc}</p>`;
@@ -9704,14 +9761,15 @@ const crumbParent=g=>{const p=parentOf(g); return p?`<a href="#${parentSlug(p)}"
 function renderCategory(g){
   const items=visible().filter(s=>s.g===g), cats=catList(), i=cats.indexOf(g), prev=cats[i-1], next=cats[i+1];
   let h=`<div class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${crumbParent(g)}${esc(g)}</p><h1>${esc(g)}</h1><p class="lead">${CAT_INFO[g]||""}</p>`;
-  h+=`<div class="scards">`+items.map(s=>`<a class="scard" href="#${s.id}"><b>${short(s)}</b>${s.f?`<div class="cf">${RT(s.f[0][0])}</div>`:""}<div class="cd">${s.intro}</div><span class="go">Open →</span></a>`).join("")+`</div>`;
+  const scard=s=>`<a class="scard" href="#${s.id}"><b>${short(s)}</b>${s.f?`<div class="cf">${RT(s.f[0][0])}</div>`:""}<div class="cd">${s.intro}</div><span class="go">Open →</span></a>`, sub=subSplit(g,items);
+  h+=sub?sub.map(([n,l])=>`<h2>${esc(n)}</h2><div class="scards">${l.map(scard).join("")}</div>`).join(""):`<div class="scards">`+items.map(scard).join("")+`</div>`;
   h+=`<div class="pager">${prev?`<a href="#${catSlug(prev)}"><span>← Previous topic</span>${esc(prev)}</a>`:`<a href="#home"><span>←</span>Overview</a>`}${next?`<a class="nx" href="#${catSlug(next)}"><span>Next topic →</span>${esc(next)}</a>`:"<span></span>"}</div>`;
   h+=footer()+`</div>`;
   mainEl.innerHTML=h;
 }
 
 function footer(){
-  return `<footer>Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</footer>`;
+  return `<footer>Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work. · <a href="#about">About this site</a></footer>`;
 }
 
 function inputHTML(i){
@@ -10195,10 +10253,22 @@ function stdCard(e){
     <p class="sext">${stdExt(code,"Official page: "+((STD_SITE[body]||[])[1]||body))}</p>
   </article>`;
 }
+/* References hub: Standards, Class rules and Books & papers share one tab bar and one filter text */
+let REFQ="", REF_HAY=null;
+const REF_TABS=[["std","standards","Standards"],["cls","class-rules","Class rules"],["lit","literature","Books &amp; papers"]];
+function refHay(){ if(REF_HAY) return REF_HAY; const dq=x=>{ const m=x.match(/data-q="([^"]*)"/); return m?m[1].replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'"):""; };
+  return REF_HAY={std:STD_INFO.map(e=>dq(stdCard(e))),cls:CLASS_INFO.map(e=>dq(clsCard(e))),lit:Object.keys(REFS).map(k=>dq(litCard(k)))}; }
+const refCount=(t,q)=>q?refHay()[t].filter(x=>x.includes(q)).length:{std:STD_INFO.length,cls:CLASS_INFO.length,lit:Object.keys(REFS).length}[t];
+function refTabs(cur){ return `<div class="reftabs" role="tablist" aria-label="References">${REF_TABS.map(([t,h,n])=>`<a role="tab" href="#${h}" data-rt="${t}" class="${t===cur?"on":""}" aria-selected="${t===cur}">${n} <span class="n">${refCount(t,"")}</span></a>`).join("")}</div>`; }
+function wireRefTabs(inputId,focused){ const inp=document.getElementById(inputId); if(!inp) return;
+  const upd=()=>{ const q=inp.value.trim().toLowerCase(); mainEl.querySelectorAll(".reftabs a").forEach(a=>{ const n=refCount(a.dataset.rt,q); a.querySelector(".n").textContent=n; a.classList.toggle("zero",!!q&&!n); a.classList.toggle("hit",!!q&&n>0&&!a.classList.contains("on")); }); };
+  inp.addEventListener("input",()=>{ REFQ=inp.value; upd(); });
+  if(REFQ&&!focused){ inp.value=REFQ; inp.dispatchEvent(new Event("input")); }
+}
 function renderStandards(focus){
   const groups=Object.entries(STD_TOPICS).map(([k,name])=>[k,name,STD_INFO.filter(e=>e[3]===k).sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}))]).filter(g=>g[2].length);
   const bodies=STD_BODIES.filter(b=>STD_INFO.some(e=>e[1]===b));
-  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Standards Library</p>
+  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> References <span>›</span> Standards</p>${refTabs("std")}
     <h1>Standards Library</h1><p class="lead">All ${STD_INFO.length} IEC, IEEE and other standards referenced on this site — what each one covers, its key content, how it is used in practice and which calculators rely on it.</p>
     <div class="stdtools"><div class="inp"><input id="stdq" type="search" placeholder="Filter standards… (e.g. 60909, harmonics, cable)" aria-label="Filter standards"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${bodies.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
@@ -10246,7 +10316,7 @@ function litCard(k){
 function renderLiterature(focus){
   const keys=Object.keys(REFS), groups=Object.entries(LIT_TOPICS).map(([t,name])=>[t,name,keys.filter(k=>litTopic(k)===t).sort((a,b)=>litSort(a).localeCompare(litSort(b)))]).filter(g=>g[2].length);
   const n={Book:0,Paper:0,Guide:0}; keys.forEach(k=>n[litType(k)]++);
-  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Literature Library</p>
+  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> References <span>›</span> Books &amp; papers</p>${refTabs("lit")}
     <h1>Literature Library</h1><p class="lead">All ${keys.length} books, papers and guides recommended on this site — the textbooks behind the methods, the original papers, and practical engineering guides — with a summary of each, its key content, what it is best for, and the calculators that cite it.</p>
     <div class="stdtools"><div class="inp"><input id="litq" type="search" placeholder="Filter literature… (e.g. Kundur, harmonics, arc flash)" aria-label="Filter literature"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${["Book","Paper","Guide"].map(b=>`<button type="button" data-b="${b}">${b}s (${n[b]})</button>`).join("")}</div></div>
@@ -10284,7 +10354,7 @@ function clsCard(e){
 }
 function renderClassRules(focus){
   const groups=Object.entries(CLS_TOPICS).map(([k,name])=>[k,name,CLASS_INFO.filter(e=>e[3]===k)]).filter(g=>g[2].length);
-  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Class Rules</p>
+  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> References <span>›</span> Class rules</p>${refTabs("cls")}
     <h1>Class Rules – IACS, DNV, ABS, LR, BV, ClassNK &amp; Norway</h1><p class="lead">The ${CLASS_INFO.length} classification-society rules and guides behind the marine and offshore side of this site: the IACS unified requirements that all member societies apply, the main electrical rules of DNV, ABS, Lloyd’s Register, Bureau Veritas and ClassNK, and the Norwegian regulations and standards (FME, NEK 410, NORSOK E-001, NEK 400). Each card says what the rule covers, its key content and which calculators it applies to. Calculator pages list the relevant rules under “Class rules”. To have the pass/fail checks use the class limits (IACS UR E5 dips, 6 % voltage drop, 45 °C ambient), choose <b>Marine (IACS / class)</b> under <a href="#" onclick="openPanel();return false">Customize → Rule set for limits</a>.</p>
     <div class="stdtools"><div class="inp"><input id="clsq" type="search" placeholder="Filter rules… (e.g. harmonics, battery, E24, DP)" aria-label="Filter class rules"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${CLS_BODIES.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
@@ -10446,8 +10516,8 @@ function renderAbout(){
 
   <h2 id="a-inside">What's inside</h2>
   <ul class="about-list">
-    <li><b>Base</b> — fundamentals, unit conversions, capacitors and inductors, AC circuits and cables.</li>
-    <li><b>Voltage drop</b> — short cables, long umbilicals and transformers.</li>
+    <li><b>Fundamentals &amp; circuits</b> — fundamentals, unit conversions, capacitors and inductors, AC circuits and reference tables.</li>
+    <li><b>Cables &amp; voltage drop</b> — cable selection and rating, short cables, long umbilicals and transformers.</li>
     <li><b>Power system studies</b> — load flow, short circuit (IEC 60909, IEC 61363, unbalanced faults), arc flash (IEEE 1584, Lee, Doughty–Neal–Floyd, DC, room pressure), protection, motor starting, harmonics and power quality.</li>
     <li><b>Grounding &amp; earthing</b> — neutral earthing methods, resistors, Petersen coils and earth electrodes.</li>
     <li><b>Equipment</b> — transformers, generators (capability, decrement, governor and excitation models, stability, PSS, protection) and drives.</li>
@@ -10501,12 +10571,14 @@ function route(){
   else if(cat && catList().includes(cat)){ openUp(cat); renderCategory(cat); }
   else if(par){ NAV_OPEN[par]=true; saveNav(); renderParent(par); }
   else if(id==="about"){ renderAbout(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
+  else if(id==="workspace"){ const sc=renderWorkspace(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!sc) window.scrollTo(0,0); return; }
   else if(id==="system"||id==="report"){ (id==="system"?renderSystem:renderReport)(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
-  else if(id==="class-rules"||id.startsWith("cls-")){ const scrolled=renderClassRules(id.startsWith("cls-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
-  else if(id==="literature"||id.startsWith("lit-")){ const scrolled=renderLiterature(id.startsWith("lit-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
-  else if(id==="standards"||id.startsWith("std-")){ const scrolled=renderStandards(id.startsWith("std-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
+  else if(id==="class-rules"||id.startsWith("cls-")){ const scrolled=renderClassRules(id.startsWith("cls-")?id:null); wireRefTabs("clsq",scrolled); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
+  else if(id==="literature"||id.startsWith("lit-")){ const scrolled=renderLiterature(id.startsWith("lit-")?id:null); wireRefTabs("litq",scrolled); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
+  else if(id==="standards"||id.startsWith("std-")){ const scrolled=renderStandards(id.startsWith("std-")?id:null); wireRefTabs("stdq",scrolled); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else renderHome();
   renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0);
+  if(sec&&hashParams()?.get("to")==="notes") setTimeout(()=>document.getElementById("notes")?.scrollIntoView({block:"center"}),60);
 }
 
 /* =====================================================================
