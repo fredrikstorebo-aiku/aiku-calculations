@@ -574,6 +574,13 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .rel-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.rel-list li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}.rel-list a{text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}.rel-list .rel-cat{order:-1}.rel-list a:hover b{color:var(--accent)}.rel-list .rel-cat{font-size:.72rem;color:var(--muted);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}.rel-list small{display:block;color:var(--muted);margin-top:4px;line-height:1.4;font-size:.82rem}
 @media print{.rel-chips{display:none}}
 .sed{font:600 .72rem/1 var(--mono,monospace);padding:3px 6px;border-radius:4px;background:var(--soft,#f2f2f2);color:var(--muted,#666);margin-left:8px}.sedition{margin:2px 0 8px;font-size:.88rem;color:var(--muted,#555)}td.code .edn{display:block;font-size:.74rem;font-weight:500;line-height:1.35;color:var(--muted,#666);margin-top:3px}
+.sysb{display:inline-block;font:600 .66rem/1 var(--sans);text-transform:uppercase;letter-spacing:.04em;padding:2px 5px;border-radius:3px;background:var(--accent);color:#fff;vertical-align:middle;margin-left:4px;text-decoration:none}
+.sysmain{display:flex;gap:8px;align-items:center;margin:10px 0 4px;font-weight:600}.sysgrid{display:grid;gap:14px}.sysrow label{display:block;font-weight:600;margin-bottom:4px}.sysrow .inp{max-width:260px}.sysrow p{margin:4px 0 0}.sysrow input.bad{outline:2px solid var(--err)}
+.repmeta{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:12px 0}.repmeta label{font-size:.85rem;font-weight:600}
+.ritem{border-top:2px solid var(--line);margin-top:28px;padding-top:12px}.rhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.rhead h2{margin:0}.rbtns{display:flex;gap:6px;flex-wrap:wrap}
+.rnote{width:100%;min-height:52px;margin:6px 0;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--inbg,var(--panel));color:var(--text)}.rnotep{display:none}
+.rform{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:baseline}.rform .cf{white-space:normal}.rout{max-width:640px}.rfig{max-width:640px}.repcover{display:none}
+@media print{body.prep .noprint,body.prep .rnote{display:none!important}body.prep .rnotep{display:block;font-style:italic}body.prep .repcover{display:block;break-after:page}body.prep .ritem{break-before:page;border:0;margin:0;padding:0}body.prep .crumb,body.prep .sblock{display:none!important}body.prep .repcover h1{font-size:22pt;margin-top:30mm}body.prep .ritem h3{break-after:avoid}body.prep .ritem table,body.prep .rfig,body.prep .rform{break-inside:avoid}.repinfo td:first-child{font-weight:600;width:40%}}
 .scard{min-width:0;max-width:100%}.scard .cf{overflow-x:auto;max-width:100%}.tblwrap{overflow-x:auto;max-width:100%}.tblwrap .settab{font-size:.8rem}.tblwrap .settab td,.tblwrap .settab th{padding-left:5px;padding-right:5px}
 .rulenote{display:block;margin-top:4px;font-size:.8rem;color:var(--muted)}.rulenote b{color:var(--text)}
 .extlink{font-size:.78rem;white-space:nowrap;margin-left:6px}.sext{margin:8px 0 0}.sext .extlink{margin:0;font-size:.85rem}table.stds .code .extlink{display:inline-block;margin-left:4px}
@@ -695,6 +702,8 @@ const DEFAULTS = {
   voltage3: 400,          // default three-phase line voltage (V)
   freq: 50,               // default frequency (Hz)
   rules: "gen",           // rule set for limits: gen | ieee | marine
+  sys: {},                // system data (plant values) used as starting values
+  sysOn: true,
   rhoCu: 0.0172,          // copper resistivity at 20 °C (Ω·mm²/m)
   rhoAl: 0.0282,          // aluminium resistivity at 20 °C (Ω·mm²/m)
   currency: "kr",
@@ -9496,7 +9505,7 @@ const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
 const ICON={"Marine & Offshore":"⚓","Base":"Ω","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
   "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶","Class Rules":"⚓","About":"i"};
+  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶","Class Rules":"⚓","System data":"⚙︎","Study report":"▤","About":"i"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
@@ -9522,6 +9531,9 @@ function renderNav(){
   if(!list.length) h+=`<div class="empty">No sections match “${esc(q)}”.</div>`;
   const onStd=cur==="standards"||cur.startsWith("std-");
   h+=`<div class="grp stdnav${onStd?" cur":""}"><span class="tog"></span><a class="gn${onStd?" on":""}" href="#standards">${icon("Standards Library","ni")}<span>Standards Library</span></a><span class="cnt">${STD_INFO.length}</span></div>`;
+  const nSys=Object.values(S.sys||{}).filter(x=>String(x).trim()!=="").length, nRep=getRep().items.length;
+  h+=`<div class="grp stdnav${cur==="system"?" cur":""}"><span class="tog"></span><a class="gn${cur==="system"?" on":""}" href="#system">${icon("System data","ni")}<span>System data</span></a>${nSys?`<span class="cnt">${nSys}</span>`:""}</div>`;
+  h+=`<div class="grp stdnav${cur==="report"?" cur":""}"><span class="tog"></span><a class="gn${cur==="report"?" on":""}" href="#report">${icon("Study report","ni")}<span>Study report</span></a>${nRep?`<span class="cnt">${nRep}</span>`:""}</div>`;
   const onCls=cur==="class-rules"||cur.startsWith("cls-");
   h+=`<div class="grp stdnav${onCls?" cur":""}"><span class="tog"></span><a class="gn${onCls?" on":""}" href="#class-rules">${icon("Class Rules","ni")}<span>Class Rules</span></a><span class="cnt">${CLASS_INFO.length}</span></div>`;
   const onLit=cur==="literature"||cur.startsWith("lit-");
@@ -9592,7 +9604,7 @@ function siteFooter(){
   return `<footer class="sitefoot"><div class="fcols">
     <div><div class="fbrand"><span class="logo">⚡</span> ${esc(S.title)}</div><p>${esc(S.subtitle)}</p><p class="small">Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</p></div>
     <div><b>Calculators</b>${cats.map(([n,h])=>`<a href="${h}">${esc(n)}</a>`).join("")}</div>
-    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a><a href="#class-rules">Class Rules</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
+    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a><a href="#class-rules">Class Rules</a><a href="#system">System data</a><a href="#report">Study report</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
   </div></footer>`;
 }
 function renderHome(){
@@ -9794,7 +9806,7 @@ function renderSection(sec){
   if(sec.f) add("formulas","Formulas",`<div class="formulas">${sec.f.map(([f,d])=>`<div class="f">${RT(f)}${d?`<span class="d">${d}</span>`:""}</div>`).join("")}</div>`);
   if(sec.vars) add("variables","Variables",`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${RT(s)}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`);
   if(F.fig) add("diagram","Diagram",F.fig);
-  if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}${RULE_PAGES.has(sec.id)?`<span class="rulenote">Limits follow the <b>${RULE().name}</b> rule set · <a href="#" onclick="openPanel();return false">change</a></span>`:""}</span><span class="acts"><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
+  if(sec.calc) add("calculator","Calculator",`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}${RULE_PAGES.has(sec.id)?`<span class="rulenote">Limits follow the <b>${RULE().name}</b> rule set · <a href="#" onclick="openPanel();return false">change</a></span>`:""}</span><span class="acts"><button type="button" class="btn" id="repAdd" title="Add this calculation to your study report">Add to report</button><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
     <div class="cgrid${INPUT_COLS[sec.id]||WIDE_OUT.has(sec.id)?" wide":""}"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`,true);
   if(sec.ex) add("example","Worked example",`${sec.calc?`<div class="exnote" id="exnote"></div>`:""}<div class="ex">${sec.ex}</div>${sec.calc?`<div class="exlive" id="exlive"></div>`:""}`);
   if(sec.text) add("explanation","Explanation",sec.text);
@@ -9822,13 +9834,14 @@ function renderSection(sec){
   mbar.classList.remove("on"); mbar.innerHTML="";
   if(sec.calc){
     const form=$("#calc"), prm=hashParams();
-    if(prm) for(const i of sec.calc.inputs){ if(prm.has(i.k)&&form.elements[i.k]) form.elements[i.k].value=prm.get(i.k); }
+    if(prm){ for(const i of sec.calc.inputs){ if(prm.has(i.k)&&form.elements[i.k]) form.elements[i.k].value=prm.get(i.k); } } else applySys(sec,form);
     bindGroups(form);
     form.addEventListener("input",()=>runCalc(sec));
     form.addEventListener("change",()=>runCalc(sec));
     form.addEventListener("submit",e=>{e.preventDefault();runCalc(sec);});
     $("#resetCalc").onclick=()=>{ if(location.hash.includes("?")) history.replaceState(null,"","#"+sec.id); renderSection(sec); };
     $("#shareCalc").onclick=()=>shareCalc(sec);
+    $("#repAdd").onclick=()=>addToReport(sec);
     $("#printCalc").onclick=()=>printPage(true);
     runCalc(sec);
     if(window.IntersectionObserver){ if(barObs) barObs.disconnect();
@@ -10205,6 +10218,95 @@ function renderClassRules(focus){
   return false;
 }
 /* =====================================================================
+   SYSTEM DATA (#system) — plant values reused as starting values on every matching calculator
+   ===================================================================== */
+const SYS_FIELDS=[
+  {id:"genS",l:"Generator rating S<sub>G</sub>",u:"VA",ph:"e.g. 2.5M",grp:"Generator",map:["iec-61363:S","genset-motor-start:SG","generator-step-load:SG","sync-check:S"]},
+  {id:"genP",l:"Generator active-power rating P<sub>G</sub>",u:"kW",ph:"e.g. 2000",grp:"Generator",map:["marine-ela:Pg","dp-wcf:Pg"]},
+  {id:"xdss",l:"Subtransient reactance x″<sub>d</sub>",u:"p.u.",ph:"e.g. 0.12",grp:"Generator",map:["iec-61363:xs","generator-capability:xds","generator-stability:Xds","generator-decrement:xs","sync-check:xs2"]},
+  {id:"xdt",l:"Transient reactance x′<sub>d</sub>",u:"p.u.",ph:"e.g. 0.25",grp:"Generator",map:["iec-61363:xt","generator-protection:xdt","genset-motor-start:xdt","generator-capability:xdt","generator-step-load:xd","generator-stability:Xdt","generator-decrement:xt","generator-excitation:xdt","dp-wcf:xd"]},
+  {id:"xd",l:"Synchronous reactance x<sub>d</sub>",u:"p.u.",ph:"e.g. 2.0",grp:"Generator",map:["iec-61363:xd","generator-protection:xd","genset-motor-start:xd","generator-capability:xd","generator-stability:Xd","generator-pq:xd","generator-decrement:xd","generator-excitation:xd","generator-limiters:xd"]},
+  {id:"H",l:"Genset inertia constant H",u:"s",ph:"e.g. 1.5",grp:"Generator",map:["genset-motor-start:H","generator-governor:H","ufls:H"]},
+  {id:"Sk",l:"Network short-circuit power S″<sub>kQ</sub>",u:"VA",ph:"e.g. 250M",grp:"Network & transformer",map:["iec-60909:Sk","sc-unbalanced:Sk","per-unit:Sk","motor-start-voltage:Sk","harmonic-resonance:Sk","capacitor-switching:Sk","transformer-2w:Sk","transformer-inrush:Sk"]},
+  {id:"ST",l:"Transformer rating S<sub>rT</sub>",u:"VA",ph:"e.g. 1.6M",grp:"Network & transformer",map:["iec-60909:ST","sc-unbalanced:ST","per-unit:ST","motor-start-voltage:ST","harmonic-resonance:ST","lf-tap:S"]},
+  {id:"uk",l:"Transformer short-circuit voltage u<sub>k</sub>",u:"%",ph:"e.g. 6",grp:"Network & transformer",map:["vd-transformer:uk","sc-estimate:uk","iec-60909:uk","sc-unbalanced:uk","per-unit:uk","motor-start-voltage:uk","harmonic-resonance:uk","transformer-2w:uk","lf-tap:uk"]}
+];
+const SYS_IDX={}; SYS_FIELDS.forEach(f=>f.map.forEach(m=>SYS_IDX[m]=f));
+const sysOn=()=>S.sysOn!==false&&S.sys&&Object.values(S.sys).some(x=>String(x).trim()!=="");
+function applySys(sec,form){ if(!sysOn()) return 0; let n=0;
+  for(const i of sec.calc.inputs){ const f=SYS_IDX[sec.id+":"+i.k], val=f&&S.sys[f.id]!=null?String(S.sys[f.id]).trim():""; if(!val||!form.elements[i.k]) continue;
+    form.elements[i.k].value=val; const row=form.querySelector(`[data-row="${i.k}"]`); if(row){ row.classList.add("fromsys"); const lab=row.querySelector("label"); if(lab&&!lab.querySelector(".sysb")) lab.insertAdjacentHTML("beforeend",` <a class="sysb" href="#system" title="Starting value from your system data">system</a>`); } n++; }
+  return n; }
+function renderSystem(){
+  const byId=new Map(SECTIONS.map(s=>[s.id,s])), grps=[...new Set(SYS_FIELDS.map(f=>f.grp))];
+  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> System data</p>
+  <h1>System data</h1><p class="lead">Enter the data of your own plant once — generator, network and transformer. Every calculator that uses the same quantity then starts from your values instead of the textbook example. The values are saved in this browser only.</p>
+  <label class="sysmain"><input type="checkbox" id="sysOn"${S.sysOn!==false?" checked":""}> Use these values as starting values in the calculators</label>`;
+  for(const g of grps){ h+=`<h2>${g}</h2><div class="sysgrid">`+SYS_FIELDS.filter(f=>f.grp===g).map(f=>{ const used=f.map.map(m=>byId.get(m.split(":")[0])).filter(Boolean);
+    return `<div class="sysrow"><label for="sys-${f.id}">${f.l} <span class="small">${f.u}</span></label><div class="inp"><input id="sys-${f.id}" data-sys="${f.id}" value="${esc(S.sys&&S.sys[f.id]!=null?S.sys[f.id]:"")}" placeholder="${f.ph}" inputmode="decimal" autocomplete="off"></div>
+      <p class="small">Used on ${used.length} pages: ${used.map(s=>`<a href="#${s.id}">${s.t}</a>`).join(", ")}</p></div>`; }).join("")+`</div>`; }
+  h+=`<div class="btns"><button type="button" class="btn" id="sysClr">Clear all values</button></div>
+  <p class="small">Empty fields keep the calculators' own defaults. Inputs filled from here are marked <span class="sysb">system</span>; you can still change them on the page. A shared link always uses the values in the link.</p>`+footer()+`</article></div>`;
+  mainEl.innerHTML=h;
+  mainEl.querySelectorAll("[data-sys]").forEach(el=>el.addEventListener("input",()=>{ const v=el.value.trim(); S.sys=S.sys||{}; if(v===""||parseNum(v,true)!=null){ el.classList.remove("bad"); if(v==="") delete S.sys[el.dataset.sys]; else S.sys[el.dataset.sys]=v; saveSettings(); renderNav(); } else el.classList.add("bad"); }));
+  $("#sysOn").onchange=e=>{ S.sysOn=e.target.checked; saveSettings(); };
+  $("#sysClr").onclick=()=>{ if(confirm("Clear all system data values?")){ S.sys={}; saveSettings(); renderSystem(); renderNav(); } };
+}
+
+/* =====================================================================
+   STUDY REPORT (#report) — snapshots of calculations, printed as one document
+   ===================================================================== */
+const REPKEY="elcalc-report-v1";
+function getRep(){ try{ const r=JSON.parse(localStorage.getItem(REPKEY)||"null"); return r&&r.items?r:{meta:{},items:[]}; }catch(e){ return {meta:{},items:[]}; } }
+function setRep(r){ try{ localStorage.setItem(REPKEY,JSON.stringify(r)); return true; }catch(e){ toast("Not enough browser storage — remove some report items first"); return false; } }
+function addToReport(sec){
+  const form=$("#calc"); if(!form) return; const ins=[];
+  for(const i of sec.calc.inputs){ const row=form.querySelector(`[data-row="${i.k}"]`); if(row&&row.hidden) continue; const el=form.elements[i.k]; if(!el) continue;
+    const val=i.type==="select"?(i.options.find(o=>o[0]===el.value)||[,el.value])[1]:el.value; const unit=typeof i.unit==="function"?i.unit():i.unit;
+    ins.push([i.label,val===""?"—":esc(val),unit||"",!!(row&&row.classList.contains("fromsys"))]); }
+  if($("#out .err")){ toast("Fix the inputs first — the calculation has an error"); return; }
+  const stds=(STDS[sec.id]||[]).map(([c,t])=>[c,t,stdTargets(c).map(edOf).filter(Boolean).join(" / ")]);
+  const cls=(CLASS_MAP[sec.id]||[]).map(([c,n])=>[c,n,edOf(c)]);
+  const it={id:sec.id,t:sec.t,at:new Date().toISOString(),rule:RULE_PAGES.has(sec.id)?RULE().name:"",f:sec.f||[],ins,out:$("#out").innerHTML,fig:($("#dfig")&&$("#dfig").innerHTML)||"",stds,cls,note:""};
+  const r=getRep(); r.items.push(it); if(setRep(r)){ toast(`Added to the study report (${r.items.length} item${r.items.length>1?"s":""})`); renderNav(); }
+}
+function renderReport(){
+  const r=getRep(), m=r.meta||{}, F=[["project","Project"],["client","Client / vessel"],["doc","Document no."],["rev","Revision"],["by","Prepared by"],["chk","Checked by"]];
+  const date=new Date().toLocaleDateString(S.locale,{year:"numeric",month:"long",day:"numeric"});
+  let h=`<div class="secwrap"><article class="page report"><p class="crumb noprint"><a href="#home">Overview</a> <span>›</span> Study report</p>
+  <div class="noprint"><h1>Study report</h1><p class="lead">Calculations you add with <b>Add to report</b> on any calculator page are collected here. Fill in the cover details, put the items in order, add comments, then print or save the whole study as one PDF.</p>
+  <div class="repmeta">${F.map(([k,l])=>`<label>${l}<div class="inp"><input data-meta="${k}" value="${esc(m[k]||"")}" autocomplete="off"></div></label>`).join("")}</div>
+  <div class="btns"><button type="button" class="btn pri" id="repPrint"${r.items.length?"":" disabled"}>Print / save as PDF</button><button type="button" class="btn" id="repClr"${r.items.length?"":" disabled"}>Remove all items</button></div></div>`;
+  if(!r.items.length){ h+=`<p class="favempty noprint">No calculations yet. Open a calculator, enter your case and click <b>Add to report</b> next to Share link.</p>`+footer()+`</article></div>`; mainEl.innerHTML=h; bindRep(); return; }
+  // cover (print) + contents
+  h+=`<section class="repcover"><p class="small">${esc(S.title)}</p><h1>${esc(m.project||"Electrical calculations")}</h1>${m.client?`<p class="lead">${esc(m.client)}</p>`:""}
+    <table class="settab repinfo">${[["Document no.",m.doc],["Revision",m.rev],["Date",date],["Prepared by",m.by],["Checked by",m.chk]].filter(x=>x[1]).map(([a,b])=>`<tr><td>${a}</td><td>${esc(b)}</td></tr>`).join("")}</table>
+    <h2>Contents</h2><ol class="reptoc">${r.items.map((it,k)=>`<li>${esc(it.t)}${it.note?` — ${esc(it.note.split("\n")[0]).slice(0,80)}`:""}</li>`).join("")}</ol>
+    <p class="small">Calculated with ${esc(S.title)} (${esc(location.href.split("#")[0])}). Results are for guidance; verify against the standards and rules that apply. Standard editions as referenced on the site.</p></section>`;
+  h+=r.items.map((it,k)=>`<section class="ritem" data-i="${k}"><div class="rhead"><h2>${k+1}. ${esc(it.t)}</h2><span class="noprint rbtns"><button type="button" class="btn" data-mv="-1"${k?"":" disabled"} title="Move up">↑</button><button type="button" class="btn" data-mv="1"${k<r.items.length-1?"":" disabled"} title="Move down">↓</button><a class="btn" href="#${it.id}">Open page</a><button type="button" class="btn" data-rm="1">Remove</button></span></div>
+    <p class="small">Calculated ${new Date(it.at).toLocaleString(S.locale)}${it.rule?` · limits: ${esc(it.rule)} rule set`:""}</p>
+    <textarea class="rnote noprint" data-note="${k}" placeholder="Comment or assumptions for this calculation (printed with it)">${esc(it.note||"")}</textarea>${it.note?`<p class="rnotep">${esc(it.note).replace(/\n/g,"<br>")}</p>`:""}
+    ${it.f.length?`<h3>Formulas</h3><div class="rform">${it.f.map(([e,d])=>`<div class="cf">${e}</div><div class="cd small">${d}</div>`).join("")}</div>`:""}
+    <h3>Inputs</h3><table class="settab rin">${it.ins.map(([l,v,u,sy])=>`<tr><td>${l}</td><td>${v} ${u?esc(u):""}${sy?' <span class="sysb">system</span>':""}</td></tr>`).join("")}</table>
+    <h3>Results</h3><div class="out rout">${it.out}</div>
+    ${it.fig?`<h3>Diagram</h3><div class="rfig">${it.fig}</div>`:""}
+    ${it.stds.length?`<h3>Standards</h3><table class="settab">${it.stds.map(([c,t,e])=>`<tr><td>${esc(c)}${e?`<br><span class="small">Ed. ${esc(e)}</span>`:""}</td><td>${t}</td></tr>`).join("")}</table>`:""}
+    ${it.cls&&it.cls.length?`<h3>Class rules</h3><table class="settab">${it.cls.map(([c,n,e])=>`<tr><td>${esc(c)}${e?`<br><span class="small">${esc(e)}</span>`:""}</td><td>${n}</td></tr>`).join("")}</table>`:""}
+  </section>`).join("");
+  h+=footer()+`</article></div>`; mainEl.innerHTML=h; bindRep();
+}
+function bindRep(){
+  const r=getRep();
+  mainEl.querySelectorAll("[data-meta]").forEach(el=>el.addEventListener("input",()=>{ const q=getRep(); q.meta=q.meta||{}; q.meta[el.dataset.meta]=el.value; setRep(q); }));
+  mainEl.querySelectorAll("[data-note]").forEach(el=>el.addEventListener("change",()=>{ const q=getRep(); q.items[+el.dataset.note].note=el.value; setRep(q); renderReport(); }));
+  mainEl.querySelectorAll(".ritem").forEach(sec=>sec.addEventListener("click",e=>{ const k=+sec.dataset.i, b=e.target.closest("button"); if(!b) return; const q=getRep();
+    if(b.dataset.mv){ const j=k+(+b.dataset.mv); [q.items[k],q.items[j]]=[q.items[j],q.items[k]]; }
+    else if(b.dataset.rm){ q.items.splice(k,1); } else return; setRep(q); renderReport(); renderNav(); }));
+  const pb=$("#repPrint"); if(pb) pb.onclick=()=>{ document.body.classList.add("prep"); const done=()=>{ document.body.classList.remove("prep"); window.removeEventListener("afterprint",done); }; window.addEventListener("afterprint",done); window.print(); setTimeout(done,1500); };
+  const cb=$("#repClr"); if(cb) cb.onclick=()=>{ if(confirm("Remove all calculations from the report?")){ const q=getRep(); q.items=[]; setRep(q); renderReport(); renderNav(); } };
+}
+
+/* =====================================================================
    ABOUT PAGE  (#about)
    ===================================================================== */
 function renderAbout(){
@@ -10277,6 +10379,7 @@ function route(){
   else if(cat && catList().includes(cat)){ openUp(cat); renderCategory(cat); }
   else if(par){ NAV_OPEN[par]=true; saveNav(); renderParent(par); }
   else if(id==="about"){ renderAbout(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
+  else if(id==="system"||id==="report"){ (id==="system"?renderSystem:renderReport)(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
   else if(id==="class-rules"||id.startsWith("cls-")){ const scrolled=renderClassRules(id.startsWith("cls-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else if(id==="literature"||id.startsWith("lit-")){ const scrolled=renderLiterature(id.startsWith("lit-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else if(id==="standards"||id.startsWith("std-")){ const scrolled=renderStandards(id.startsWith("std-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
