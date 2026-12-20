@@ -546,6 +546,20 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .fres .none{padding:12px 14px;color:var(--muted)}
 .fquick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:14px 0 0;font-size:.84rem}
 .fquick span{color:var(--muted);margin-right:2px}
+body.onhome header .search{visibility:hidden}
+.fres .fsep{padding:8px 14px 4px;font:700 .7rem/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);border-top:1px solid var(--line)}
+.fres .fsep span{font-weight:500}
+.fhint{margin:22px 0 0}
+.fmore{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.fmore h3{margin:0 0 10px;font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.mlink{display:flex;gap:12px;align-items:flex-start;padding:9px 10px;margin:0 -10px;border-radius:8px;color:var(--text)}
+.mlink:hover{background:var(--soft);text-decoration:none}.mlink:hover b{color:var(--accent)}
+.mlink b{display:block;font-size:.95rem}.mlink small{display:block;color:var(--muted);font-size:.8rem;line-height:1.35}
+.mlink .ni{display:inline-grid;place-items:center;width:28px;height:28px;flex:none;font:700 .7rem/1 var(--sans);background:var(--text);color:var(--bg)}
+[data-theme="dark"] .mlink .ni{background:var(--soft-accent);color:var(--accent);border-radius:6px}
+.mfeat{font-size:.84rem;color:var(--muted);margin:8px 0 0}.mfeat b{color:var(--text)}
+@media (max-width:900px){.fmore{grid-template-columns:1fr;gap:18px}}
+@media (max-width:560px){#browse .fsh .small{display:none}.front .catcard .chips{display:none}.front .catcard{padding-bottom:16px}}
 .fquick a{border:1px solid var(--line);padding:3px 10px;text-decoration:none;color:var(--text)}
 .fquick a:hover{border-color:var(--accent);color:var(--accent)}
 [data-theme="dark"] .fquick a{border-radius:20px}
@@ -9654,7 +9668,7 @@ function siteFooter(){
   return `<footer class="sitefoot"><div class="fcols">
     <div><div class="fbrand"><span class="logo">⚡</span> ${esc(S.title)}</div><p>${esc(S.subtitle)}</p><p class="small">Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</p></div>
     <div><b>Calculators</b>${cats.map(([n,h])=>`<a href="${h}">${esc(n)}</a>`).join("")}</div>
-    <div><b>References &amp; workspace</b><a href="#standards">Standards</a><a href="#class-rules">Class rules</a><a href="#literature">Books &amp; papers</a><a href="#workspace">My workspace</a><a href="#system">System data</a><a href="#report">Study report</a><a href="#about">About this site</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
+    <div><b>References &amp; workspace</b><a href="#standards">Standards</a><a href="#class-rules">Class rules</a><a href="#literature">Books &amp; papers</a><a href="#workspace">My workspace</a><a href="#system">System data</a><a href="#report">Study report</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
   </div></footer>`;
 }
 function favTile(id){ const vis=visible(), sec=vis.find(s=>s.id===id); if(sec) return [0,tile(sec)];
@@ -9667,31 +9681,30 @@ function renderHome(){
   const nStd=STD_INFO.length, nCalc=vis.filter(s=>s.calc).length;
   if(q){
     // Searching from the header: show matching sections as detailed cards
+    document.body.classList.remove("onhome");
     let h=`<div class="page"><p class="crumb"><a href="#home" onclick="qEl.value='';">Overview</a> <span>›</span> Search</p><h1>Search results</h1><p class="lead">${list.length} result${list.length===1?"":"s"} for “${esc(q)}”</p>`;
     for(const [g,items] of groups(list)) h+=`<h2>${esc(g)}</h2><div class="cards">`+items.map(s=>`<a class="card" href="#${s.id}"><b>${s.t}</b>${s.f?`<div class="cf">${RT(s.f[0][0])}</div>`:""}<div class="cd">${s.intro}</div></a>`).join("")+`</div>`;
     if(!list.length) h+=`<p>No sections match your search. Try “power”, “cable” or “capacitor”.</p>`;
     mainEl.innerHTML=h+footer()+`</div>`; return;
   }
   const quick=[["vd-short-cable","Voltage drop"],["cable-size","Cable size"],["iec-60909","Short circuit"],["arc-flash-ieee1584","Arc flash"],["motor-start-voltage","Motor starting"],["harmonic-distortion","Harmonics"]].filter(([id])=>vis.some(s=>s.id===id));
+  if(document.activeElement!==qEl) document.body.classList.add("onhome");
   let h=`<div class="front">
   <section class="fhero"><div class="fh-text">
     <span class="eyebrow">${nCalc} calculators · ${nStd} standards · IEC &amp; IEEE</span>
     <h1>${esc(S.title)}</h1>
     <p class="lead">${esc(S.subtitle)} From Ohm's law to arc flash, load flow and short-circuit studies — with the formula, the standard and a worked example for every result.</p>
     <div class="fsearch"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="fq" type="search" placeholder="What do you want to calculate?" autocomplete="off" aria-label="Search calculators"><kbd>/</kbd>
+      <input id="fq" type="search" placeholder="Search calculators, standards, class rules and books…" autocomplete="off" aria-label="Search calculators and references"><kbd>/</kbd>
       <div class="fres" id="fres" hidden></div></div>
     ${quick.length?`<div class="fquick"><span>Popular:</span>${quick.map(([id,n])=>`<a href="#${id}">${n}</a>`).join("")}</div>`:""}
-    <div class="fcta"><a class="btn pri" href="#browse" onclick="document.getElementById('browse').scrollIntoView({behavior:'smooth'});return false">Browse calculators ↓</a><a class="btn" href="#standards">Standards Library</a></div>
-  </div><div class="fh-art">${HERO_SVG}</div></section>
-  <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${Object.keys(REFS).length}</b>books &amp; papers</a><a href="#class-rules" class="statlink"><b>${CLASS_INFO.length}</b>class rules</a><span><b>100%</b>free, in your browser</span></div>`;
+  </div><div class="fh-art">${HERO_SVG}</div></section>`;
   if(!vis.length){ mainEl.innerHTML=h+`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p></div>`; wireFront(); return; }
   const favs=getFav().map(id=>[id,favTile(id)]).filter(x=>x[1]).sort((a,b)=>a[1][0]-b[1][0]);
-  h+=`<section class="fsec ffav"><div class="fsh"><h2>★ Favourites</h2>${favs.length?`<span class="small">${favs.length} saved in this browser</span>`:""}</div>${favs.length?`<div class="ptiles">${favs.map(([id,t])=>`<div class="favtile">${t[1]}${favBtn(id)}</div>`).join("")}</div>`:`<p class="favempty">Click the ☆ next to a calculator's title, a standard, a class rule or a book in the libraries to pin it here.</p>`}</section>`;
   const recent=getRecent().map(id=>vis.find(s=>s.id===id)).filter(Boolean).slice(0,4);
+  if(favs.length) h+=`<section class="fsec ffav"><div class="fsh"><h2>★ Favourites</h2><a class="small" href="#workspace">My workspace →</a></div><div class="ptiles">${favs.slice(0,6).map(([id,t])=>`<div class="favtile">${t[1]}${favBtn(id)}</div>`).join("")}</div>${favs.length>6?`<p class="small"><a href="#workspace">All ${favs.length} favourites →</a></p>`:""}</section>`;
   if(recent.length) h+=`<section class="fsec"><div class="fsh"><h2>Continue where you left off</h2><button type="button" class="linkbtn" id="clrRecent">Clear</button></div><div class="ptiles">${recent.map(tile).join("")}</div></section>`;
-  const pop=POPULAR.map(id=>vis.find(s=>s.id===id)).filter(Boolean).filter(s=>!recent.includes(s)).slice(0,6);
-  if(pop.length) h+=`<section class="fsec"><div class="fsh"><h2>Popular calculators</h2></div><div class="ptiles">${pop.map(tile).join("")}</div></section>`;
+  if(!favs.length&&!recent.length) h+=`<p class="favempty fhint">Tip: click the ☆ next to any calculator, standard or book to pin it here. Pages you open are listed here too.</p>`;
   h+=`<section class="fsec" id="browse"><div class="fsh"><h2>Browse by category</h2><span class="small">${catList().length} categories · ${vis.length} pages</span></div><div class="catgrid">`;
   for(const t of topItems(vis)){
     if(t.p){ const n=t.cats.reduce((a,c)=>a+c[1].length,0);
@@ -9699,24 +9712,41 @@ function renderHome(){
     } else h+=`<a class="catcard" href="#${catSlug(t.g)}">${icon(t.g,"ico")}<h3>${esc(t.g)}</h3><p>${CAT_INFO[t.g]||""}</p><div class="chips">${t.items.map(s=>`<span>${short(s)}</span>`).join("")}</div><span class="go">${t.items.length} ${t.items.length===1?"page":"calculations"} →</span></a>`;
   }
   h+=`</div></section>`;
-  h+=`<section class="fsec"><div class="fsh"><h2>Every calculation, explained</h2></div><div class="feats">${FEATURES.map(([t,d,svg])=>`<div class="feat"><span class="fi">${svg}</span><b>${t}</b><p>${d}</p></div>`).join("")}</div></section>`;
-  h+=`<section class="fband"><div><span class="eyebrow">Standards Library</span><h2>${nStd} standards, explained in plain language</h2><p>What each IEC, IEEE, EN and NFPA standard covers, its key content, how it is used in practice — and which calculators rely on it.</p><a class="btn pri" href="#standards">Open the Standards Library →</a></div>
-    <div class="fstd">${FEATURED_STD.filter(c=>STD_BY_CODE[c]).map(c=>`<a href="#${stdSlug(c)}"><b>${c}</b><span>${esc(STD_BY_CODE[c][2].replace(/^IEEE (Standard|Guide|Recommended Practice) (for )?/,""))}</span></a>`).join("")}</div></section>`;
+  const nSys=Object.values(S.sys||{}).filter(x=>String(x).trim()!=="").length, nRep=getRep().items.length;
+  const ml=(href,ic,t,d)=>`<a class="mlink" href="${href}"><span class="ni"><span>${ic}</span></span><span><b>${t}</b><small>${d}</small></span></a>`;
+  h+=`<section class="fsec fmore"><div class="mcol"><h3>References</h3>
+      ${ml("#standards","§","Standards",`${nStd} IEC, IEEE, EN and NFPA standards explained`)}
+      ${ml("#class-rules","⚓","Class rules",`${CLASS_INFO.length} IACS, DNV, ABS, LR, BV, ClassNK and Norwegian rules`)}
+      ${ml("#literature","¶","Books &amp; papers",`${Object.keys(REFS).length} textbooks, papers and guides`)}
+    </div><div class="mcol"><h3>My workspace</h3>
+      ${ml("#system","⚙︎","System data",nSys?`${nSys} values saved`:"Your network values, used by every calculator")}
+      ${ml("#report","▤","Study report",nRep?`${nRep} result${nRep===1?"":"s"} collected`:"Collect results and print them as one document")}
+      ${ml("#workspace?to=notes","✎","My notes",notedIds().length?`${notedIds().length} page${notedIds().length===1?"":"s"} with notes`:"Notes you write on calculator pages")}
+    </div><div class="mcol"><h3>About</h3>
+      ${ml("#about","i","About this site","Methods, sources, validation and limits")}
+      ${FEATURES.slice(0,3).map(([t,d])=>`<p class="mfeat"><b>${t}.</b> ${d}</p>`).join("")}
+    </div></section>`;
   h+=siteFooter()+`</div>`;
   mainEl.innerHTML=h; wireFront();
 }
 function wireFront(){
   const fq=$("#fq"), fr=$("#fres"); if(!fq) return;
   let sel=0, hits=[];
-  const draw=()=>{ const q=fq.value.trim(); hits=q?visible().filter(s=>matches(s,q)).slice(0,8):[]; sel=0;
+  const refHits=q=>{ const ws=q.toLowerCase().split(/\s+/).filter(Boolean), H=refHay(), ok=x=>ws.every(w=>x.includes(w)), out=[];
+    STD_INFO.forEach((e,i)=>{ if(ok(H.std[i])) out.push([`#${stdSlug(e[0])}`,"Standards Library",e[0],"Standard · "+esc(e[2])]); });
+    CLASS_INFO.forEach((e,i)=>{ if(ok(H.cls[i])) out.push([`#${clsSlug(e[0])}`,"Class Rules",e[0],"Class rule · "+esc(e[2])]); });
+    Object.keys(REFS).forEach((k,i)=>{ if(ok(H.lit[i])) out.push([`#lit-${k}`,"Literature Library",strip(REFS[k]).replace(/\s+/g," ").slice(0,70),litType(k)]); });
+    return out; };
+  const draw=()=>{ const q=fq.value.trim(); hits=q?visible().filter(s=>matches(s,q)).slice(0,5):[]; sel=0;
     if(!q){ fr.hidden=true; return; }
-    fr.hidden=false;
-    fr.innerHTML=hits.length?hits.map((s,i)=>`<a href="#${s.id}" class="${i===0?"on":""}">${icon(s.g,"ni")}<span><b>${s.t}</b><small>${esc(s.g)}</small></span></a>`).join("")+`<button type="button" class="all">See all results for “${esc(q)}” →</button>`:`<div class="none">No calculators match “${esc(q)}”.</div>`;
+    fr.hidden=false; const rh=refHits(q);
+    fr.innerHTML=(hits.length?hits.map((s,i)=>`<a href="#${s.id}" class="${i===0?"on":""}">${icon(s.g,"ni")}<span><b>${s.t}</b><small>${esc(s.g)}</small></span></a>`).join("")+`<button type="button" class="all">See all calculators for “${esc(q)}” →</button>`:`<div class="none">No calculators match “${esc(q)}”.</div>`)
+      +(rh.length?`<div class="fsep">References <span>${rh.length}</span></div>`+rh.slice(0,3).map(([h,ic,t,d],i)=>`<a href="${h}" class="${!hits.length&&i===0?"on":""}">${icon(ic,"ni")}<span><b>${esc(t)}</b><small>${d.length>90?d.slice(0,90)+"…":d}</small></span></a>`).join(""):"");
     const all=fr.querySelector(".all"); if(all) all.onclick=()=>{ qEl.value=q; renderNav(); renderHome(); }; };
   fq.addEventListener("input",draw);
   fq.addEventListener("keydown",e=>{ const a=[...fr.querySelectorAll("a")];
     if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); if(!a.length) return; sel=(sel+(e.key==="ArrowDown"?1:-1)+a.length)%a.length; a.forEach((x,i)=>x.classList.toggle("on",i===sel)); }
-    if(e.key==="Enter"&&hits[sel]) location.hash=hits[sel].id;
+    if(e.key==="Enter"){ const a=[...fr.querySelectorAll("a")][sel]; if(a) location.hash=a.getAttribute("href").slice(1); }
     if(e.key==="Escape"){ fq.value=""; draw(); } });
   document.addEventListener("click",e=>{ if(!e.target.closest(".fsearch")) fr.hidden=true; },{once:false});
   const c=$("#clrRecent"); if(c) c.onclick=()=>{ try{ localStorage.removeItem(RKEY); }catch(e){} renderHome(); };
@@ -10565,6 +10595,7 @@ function renderAbout(){
 }
 
 function route(){
+  document.body.classList.remove("onhome");
   const id=currentId(), sec=SECTIONS.find(s=>s.id===id), cat=catBySlug(id), par=parentBySlug(id);
   const openUp=g=>{NAV_OPEN[g]=true; const p=parentOf(g); if(p) NAV_OPEN[p]=true; saveNav();};
   if(sec && !S.hidden.includes(id)){ openUp(sec.g); renderSection(sec); }
