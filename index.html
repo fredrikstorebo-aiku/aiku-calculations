@@ -2704,12 +2704,13 @@ const SECTIONS = [
 
 {
   id:"conversions", g:"Fundamentals", t:"Unit Conversions",
-  kw:"unit conversion convert inductance reactance capacitance reactance kvar microfarad rpm rad/s synchronous speed slip cal/cm2 j/cm2 incident energy kw hp horsepower btu kwh mj torque nm lbf ft temperature celsius fahrenheit kelvin awg mm2 kcmil mcm length inch feet decibel db dbm per unit percent impedance line phase voltage current power to current amps frequency period angular electrical degrees battery ah wh pressure hpa mbar psi bar force kgf lbf mass lb tesla gauss resistivity current density velocity inertia gd2 volume litre gallon",
+  kw:"unit conversion convert cycles time ms breaker interrupting time cycle period inductance reactance capacitance reactance kvar microfarad rpm rad/s synchronous speed slip cal/cm2 j/cm2 incident energy kw hp horsepower btu kwh mj torque nm lbf ft temperature celsius fahrenheit kelvin awg mm2 kcmil mcm length inch feet decibel db dbm per unit percent impedance line phase voltage current power to current amps frequency period angular electrical degrees battery ah wh pressure hpa mbar psi bar force kgf lbf mass lb tesla gauss resistivity current density velocity inertia gd2 volume litre gallon",
   intro:"Common conversions for electrical engineering in one place: reactance from inductance or capacitance, capacitor kvar, speed and slip, power–torque–speed, incident energy, AWG, decibels, per unit, line and phase quantities, power to current — and the general units for energy, power, torque, pressure, length and more.",
   f:[
     ["X<sub>L</sub> = 2π f L &nbsp;&nbsp; X<sub>C</sub> = 1/(2π f C)","Reactance of an inductance or a capacitance"],
     ["Q = 3ωCU² (delta) &nbsp;&nbsp; Q = ωCU² (star, C per phase)","Capacitor bank reactive power from capacitance, U line-to-line"],
     ["n<sub>s</sub> = 120 f/p &nbsp;&nbsp; ω = 2π n/60 &nbsp;&nbsp; P = T · ω","Synchronous speed, angular speed and mechanical power"],
+    ["t = N / f &nbsp;&nbsp; N = t · f","Time of N cycles at frequency f — breaker and relay times in cycles"],
     ["1 cal/cm² = 4.184 J/cm² &nbsp;&nbsp; 1 hp = 745.7 W &nbsp;&nbsp; 1 kWh = 3.6 MJ","Frequently used factors"],
     ["Z<sub>b</sub> = U<sub>b</sub>²/S<sub>b</sub> &nbsp;&nbsp; I = S/(√3 U) &nbsp;&nbsp; U<sub>LL</sub> = √3 U<sub>LN</sub>","Per-unit base, three-phase current and line/phase voltage"],
     ["d<sub>AWG</sub> = 0.127 mm · 92<sup>(36−n)/39</sup> &nbsp;&nbsp; dB = 20 log₁₀(U₂/U₁)","AWG wire diameter and decibels"]
@@ -2718,7 +2719,7 @@ const SECTIONS = [
   calc:{
     hint:"Choose what to convert; only the inputs for that conversion are shown. Linear units take plain numbers; inputs with an SI unit (H, F, W, V …) also accept prefixes such as 10m, 100µ or 55k.",
     inputs:[
-      {k:"cat",label:"Conversion",type:"select",options:[["lx","Inductance ↔ reactance"],["cx","Capacitance ↔ reactance"],["kvar","Capacitor kvar ↔ capacitance"],["ie","Incident energy: cal/cm² ↔ J/cm²"],["rot","Rotational speed: rpm ↔ rad/s"],["sync","Synchronous speed & slip"],["pt","Power, torque & speed"],["pow","Power: kW ↔ hp ↔ BTU/h"],["en","Energy: kWh ↔ MJ ↔ BTU"],["tq","Torque: N·m ↔ lbf·ft"],["temp","Temperature: °C ↔ °F ↔ K"],["temp_d","Temperature difference"],["awg","AWG ↔ mm²"],["area","Area: mm² ↔ kcmil ↔ in²"],["len","Length: mm ↔ in ↔ ft"],["db","Decibels: dB ↔ ratio, dBm ↔ W"],["pu","Ohms ↔ per unit ↔ %"],["vlp","Line ↔ phase voltage and current"],["pi","Power ↔ current"],["freq","Frequency ↔ period ↔ ω"],["ang","Angle: ° ↔ rad, electrical ↔ mechanical"],["batt","Battery: Ah ↔ Wh"],["chg","Charge: Ah ↔ C"],["pr","Pressure: hPa ↔ bar ↔ psi"],["frc","Force: N ↔ kgf ↔ lbf"],["mass","Mass: kg ↔ lb"],["bf","Magnetic flux density: T ↔ G"],["rho","Resistivity: Ω·mm²/m ↔ Ω·m"],["jd","Current density: A/mm² ↔ A/in²"],["vel","Velocity: m/s ↔ km/h ↔ mph"],["inr","Moment of inertia: J ↔ GD²"],["vol","Volume: m³ ↔ litre ↔ gallon"]],def:"lx"},
+      {k:"cat",label:"Conversion",type:"select",options:[["lx","Inductance ↔ reactance"],["cx","Capacitance ↔ reactance"],["kvar","Capacitor kvar ↔ capacitance"],["ie","Incident energy: cal/cm² ↔ J/cm²"],["rot","Rotational speed: rpm ↔ rad/s"],["sync","Synchronous speed & slip"],["pt","Power, torque & speed"],["pow","Power: kW ↔ hp ↔ BTU/h"],["en","Energy: kWh ↔ MJ ↔ BTU"],["tq","Torque: N·m ↔ lbf·ft"],["temp","Temperature: °C ↔ °F ↔ K"],["temp_d","Temperature difference"],["awg","AWG ↔ mm²"],["area","Area: mm² ↔ kcmil ↔ in²"],["len","Length: mm ↔ in ↔ ft"],["db","Decibels: dB ↔ ratio, dBm ↔ W"],["pu","Ohms ↔ per unit ↔ %"],["vlp","Line ↔ phase voltage and current"],["pi","Power ↔ current"],["freq","Frequency ↔ period ↔ ω"],["cyc","Frequency – cycles – time"],["ang","Angle: ° ↔ rad, electrical ↔ mechanical"],["batt","Battery: Ah ↔ Wh"],["chg","Charge: Ah ↔ C"],["pr","Pressure: hPa ↔ bar ↔ psi"],["frc","Force: N ↔ kgf ↔ lbf"],["mass","Mass: kg ↔ lb"],["bf","Magnetic flux density: T ↔ G"],["rho","Resistivity: Ω·mm²/m ↔ Ω·m"],["jd","Current density: A/mm² ↔ A/in²"],["vel","Velocity: m/s ↔ km/h ↔ mph"],["inr","Moment of inertia: J ↔ GD²"],["vol","Volume: m³ ↔ litre ↔ gallon"]],def:"lx"},
       {k:"x",show:v=>!!CONV_LIN[v.cat],label:"Value",p:false,def:1},
       {k:"u_ie",show:v=>v.cat==="ie",label:"From unit",type:"select",options:CONV_LIN.ie.u.map((u,i)=>[String(i),u[0]]),def:"1"},
       {k:"u_rot",show:v=>v.cat==="rot",label:"From unit",type:"select",options:CONV_LIN.rot.u.map((u,i)=>[String(i),u[0]]),def:"1"},
@@ -2749,7 +2750,7 @@ const SECTIONS = [
 {k:"Cc",show:v=>v.cat==="kvar"&&v.kvd==="CQ",label:"Capacitance per unit",unit:"F",def:"663µ"},
 {k:"Uc",show:v=>v.cat==="kvar",label:"Voltage (line-to-line)",unit:"V",def:()=>S.voltage3},
 {k:"cn",show:v=>v.cat==="kvar",label:"Connection",type:"select",options:[["D","Delta (C between phases)"],["Y","Star (C phase to neutral)"],["1","Single-phase"]],def:"D"},
-{k:"f",show:v=>["lx","cx","kvar","sync","freq"].includes(v.cat),label:"Frequency f",unit:"Hz",def:()=>S.freq},
+{k:"f",show:v=>["lx","cx","kvar","sync","freq","cyc"].includes(v.cat),label:"Frequency f",unit:"Hz",def:()=>S.freq},
 {k:"poles",show:v=>v.cat==="sync"||v.cat==="ang",label:"Number of poles",p:false,def:4},
 {k:"nact",show:v=>v.cat==="sync",label:"Actual speed (optional)",unit:"rpm",p:false,opt:1,def:1470},
 {k:"ptd",show:v=>v.cat==="pt",label:"Calculate",type:"select",options:[["T","Torque from power and speed"],["P","Power from torque and speed"],["n","Speed from power and torque"]],def:"T"},
@@ -2778,6 +2779,8 @@ const SECTIONS = [
 {k:"pih",show:v=>v.cat==="pi",label:"System",type:"select",options:[["3","Three-phase"],["1","Single-phase"],["dc","DC"]],def:"3"},
 {k:"fqd",show:v=>v.cat==="freq",label:"Given",type:"select",options:[["f","Frequency (use f above)"],["T","Period"],["w","Angular frequency ω"]],def:"f"},
 {k:"fqv",show:v=>v.cat==="freq"&&v.fqd!=="f",label:"Value (s or rad/s)",p:false,def:0.02},
+{k:"cyd",show:v=>v.cat==="cyc",label:"Given",type:"select",options:[["c","Number of cycles"],["ms","Time in ms"],["s","Time in s"]],def:"c"},
+{k:"cyv",show:v=>v.cat==="cyc",label:"Value",p:false,def:3},
 {k:"anv",show:v=>v.cat==="ang",label:"Angle",p:false,def:30},
 {k:"anu",show:v=>v.cat==="ang",label:"Given in",type:"select",options:[["deg","Degrees (mechanical)"],["rad","Radians (mechanical)"],["edeg","Electrical degrees"]],def:"edeg"},
 {k:"bAh",show:v=>v.cat==="batt",label:"Capacity",p:false,def:100},
@@ -2789,7 +2792,7 @@ const SECTIONS = [
       const w=2*Math.PI*(v.f||50), pos=(x,n)=>{ if(!(x>0)) fail(n+" must be greater than zero."); };
       if(CONV_LIN[cat]){ const g=CONV_LIN[cat], i=+v["u_"+cat]; if(!isFinite(v.x)) fail("Enter a value."); if(cat!=="temp_d"&&cat!=="ie"&&v.x<0&&!["tq","frc","pow","en"].includes(cat)) fail("Enter a positive value.");
         const base=v.x*g.u[i][1]; g.u.forEach((u,j)=>out.push(row(u[0],base/u[1],"",j===i))); if(g.n) out.push({l:"Note",v:g.n}); out.plot={g,i,x:v.x,base}; return out; }
-      if(["lx","cx","kvar","sync","freq"].includes(cat)) pos(v.f,"Frequency");
+      if(["lx","cx","kvar","sync","freq","cyc"].includes(cat)) pos(v.f,"Frequency");
       if(cat==="lx"){ if(v.lxd==="LX"){ pos(v.L,"Inductance"); const X=w*v.L; out.push(row(`X<sub>L</sub> at ${c6(v.f)} Hz`,X,"Ω",1)); [50,60].filter(F=>F!==v.f).forEach(F=>out.push(row(`X<sub>L</sub> at ${F} Hz`,2*Math.PI*F*v.L,"Ω"))); }
         else { pos(v.XLv,"Reactance"); const L=v.XLv/w; out.push({l:"Inductance L",v:fmt(L,"H"),b:1},row("L in mH",L*1e3,"mH")); } out.plot={f:"X<sub>L</sub> = 2π f L"}; return out; }
       if(cat==="cx"){ if(v.cxd==="CX"){ pos(v.C,"Capacitance"); const X=1/(w*v.C); out.push(row(`X<sub>C</sub> at ${c6(v.f)} Hz`,X,"Ω",1)); [50,60].filter(F=>F!==v.f).forEach(F=>out.push(row(`X<sub>C</sub> at ${F} Hz`,1/(2*Math.PI*F*v.C),"Ω"))); }
@@ -2835,6 +2838,10 @@ const SECTIONS = [
         out.plot={f:v.pih==="3"?"I = S / (√3 · U) &nbsp;&nbsp; S = P / cos φ":v.pih==="1"?"I = S / U &nbsp;&nbsp; S = P / cos φ":"I = P / U"}; return out; }
       if(cat==="freq"){ const f=v.fqd==="f"?v.f:v.fqd==="T"?1/v.fqv:v.fqv/(2*Math.PI); pos(f,"The value");
         out.push(row("Frequency f",f,"Hz",v.fqd==="f"),row("Period T",1/f*1e3,"ms",v.fqd==="T"),row("Angular frequency ω",2*Math.PI*f,"rad/s",v.fqd==="w"),row("Half cycle",0.5/f*1e3,"ms")); out.plot={f:"T = 1/f &nbsp;&nbsp; ω = 2π f"}; return out; }
+      if(cat==="cyc"){ pos(v.cyv,"The value"); const t=v.cyd==="c"?v.cyv/v.f:v.cyd==="ms"?v.cyv/1e3:v.cyv, n=t*v.f;
+        out.push(row("Cycles",n,"cycles",v.cyd==="c"),row("Time",t*1e3,"ms",v.cyd==="ms"),row("Time",t,"s",v.cyd==="s"),row("Electrical angle",n*360,"°"));
+        [50,60].filter(F=>F!==v.f).forEach(F=>out.push(row(v.cyd==="c"?`Same number of cycles at ${F} Hz`:`Same time at ${F} Hz`,v.cyd==="c"?n/F*1e3:t*F,v.cyd==="c"?"ms":"cycles")));
+        out.plot={f:"t = N / f &nbsp;&nbsp; N = t · f &nbsp;&nbsp; one cycle = 1/f (20 ms at 50 Hz, 16.67 ms at 60 Hz)",cyc:{f:v.f,n}}; return out; }
       if(cat==="ang"){ const p=Math.round(v.poles); if(!(p>=2&&p%2===0)) fail("The number of poles must be an even number of at least 2."); if(!isFinite(v.anv)) fail("Enter an angle.");
         const mdeg=v.anu==="deg"?v.anv:v.anu==="rad"?v.anv*180/Math.PI:v.anv*2/p; out.push(row("Mechanical degrees",mdeg,"°",v.anu==="deg"),row("Mechanical radians",mdeg*Math.PI/180,"rad",v.anu==="rad"),row("Electrical degrees",mdeg*p/2,"°",v.anu==="edeg"),row("Electrical radians",mdeg*p/2*Math.PI/180,"rad"));
         out.plot={f:"θ<sub>el</sub> = θ<sub>mech</sub> · p/2 &nbsp;&nbsp; 180° = π rad"}; return out; }
@@ -2847,6 +2854,7 @@ const SECTIONS = [
   ex:`<p><b>Reactance:</b> 10 mH at 50 Hz → X<sub>L</sub> = 2π · 50 · 0.01 = <b>3.14 Ω</b>; 100 µF → X<sub>C</sub> = 1/(2π · 50 · 100 µ) = <b>31.8 Ω</b>.</p>
   <p><b>Capacitor bank:</b> 100 kvar at 400 V, 50 Hz in delta → C = 100 000/(3 · 314.16 · 400²) = <b>663 µF</b> per capacitor.</p>
   <p><b>Speed and torque:</b> a 4-pole motor at 50 Hz has n<sub>s</sub> = 1500 rpm; at 1470 rpm the slip is 2 %. 55 kW at 1470 rpm gives T = 9549 · 55/1470 = <b>357 N·m</b>.</p>
+  <p><b>Cycles:</b> a 3-cycle breaker at 60 Hz opens in 3/60 = <b>50 ms</b>; at 50 Hz the same 3 cycles take 60 ms.</p>
   <p><b>Arc flash:</b> 8 cal/cm² = 8 · 4.184 = <b>33.5 J/cm²</b>. <b>Wire:</b> 10 AWG = <b>5.26 mm²</b>.</p>`,
   text:`<p>Engineering data comes in many unit systems: IEC data sheets in SI, North American equipment in hp, lbf·ft, AWG and kcmil, arc-flash labels in cal/cm², and older motor data with GD² instead of J. Most mistakes in conversions come from a few traps, which this page handles explicitly:</p>
   <ul><li><b>Two horsepowers:</b> mechanical hp (745.7 W) and metric PS (735.5 W).</li>
@@ -8730,7 +8738,10 @@ FIGS["conversions"]={
   dfig(v,res){const p=res.plot; if(!p) return "";
     if(p.g){ const c6=x=>(+x.toPrecision(6)).toLocaleString(S.locale,{maximumSignificantDigits:6}), bu=p.g.u.find(u=>u[1]===1)||p.g.u[0];
       return `<h4 style="margin:0 0 8px">${p.g.t} — conversion factors</h4><table class="settab"><tr><th>1 unit of</th><th>equals (in ${bu[0]})</th><th>Your value</th></tr>${p.g.u.map((u,j)=>`<tr${j===p.i?' style="font-weight:600"':""}><td>${u[0]}</td><td>${c6(u[1]/bu[1])} ${bu[0]}</td><td>${c6(p.base/u[1])} ${u[0]}</td></tr>`).join("")}</table>`; }
-    return `<div class="formula" style="margin:0"><div class="eq" style="font-size:1.05rem">${p.f}</div><p class="small" style="margin:6px 0 0">Relation used for this conversion.</p></div>`;}
+    const fb=`<div class="formula" style="margin:0"><div class="eq" style="font-size:1.05rem">${p.f}</div><p class="small" style="margin:6px 0 0">Relation used for this conversion.</p></div>`;
+    if(p.cyc){ const c6=x=>(+x.toPrecision(5)).toLocaleString(S.locale,{maximumSignificantDigits:5}), L=[0.5,1,2,3,5,8,10,30,60];
+      return fb+`<h4 style="margin:14px 0 8px">Common cycle counts</h4><table class="settab"><tr><th>Cycles</th><th>at ${c6(p.cyc.f)} Hz</th>${p.cyc.f!==50?"<th>at 50 Hz</th>":""}${p.cyc.f!==60?"<th>at 60 Hz</th>":""}<th>Typical use</th></tr>${L.map(n=>`<tr><td>${n}</td><td>${c6(n/p.cyc.f*1e3)} ms</td>${p.cyc.f!==50?`<td>${c6(n/50*1e3)} ms</td>`:""}${p.cyc.f!==60?`<td>${c6(n/60*1e3)} ms</td>`:""}<td>${{0.5:"peak current i<sub>p</sub> (first half cycle)",1:"fast relay operate time",2:"fast breaker opening",3:"MV breaker interrupting time",5:"typical breaker interrupting time",8:"older breaker interrupting time",10:"≈ 0.2 s: one grading step of time-graded protection",30:"0.5 s at 60 Hz",60:"1 s at 60 Hz (IAC test duration)"}[n]||""}</td></tr>`).join("")}</table>`; }
+    return fb;}
 };
 
 FIGS["generator-droop"]={
