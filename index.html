@@ -613,6 +613,22 @@ nav a.isfav::after{content:" ★";color:var(--accent);font-size:.8em}
 .fbrand{display:flex;align-items:center;gap:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
 .fbrand .logo{display:inline-grid;place-items:center;width:28px;height:28px;background:var(--accent);color:#fff;font-size:.9rem}
 .fcols p{color:var(--muted);font-size:.9rem}
+/* front page: more breathing room */
+.front .fhero{padding:16px 0 48px}
+.front .fhero .lead{line-height:1.7;margin-bottom:28px}
+.front .fquick{margin-top:18px;row-gap:10px}
+.front .fcta{margin-top:26px}
+.front .fstats{margin:36px 0 12px;row-gap:20px}
+.front .fsec{margin-top:72px}
+.front .fsh{margin-bottom:24px;padding-bottom:10px}
+.front .ptiles{gap:20px}
+.front .ptile{padding-top:20px;padding-bottom:20px}
+.front .ptile .pd{line-height:1.55;margin-top:4px}
+.front .catgrid{gap:24px;margin-top:28px}
+.front .catcard{padding:26px 24px} .front .catcard p{line-height:1.6;margin-bottom:16px} .front .catcard .chips{gap:8px}
+.front .fband{margin-top:80px}
+.front .favempty{padding:18px 20px}
+@media (max-width:860px){ .front .fsec{margin-top:52px} .front .ptiles,.front .catgrid{gap:16px} }
 @media (max-width:1100px){ .fhero{grid-template-columns:1fr} .fh-art{max-width:560px} .fband{grid-template-columns:1fr} }
 @media (max-width:860px){ .fcols{grid-template-columns:1fr 1fr} .fcols>div:first-child{grid-column:1/-1} .fband{padding:24px 20px} .fstd{grid-template-columns:1fr} .fsearch kbd{display:none} .fh-art{display:none} }
 @media print{
