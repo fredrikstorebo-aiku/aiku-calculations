@@ -578,6 +578,7 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .favtile{position:relative}.favtile .favbtn{position:absolute;top:8px;right:8px;font-size:1.1rem;vertical-align:0;background:var(--panel)}.favempty{color:var(--muted);margin:4px 0 0;padding:14px 16px;border:1px dashed var(--line);border-radius:6px}
 nav a.isfav::after{content:" ★";color:var(--accent);font-size:.8em}
 @media print{.favbtn{display:none}}
+.about h2{scroll-margin-top:80px;margin-top:2.2em}.about p,.about li{line-height:1.7}.about-list{padding-left:1.3em}.about-list li{margin:0 0 8px}.about .fstats{margin:26px 0 10px}.about .btn{margin:6px 8px 0 0}
 .lit{margin:0;padding-left:1.4em}.lit li{margin:0 0 10px;line-height:1.45}.lit small{display:block;color:var(--muted);font-size:.85em;margin-top:2px}
 .settab{width:100%;border-collapse:collapse;font-size:.8rem;margin:0 0 14px}.settab th,.settab td{padding:5px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}.settab td:not(:first-child){font-family:var(--mono,monospace);white-space:nowrap}.settab small{opacity:.7}.settab td:not(:first-child){white-space:normal}.settab .sg td{font-weight:700;font-family:inherit;padding-top:10px;border-bottom:1px solid var(--ink,#111)}.setnote{font-size:.75rem;opacity:.7;margin:-8px 0 12px}
 .ptile .pd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:.8rem;line-height:1.35;margin-top:4px}
@@ -9026,7 +9027,7 @@ const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
 const ICON={"Base":"Ω","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
   "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶"};
+  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶","About":"i"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
@@ -9054,6 +9055,8 @@ function renderNav(){
   h+=`<div class="grp stdnav${onStd?" cur":""}"><span class="tog"></span><a class="gn${onStd?" on":""}" href="#standards">${icon("Standards Library","ni")}<span>Standards Library</span></a><span class="cnt">${STD_INFO.length}</span></div>`;
   const onLit=cur==="literature"||cur.startsWith("lit-");
   h+=`<div class="grp stdnav litnav${onLit?" cur":""}"><span class="tog"></span><a class="gn${onLit?" on":""}" href="#literature">${icon("Literature Library","ni")}<span>Literature Library</span></a><span class="cnt">${Object.keys(REFS).length}</span></div>`;
+  const onAbout=cur==="about";
+  h+=`<div class="grp stdnav${onAbout?" cur":""}"><span class="tog"></span><a class="gn${onAbout?" on":""}" href="#about">${icon("About","ni")}<span>About</span></a></div>`;
   navEl.innerHTML=h;
 }
 navEl.addEventListener("click",e=>{
@@ -9118,7 +9121,7 @@ function siteFooter(){
   return `<footer class="sitefoot"><div class="fcols">
     <div><div class="fbrand"><span class="logo">⚡</span> ${esc(S.title)}</div><p>${esc(S.subtitle)}</p><p class="small">Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</p></div>
     <div><b>Calculators</b>${cats.map(([n,h])=>`<a href="${h}">${esc(n)}</a>`).join("")}</div>
-    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a></div>
+    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
   </div></footer>`;
 }
 function renderHome(){
@@ -9457,12 +9460,79 @@ function renderLiterature(focus){
   return false;
 }
 
+/* =====================================================================
+   ABOUT PAGE  (#about)
+   ===================================================================== */
+function renderAbout(){
+  const nCalc=SECTIONS.filter(s=>s.calc).length, nCat=CAT_ORDER.filter(g=>SECTIONS.some(s=>s.g===g)).length, nFig=Object.keys(FIGS).length, nStd=STD_INFO.length, nLit=Object.keys(REFS).length;
+  const lm=new Date(document.lastModified), upd=isNaN(lm)?"":lm.toLocaleDateString(S.locale,{year:"numeric",month:"long",day:"numeric"});
+  const toc=[["a-what","What this site is"],["a-inside","What's inside"],["a-page","How a calculator page works"],["a-accuracy","Accuracy and checking"],["a-limits","Limitations and disclaimer"],["a-privacy","Your data"],["a-tech","How it is built"],["a-feedback","Feedback and corrections"]];
+  let h=`<div class="secwrap"><article class="page about"><p class="crumb"><a href="#home">Overview</a> <span>›</span> About</p>
+  <h1>About ${esc(S.title)}</h1>
+  <p class="lead">A free, open collection of electrical engineering calculators — each with the formula, the variables, a diagram, a worked example, the explanation and the standards behind it.</p>
+  <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${nCat}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${nLit}</b>books &amp; papers</a></div>
+
+  <h2 id="a-what">What this site is</h2>
+  <p>The site gathers the calculations an electrical engineer meets in daily work — from Ohm's law and voltage drop to short-circuit currents, arc flash, protection coordination, harmonics, transformers, generators, drives and power system dynamics — in one place, with the same clear structure on every page.</p>
+  <p>The aim is not only to give a number, but to show <b>where it comes from</b>: which formula is used, what each symbol means, which standard the method follows, and how the result changes when an input changes. That makes it useful for checking a calculation, for preparing a study, and for learning.</p>
+
+  <h2 id="a-inside">What's inside</h2>
+  <ul class="about-list">
+    <li><b>Base</b> — fundamentals, unit conversions, capacitors and inductors, AC circuits and cables.</li>
+    <li><b>Voltage drop</b> — short cables, long umbilicals and transformers.</li>
+    <li><b>Power system studies</b> — load flow, short circuit (IEC 60909, IEC 61363, unbalanced faults), arc flash (IEEE 1584, Lee, Doughty–Neal–Floyd, DC, room pressure), protection, motor starting, harmonics and power quality.</li>
+    <li><b>Grounding &amp; earthing</b> — neutral earthing methods, resistors, Petersen coils and earth electrodes.</li>
+    <li><b>Equipment</b> — transformers, generators (capability, decrement, governor and excitation models, stability, PSS, protection) and drives.</li>
+    <li><b>Energy &amp; renewables</b> — energy cost, batteries, VFD savings, PV strings and EV charging.</li>
+    <li><b>Libraries</b> — the <a href="#standards">Standards Library</a> explains every standard used, and the <a href="#literature">Literature Library</a> lists the textbooks, papers and guides behind the methods.</li>
+  </ul>
+
+  <h2 id="a-page">How a calculator page works</h2>
+  <p>Every calculator follows the same structure, so you always know where to look:</p>
+  <ol class="about-list">
+    <li><b>Formulas</b> and the <b>variables</b> with their units.</li>
+    <li>A <b>diagram</b> explaining the principle.</li>
+    <li>The <b>calculator</b>: change any input and the results update instantly. SI prefixes are accepted (4k7, 10µ, 2M); inputs that don't apply to your choice are hidden, and inputs are grouped by topic.</li>
+    <li><b>Live diagrams</b> that redraw with your values — curves, phasors, bar charts and time simulations.</li>
+    <li>A <b>worked example</b> with real numbers, compared live with your own inputs.</li>
+    <li>The <b>explanation</b>, <b>related calculations</b>, <b>standards</b>, <b>relevant literature</b> and practical <b>notes</b>.</li>
+  </ol>
+  <p>You can <b>share a link</b> with your inputs, <b>print</b> a one-page calculation, star pages as <b>favourites</b>, write your own notes on each page, and set your defaults (frequency, voltage, units, number format, theme and which sections are shown) under <a href="#" onclick="openPanel();return false">Customize</a>.</p>
+
+  <h2 id="a-accuracy">Accuracy and checking</h2>
+  <p>The calculations follow the methods of the cited standards and textbooks. Each page has been checked by:</p>
+  <ul class="about-list">
+    <li>recomputing the worked examples independently and comparing them with the calculator;</li>
+    <li>hand checks against closed-form results where they exist (for example the closed-room pressure rise, the critical clearing time without power transfer, or the minimum-excitation point of a generator);</li>
+    <li>automatic tests that run every calculator with its defaults and with extreme and invalid inputs, check every standards link and every diagram for clipped or overlapping text, and check the layout on desktop and phone screens.</li>
+  </ul>
+  <p>Where a method simplifies — for example quasi-static motor models, one-machine stability models or lumped governor models — the page says so in its hint or notes.</p>
+
+  <h2 id="a-limits">Limitations and disclaimer</h2>
+  <p>The results are for <b>guidance, checking and learning</b>. They are not a substitute for a study by a qualified engineer, for the standards themselves, or for the manufacturer's data. Default values are typical or illustrative and must be replaced with real data for a project. Always verify against the current edition of the standards and the regulations that apply to your installation before making design decisions or doing electrical work.</p>
+
+  <h2 id="a-privacy">Your data</h2>
+  <p>Everything runs <b>in your browser</b>. No inputs, results or notes are sent to a server, and there is no account, tracking or advertising. Your settings, favourites, recently viewed pages and personal notes are stored in your browser's local storage on this device only — clearing the browser data removes them. A shared link carries the inputs in the address itself. The only outside requests are to GitHub Pages, which serves the site, and to Google Fonts for the typefaces.</p>
+
+  <h2 id="a-tech">How it is built</h2>
+  <p>The whole site is a single HTML file — no frameworks, no JavaScript libraries and no build step — hosted on GitHub Pages. Only the typefaces are loaded from Google Fonts. All diagrams are drawn as SVG directly from the calculation results, which keeps the site fast, printable and usable offline once loaded.${upd?` This version was published on <b>${upd}</b>.`:""}</p>
+
+  <h2 id="a-feedback">Feedback and corrections</h2>
+  <p>Found an error, missing a calculation, or have a suggestion? Please report it on the project's GitHub page — corrections with a reference to the standard or textbook are especially welcome.</p>
+  <p><a class="btn" href="https://github.com/fredrikstorebo-aiku/aiku-calculations" target="_blank" rel="noopener">Project on GitHub</a> <a class="btn" href="https://github.com/fredrikstorebo-aiku/aiku-calculations/issues" target="_blank" rel="noopener">Report an issue</a></p>
+  ${footer()}</article>
+  <aside class="toc"><b>On this page</b>${toc.map(([id,t])=>`<button type="button" data-to="${id}">${t}</button>`).join("")}</aside></div>`;
+  mainEl.innerHTML=h;
+  mainEl.querySelectorAll(".toc [data-to]").forEach(b=>b.onclick=()=>document.getElementById(b.dataset.to).scrollIntoView({behavior:"smooth",block:"start"}));
+}
+
 function route(){
   const id=currentId(), sec=SECTIONS.find(s=>s.id===id), cat=catBySlug(id), par=parentBySlug(id);
   const openUp=g=>{NAV_OPEN[g]=true; const p=parentOf(g); if(p) NAV_OPEN[p]=true; saveNav();};
   if(sec && !S.hidden.includes(id)){ openUp(sec.g); renderSection(sec); }
   else if(cat && catList().includes(cat)){ openUp(cat); renderCategory(cat); }
   else if(par){ NAV_OPEN[par]=true; saveNav(); renderParent(par); }
+  else if(id==="about"){ renderAbout(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
   else if(id==="literature"||id.startsWith("lit-")){ const scrolled=renderLiterature(id.startsWith("lit-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else if(id==="standards"||id.startsWith("std-")){ const scrolled=renderStandards(id.startsWith("std-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else renderHome();
