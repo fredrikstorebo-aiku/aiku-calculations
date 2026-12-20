@@ -573,6 +573,7 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .rel-chips{display:flex;flex-wrap:wrap;gap:6px 6px;align-items:center;margin:-4px 0 18px;font-size:.82rem}.rel-chips span{color:var(--muted);margin-right:2px}.rel-chips a{border:1px solid var(--line);border-radius:999px;padding:3px 10px;text-decoration:none;color:var(--text);background:var(--panel);line-height:1.3}.rel-chips a:hover{border-color:var(--accent);color:var(--accent)}
 .rel-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.rel-list li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}.rel-list a{text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}.rel-list .rel-cat{order:-1}.rel-list a:hover b{color:var(--accent)}.rel-list .rel-cat{font-size:.72rem;color:var(--muted);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}.rel-list small{display:block;color:var(--muted);margin-top:4px;line-height:1.4;font-size:.82rem}
 @media print{.rel-chips{display:none}}
+.litlink{font-size:.78rem;white-space:nowrap;margin-left:4px}.litref{margin:6px 0 4px;line-height:1.5}.litused ul{margin:6px 0 0;padding-left:1.1em}.litused li{margin:2px 0;font-size:.88rem}.litused li span{color:var(--muted)}.litused a{display:inline;margin:0;padding:0;border:0;background:none}
 .lit{margin:0;padding-left:1.4em}.lit li{margin:0 0 10px;line-height:1.45}.lit small{display:block;color:var(--muted);font-size:.85em;margin-top:2px}
 .settab{width:100%;border-collapse:collapse;font-size:.8rem;margin:0 0 14px}.settab th,.settab td{padding:5px 6px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}.settab td:not(:first-child){font-family:var(--mono,monospace);white-space:nowrap}.settab small{opacity:.7}.settab td:not(:first-child){white-space:normal}.settab .sg td{font-weight:700;font-family:inherit;padding-top:10px;border-bottom:1px solid var(--ink,#111)}.setnote{font-size:.75rem;opacity:.7;margin:-8px 0 12px}
 .ptile .pd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:.8rem;line-height:1.35;margin-top:4px}
@@ -9005,7 +9006,7 @@ const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
 const ICON={"Base":"Ω","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
   "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§"};
+  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
@@ -9030,6 +9031,8 @@ function renderNav(){
   if(!list.length) h+=`<div class="empty">No sections match “${esc(q)}”.</div>`;
   const onStd=cur==="standards"||cur.startsWith("std-");
   h+=`<div class="grp stdnav${onStd?" cur":""}"><span class="tog"></span><a class="gn${onStd?" on":""}" href="#standards">${icon("Standards Library","ni")}<span>Standards Library</span></a><span class="cnt">${STD_INFO.length}</span></div>`;
+  const onLit=cur==="literature"||cur.startsWith("lit-");
+  h+=`<div class="grp stdnav litnav${onLit?" cur":""}"><span class="tog"></span><a class="gn${onLit?" on":""}" href="#literature">${icon("Literature Library","ni")}<span>Literature Library</span></a><span class="cnt">${Object.keys(REFS).length}</span></div>`;
   navEl.innerHTML=h;
 }
 navEl.addEventListener("click",e=>{
@@ -9086,7 +9089,7 @@ function siteFooter(){
   return `<footer class="sitefoot"><div class="fcols">
     <div><div class="fbrand"><span class="logo">⚡</span> ${esc(S.title)}</div><p>${esc(S.subtitle)}</p><p class="small">Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</p></div>
     <div><b>Calculators</b>${cats.map(([n,h])=>`<a href="${h}">${esc(n)}</a>`).join("")}</div>
-    <div><b>Resources</b><a href="#standards">Standards Library</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a></div>
+    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a></div>
   </div></footer>`;
 }
 function renderHome(){
@@ -9111,7 +9114,7 @@ function renderHome(){
     ${quick.length?`<div class="fquick"><span>Popular:</span>${quick.map(([id,n])=>`<a href="#${id}">${n}</a>`).join("")}</div>`:""}
     <div class="fcta"><a class="btn pri" href="#browse" onclick="document.getElementById('browse').scrollIntoView({behavior:'smooth'});return false">Browse calculators ↓</a><a class="btn" href="#standards">Standards Library</a></div>
   </div><div class="fh-art">${HERO_SVG}</div></section>
-  <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><span><b>100%</b>free, in your browser</span></div>`;
+  <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${Object.keys(REFS).length}</b>books &amp; papers</a><span><b>100%</b>free, in your browser</span></div>`;
   if(!vis.length){ mainEl.innerHTML=h+`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p></div>`; wireFront(); return; }
   const recent=getRecent().map(id=>vis.find(s=>s.id===id)).filter(Boolean).slice(0,4);
   if(recent.length) h+=`<section class="fsec"><div class="fsh"><h2>Continue where you left off</h2><button type="button" class="linkbtn" id="clrRecent">Clear</button></div><div class="ptiles">${recent.map(tile).join("")}</div></section>`;
@@ -9287,7 +9290,7 @@ function renderSection(sec){
   const RL=relatedOf(sec); if(RL.length) add("related","Related calculations",`<ul class="rel-list">${RL.map(x=>`<li><a href="#${x.id}"><b>${x.t}</b><span class="rel-cat">${esc(x.g)}</span></a><small>${firstSentence(x.intro)}</small></li>`).join("")}</ul>`);
   if(sec.html) add("ref","",sec.html);
   if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
-  if(LIT[sec.id]) add("literature","Relevant literature",`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]}${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. Editions change; use the latest available.</p>`);
+  if(LIT[sec.id]) add("literature","Relevant literature",`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]} <a class="litlink" href="#lit-${k}" title="Open in the Literature Library">Library ›</a>${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. See all of them in the <a href="#literature">Literature Library</a>. Editions change; use the latest available.</p>`);
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
   let h=`<div class="printhead"><b>${esc(S.title)} — ${sec.t}</b><span>${new Date().toLocaleDateString(S.locale)}</span></div>`;
@@ -9380,12 +9383,56 @@ function renderStandards(focus){
   return false;
 }
 
+/* =====================================================================
+   LITERATURE LIBRARY PAGE  (#literature, #lit-<key>)
+   ===================================================================== */
+const LIT_TOPICS={F:"Fundamentals & units",Y:"Power system analysis",D:"Dynamics & stability",S:"Short circuit & switching",P:"Protection",A:"Arc flash & internal arcs",C:"Cables & installations",Q:"Power quality & harmonics",G:"Grounding & earthing",T:"Transformers",M:"Machines & generator sets",L:"Power electronics & drives",R:"Energy, storage & renewables"};
+const LIT_TOPIC_OF={F:"alex hughes horowitz steinmetz nist811 sibrochure",Y:"grainger glover saadat vancutsem milano das_psa yuen fortescue blackburn_sym",D:"kundur anderson machowski demello larsen exc1981 turb1973 hydro1992 rowen ufls",S:"schlabbach greenwood garzon cda",P:"blackburn horowitzph npag ziegler_diff siprotec reimert mason zocholl berdy",A:"das_arc lee dnf doan ammerman cigre602 zhang",C:"anders neher moore ietosg ietgn6 seig abbqt1",Q:"arrillaga dugan bollen kusko pillay das_harm",G:"willheim dunki tagg dawalibi",T:"heathcote kulkarni harlow swift",M:"fitzgerald chapman boldea_im krause walker boldea_sg cummins kohler patel",L:"mohan erickson holmes wu bose persson europump",R:"masters luque linden ieaev"};
+const LIT_PAPERS=new Set("steinmetz fortescue yuen lee dnf doan ammerman zhang neher pillay dunki dawalibi swift demello larsen exc1981 turb1973 hydro1992 rowen berdy ufls persson".split(" "));
+const LIT_GUIDES=new Set("npag siprotec ietosg ietgn6 seig abbqt1 cda cigre602 cummins kohler ieaev nist811 sibrochure".split(" "));
+const litType=k=>LIT_PAPERS.has(k)?"Paper":LIT_GUIDES.has(k)?"Guide":"Book";
+const litTopic=k=>Object.keys(LIT_TOPIC_OF).find(t=>LIT_TOPIC_OF[t].split(" ").includes(k))||"F";
+const LIT_USED={}; for(const [id,arr] of Object.entries(LIT)) for(const [k,n] of arr) (LIT_USED[k]=LIT_USED[k]||[]).push([id,n]);
+const litSort=k=>REFS[k].replace(/<[^>]+>/g,"").replace(/^[^A-Za-z]+/,"");
+function litCard(k){
+  const used=(LIT_USED[k]||[]).map(([id,n])=>[SECTIONS.find(s=>s.id===id),n]).filter(x=>x[0]&&!S.hidden.includes(x[0].id)), ty=litType(k);
+  return `<article class="stdcard litcard" id="lit-${k}" data-body="${ty}" data-q="${esc((strip(REFS[k])+" "+used.map(u=>u[0].t+" "+strip(u[1])).join(" ")).toLowerCase())}">
+    <div class="shead"><span class="scode">${ty}</span><span class="sbody">${esc(LIT_TOPICS[litTopic(k)])}</span></div>
+    <p class="litref">${REFS[k]}</p>
+    ${used.length?`<div class="sused litused"><b>Cited on this site</b><ul>${used.map(([s,n])=>`<li><a href="#${s.id}">${s.t}</a>${n?` — <span>${n}</span>`:""}</li>`).join("")}</ul></div>`:""}
+  </article>`;
+}
+function renderLiterature(focus){
+  const keys=Object.keys(REFS), groups=Object.entries(LIT_TOPICS).map(([t,name])=>[t,name,keys.filter(k=>litTopic(k)===t).sort((a,b)=>litSort(a).localeCompare(litSort(b)))]).filter(g=>g[2].length);
+  const n={Book:0,Paper:0,Guide:0}; keys.forEach(k=>n[litType(k)]++);
+  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Literature Library</p>
+    <h1>Literature Library</h1><p class="lead">All ${keys.length} books, papers and guides recommended on this site — the textbooks behind the methods, the original papers, and practical engineering guides — with the calculators that cite each one and why.</p>
+    <div class="stdtools"><div class="inp"><input id="litq" type="search" placeholder="Filter literature… (e.g. Kundur, harmonics, arc flash)" aria-label="Filter literature"></div>
+    <div class="stdchips"><button type="button" class="on" data-b="">All</button>${["Book","Paper","Guide"].map(b=>`<button type="button" data-b="${b}">${b}s (${n[b]})</button>`).join("")}</div></div>
+    <p class="small">Standards are listed separately in the <a href="#standards">Standards Library</a>. Editions change — check for the latest edition of a book before buying it.</p>`;
+  h+=groups.map(([t,name,list])=>`<section class="stdgrp" data-t="${t}"><h2 id="lt-${t}">${esc(name)} <span class="small">(${list.length})</span></h2>${list.map(litCard).join("")}</section>`).join("");
+  h+=`<p class="stdnone" hidden>No literature matches the filter.</p>`+footer()+`</article>`;
+  h+=`<aside class="toc"><b>Topics</b>${groups.map(([t,name])=>`<button type="button" data-to="lt-${t}">${esc(name)}</button>`).join("")}</aside></div>`;
+  mainEl.innerHTML=h;
+  mainEl.querySelectorAll(".toc [data-to]").forEach(b=>b.onclick=()=>document.getElementById(b.dataset.to).scrollIntoView({behavior:"smooth",block:"start"}));
+  let ty="";
+  const apply=()=>{ const q=$("#litq").value.trim().toLowerCase(); let c=0;
+    mainEl.querySelectorAll(".litcard").forEach(e=>{ const ok=(!q||e.dataset.q.includes(q))&&(!ty||e.dataset.body===ty); e.hidden=!ok; if(ok) c++; });
+    mainEl.querySelectorAll(".stdgrp").forEach(g=>g.hidden=![...g.querySelectorAll(".litcard")].some(e=>!e.hidden));
+    mainEl.querySelector(".stdnone").hidden=c>0; };
+  $("#litq").addEventListener("input",apply);
+  mainEl.querySelectorAll(".stdchips button").forEach(b=>b.onclick=()=>{ ty=b.dataset.b; mainEl.querySelectorAll(".stdchips button").forEach(x=>x.classList.toggle("on",x===b)); apply(); });
+  if(focus){ const el=document.getElementById(focus); if(el){ requestAnimationFrame(()=>{ el.scrollIntoView({block:"start"}); el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"),2200); }); return true; } }
+  return false;
+}
+
 function route(){
   const id=currentId(), sec=SECTIONS.find(s=>s.id===id), cat=catBySlug(id), par=parentBySlug(id);
   const openUp=g=>{NAV_OPEN[g]=true; const p=parentOf(g); if(p) NAV_OPEN[p]=true; saveNav();};
   if(sec && !S.hidden.includes(id)){ openUp(sec.g); renderSection(sec); }
   else if(cat && catList().includes(cat)){ openUp(cat); renderCategory(cat); }
   else if(par){ NAV_OPEN[par]=true; saveNav(); renderParent(par); }
+  else if(id==="literature"||id.startsWith("lit-")){ const scrolled=renderLiterature(id.startsWith("lit-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else if(id==="standards"||id.startsWith("std-")){ const scrolled=renderStandards(id.startsWith("std-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else renderHome();
   renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0);
