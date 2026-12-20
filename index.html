@@ -573,6 +573,7 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .rel-chips{display:flex;flex-wrap:wrap;gap:6px 6px;align-items:center;margin:-4px 0 18px;font-size:.82rem}.rel-chips span{color:var(--muted);margin-right:2px}.rel-chips a{border:1px solid var(--line);border-radius:999px;padding:3px 10px;text-decoration:none;color:var(--text);background:var(--panel);line-height:1.3}.rel-chips a:hover{border-color:var(--accent);color:var(--accent)}
 .rel-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.rel-list li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}.rel-list a{text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}.rel-list .rel-cat{order:-1}.rel-list a:hover b{color:var(--accent)}.rel-list .rel-cat{font-size:.72rem;color:var(--muted);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}.rel-list small{display:block;color:var(--muted);margin-top:4px;line-height:1.4;font-size:.82rem}
 @media print{.rel-chips{display:none}}
+.extlink{font-size:.78rem;white-space:nowrap;margin-left:6px}.sext{margin:8px 0 0}.sext .extlink{margin:0;font-size:.85rem}table.stds .code .extlink{display:inline-block;margin-left:4px}
 .litlink{font-size:.78rem;white-space:nowrap;margin-left:4px}.litref{margin:6px 0 4px;line-height:1.5}.litused ul{margin:6px 0 0;padding-left:1.1em}.litused li{margin:2px 0;font-size:.88rem}.litused li span{color:var(--muted)}.litused a{display:inline;margin:0;padding:0;border:0;background:none}
 .favbtn{font:inherit;font-size:.62em;line-height:1;vertical-align:.18em;margin-left:.2em;padding:.12em .22em;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:4px}.favbtn:hover{color:var(--accent)}.favbtn.on{color:var(--accent)}
 .stdcard .shead .sbody{margin-left:auto}.stdcard .shead .favbtn{font-size:1.15rem;vertical-align:0;margin-left:4px;align-self:center}.favtile{position:relative}.favtile .favbtn{position:absolute;top:8px;right:8px;font-size:1.1rem;vertical-align:0;background:var(--panel)}.favempty{color:var(--muted);margin:4px 0 0;padding:14px 16px;border:1px dashed var(--line);border-radius:6px}
@@ -9416,8 +9417,8 @@ function renderSection(sec){
   if(sec.text) add("explanation","Explanation",sec.text);
   const RL=relatedOf(sec); if(RL.length) add("related","Related calculations",`<ul class="rel-list">${RL.map(x=>`<li><a href="#${x.id}"><b>${x.t}</b><span class="rel-cat">${esc(x.g)}</span></a><small>${firstSentence(x.intro)}</small></li>`).join("")}</ul>`);
   if(sec.html) add("ref","",sec.html);
-  if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
-  if(LIT[sec.id]) add("literature","Relevant literature",`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]} <a class="litlink" href="#lit-${k}" title="Open in the Literature Library">Library ›</a>${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. See all of them in the <a href="#literature">Literature Library</a>. Editions change; use the latest available.</p>`);
+  if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}${stdTargets(c).filter(k=>STD_BY_CODE[k]).map(k=>stdExt(k,"↗")).join("")}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
+  if(LIT[sec.id]) add("literature","Relevant literature",`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]} <a class="litlink" href="#lit-${k}" title="Open in the Literature Library">Library ›</a>${litExt(k)}${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. See all of them in the <a href="#literature">Literature Library</a>. Editions change; use the latest available.</p>`);
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
   let h=`<div class="printhead"><b>${esc(S.title)} — ${sec.t}</b><span>${new Date().toLocaleDateString(S.locale)}</span></div>`;
@@ -9475,6 +9476,29 @@ function printPage(calcOnly){
    STANDARDS LIBRARY PAGE  (#standards, #std-<code>)
    ===================================================================== */
 const STD_BODIES=["IEC","IEEE","ISO","ISO/IEC","CENELEC","EU","NFPA","NEMA","CSA","UL","SEMI"];
+
+/* ---- External links: issuing body's site for standards, catalogue/index for literature ---- */
+const STD_SITE={IEC:["webstore.iec.ch","IEC Webstore"],"ISO/IEC":["webstore.iec.ch","IEC Webstore"],IEEE:["standards.ieee.org","IEEE SA"],ISO:["iso.org","ISO"],CENELEC:["cencenelec.eu","CEN-CENELEC"],NFPA:["nfpa.org","NFPA"],NEMA:["nema.org","NEMA"],CSA:["csagroup.org","CSA Group"],UL:["shopulstandards.com","UL Standards"],SEMI:["semi.org","SEMI"],EU:["eur-lex.europa.eu","EUR-Lex"]};
+const ddgLucky=q=>"https://duckduckgo.com/?q="+encodeURIComponent("\\"+q);
+function stdUrl(code,body){
+  const m=/^EU (\d{4})\/(\d+)$/.exec(code)||/^EU (\d+)\/(\d{4})$/.exec(code);
+  if(m){const [y,n]=+m[1]>1900?[m[1],m[2]]:[m[2],m[1]];return "https://eur-lex.europa.eu/eli/reg/"+y+"/"+n+"/oj";}
+  const st=STD_SITE[body]; return st?ddgLucky("site:"+st[0]+" "+code):ddgLucky(code+" standard");
+}
+const STD_BODY_OF={}; STD_INFO.forEach(e=>STD_BODY_OF[e[0]]=e[1]);
+function stdExt(code,label){const b=STD_BODY_OF[code]; if(!b) return ""; const st=STD_SITE[b];
+  return `<a class="extlink" href="${stdUrl(code,b)}" target="_blank" rel="noopener" title="Open ${esc(code)} on the ${st?st[1]:b} website">${label==="↗"?"↗":(label||(st?st[1]:b))+" ↗"}</a>`;}
+function litQuery(k){
+  const r=REFS[k], q=(r.match(/“([^”]+)”/)||[])[1], it=(r.match(/<i>([^<]+)<\/i>/)||[])[1]||"", lead=strip(r.split(",")[0]).trim(), au=lead.split(/\s+/).pop();
+  return {q,it,lead,au};
+}
+function litUrl(k){
+  const t=litType(k), {q,it,lead,au}=litQuery(k);
+  if(t==="Paper") return ["https://scholar.google.com/scholar?q="+encodeURIComponent('"'+(q||it)+'" '+au),"Google Scholar"];
+  if(t==="Guide") return [ddgLucky(lead+" "+it.replace(/\(.*?\)/g,"")),"Find online"];
+  return ["https://search.worldcat.org/search?q="+encodeURIComponent(it.replace(/\(.*?\)/g,"")+" "+au),"WorldCat"];
+}
+function litExt(k){const [u,l]=litUrl(k); return `<a class="extlink" href="${u}" target="_blank" rel="noopener" title="Look up this reference (opens in a new tab)">${l} ↗</a>`;}
 function stdCard(e){
   const [code,body,title,topic,scope,keys,note]=e, used=[...(STD_USED[code]||[])].map(id=>SECTIONS.find(s=>s.id===id)).filter(Boolean);
   return `<article class="stdcard" id="${stdSlug(code)}" data-body="${esc(body)}" data-q="${esc((code+" "+title+" "+scope+" "+keys).toLowerCase())}">
@@ -9484,6 +9508,7 @@ function stdCard(e){
     <div class="skeys"><b>Key content</b><ul>${keys.split("|").map(k=>`<li>${esc(k)}</li>`).join("")}</ul></div>
     ${note&&note!=="—"?`<p class="snote"><b>In practice:</b> ${esc(note)}</p>`:""}
     ${used.length?`<div class="sused"><b>Used on this site</b>${used.map(s=>`<a href="#${s.id}">${s.t}</a>`).join("")}</div>`:""}
+    <p class="sext">${stdExt(code,"Official page: "+((STD_SITE[body]||[])[1]||body))}</p>
   </article>`;
 }
 function renderStandards(focus){
@@ -9493,7 +9518,7 @@ function renderStandards(focus){
     <h1>Standards Library</h1><p class="lead">All ${STD_INFO.length} IEC, IEEE and other standards referenced on this site — what each one covers, its key content, how it is used in practice and which calculators rely on it.</p>
     <div class="stdtools"><div class="inp"><input id="stdq" type="search" placeholder="Filter standards… (e.g. 60909, harmonics, cable)" aria-label="Filter standards"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${bodies.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
-    <p class="small">Summaries are written for orientation and are not a substitute for the standards themselves. Check the current edition and any national adoption (e.g. NEK, EN) before applying a requirement.</p>`;
+    <p class="small">Summaries are written for orientation and are not a substitute for the standards themselves. Check the current edition and any national adoption (e.g. NEK, EN) before applying a requirement. “Official page” links open the issuing body’s own site in a new tab.</p>`;
   h+=groups.map(([k,name,list])=>`<section class="stdgrp" data-t="${k}"><h2 id="t-${k}">${esc(name)} <span class="small">(${list.length})</span></h2>${list.map(stdCard).join("")}</section>`).join("");
   h+=`<p class="stdnone" hidden>No standards match the filter.</p>`+footer()+`</article>`;
   h+=`<aside class="toc"><b>Topics</b>${groups.map(([k,name])=>`<button type="button" data-to="t-${k}">${esc(name)}</button>`).join("")}</aside></div>`;
@@ -9530,6 +9555,7 @@ function litCard(k){
     ${I.s?`<p>${I.s}</p>`:""}
     ${I.k?`<div class="skeys"><b>Key content</b><ul>${I.k.split("|").map(x=>`<li>${x}</li>`).join("")}</ul></div>`:""}
     ${I.b?`<p class="snote"><b>Best for:</b> ${I.b}</p>`:""}
+    <p class="sext">${litExt(k)}</p>
     ${used.length?`<div class="sused litused"><b>Cited on this site</b><ul>${used.map(([s,n])=>`<li><a href="#${s.id}">${s.t}</a>${n?` — <span>${n}</span>`:""}</li>`).join("")}</ul></div>`:""}
   </article>`;
 }
