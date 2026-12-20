@@ -9117,7 +9117,7 @@ const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
 const ICON={"Base":"Ω","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
   "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
-  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶","About":"i"};
+  "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶","Class Rules":"⚓","About":"i"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
 
 /* Sidebar dropdowns: NAV_OPEN remembers which categories are open (saved in the browser).
@@ -9143,6 +9143,8 @@ function renderNav(){
   if(!list.length) h+=`<div class="empty">No sections match “${esc(q)}”.</div>`;
   const onStd=cur==="standards"||cur.startsWith("std-");
   h+=`<div class="grp stdnav${onStd?" cur":""}"><span class="tog"></span><a class="gn${onStd?" on":""}" href="#standards">${icon("Standards Library","ni")}<span>Standards Library</span></a><span class="cnt">${STD_INFO.length}</span></div>`;
+  const onCls=cur==="class-rules"||cur.startsWith("cls-");
+  h+=`<div class="grp stdnav${onCls?" cur":""}"><span class="tog"></span><a class="gn${onCls?" on":""}" href="#class-rules">${icon("Class Rules","ni")}<span>Class Rules (DNV / ABS)</span></a><span class="cnt">${CLASS_INFO.length}</span></div>`;
   const onLit=cur==="literature"||cur.startsWith("lit-");
   h+=`<div class="grp stdnav litnav${onLit?" cur":""}"><span class="tog"></span><a class="gn${onLit?" on":""}" href="#literature">${icon("Literature Library","ni")}<span>Literature Library</span></a><span class="cnt">${Object.keys(REFS).length}</span></div>`;
   const onAbout=cur==="about";
@@ -9211,7 +9213,7 @@ function siteFooter(){
   return `<footer class="sitefoot"><div class="fcols">
     <div><div class="fbrand"><span class="logo">⚡</span> ${esc(S.title)}</div><p>${esc(S.subtitle)}</p><p class="small">Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</p></div>
     <div><b>Calculators</b>${cats.map(([n,h])=>`<a href="${h}">${esc(n)}</a>`).join("")}</div>
-    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
+    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a><a href="#class-rules">Class Rules (DNV / ABS)</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
   </div></footer>`;
 }
 function renderHome(){
@@ -9236,14 +9238,15 @@ function renderHome(){
     ${quick.length?`<div class="fquick"><span>Popular:</span>${quick.map(([id,n])=>`<a href="#${id}">${n}</a>`).join("")}</div>`:""}
     <div class="fcta"><a class="btn pri" href="#browse" onclick="document.getElementById('browse').scrollIntoView({behavior:'smooth'});return false">Browse calculators ↓</a><a class="btn" href="#standards">Standards Library</a></div>
   </div><div class="fh-art">${HERO_SVG}</div></section>
-  <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${Object.keys(REFS).length}</b>books &amp; papers</a><span><b>100%</b>free, in your browser</span></div>`;
+  <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${Object.keys(REFS).length}</b>books &amp; papers</a><a href="#class-rules" class="statlink"><b>${CLASS_INFO.length}</b>DNV &amp; ABS rules</a><span><b>100%</b>free, in your browser</span></div>`;
   if(!vis.length){ mainEl.innerHTML=h+`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p></div>`; wireFront(); return; }
   const favTile=id=>{ const sec=vis.find(s=>s.id===id); if(sec) return [0,tile(sec)];
       if(id.startsWith("std-")){ const e=STD_INFO.find(x=>stdSlug(x[0])===id); if(e) return [1,`<a class="ptile" href="#${id}"><span class="ico">§</span><span class="pt"><b>${esc(e[0])}</b><small>Standard · ${esc(e[1])}</small><span class="pd">${esc(e[2]).slice(0,90)}</span></span><span class="arr">→</span></a>`]; }
+      if(id.startsWith("cls-")){ const e=CLASS_INFO.find(x=>clsSlug(x[0])===id); if(e) return [1.5,`<a class="ptile" href="#${id}"><span class="ico">⚓</span><span class="pt"><b>${esc(e[0])}</b><small>Class rule · ${e[1]}</small><span class="pd">${esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")).slice(0,90)}</span></span><span class="arr">→</span></a>`]; }
       if(id.startsWith("lit-")){ const k=id.slice(4); if(REFS[k]){ const t=strip(REFS[k]).replace(/\s+/g," ").replace(/\s+,/g,","), q=t.match(/“([^”]+)”/), m=REFS[k].match(/<i>(.*?)<\/i>/), title=q?q[1].replace(/,$/,""):m?strip(m[1]):t, auth=t.split(/,\s*(?=[“"]|[A-Z][a-z])/)[0]; return [2,`<a class="ptile" href="#${id}"><span class="ico">¶</span><span class="pt"><b>${esc(title.length>70?title.slice(0,68)+"…":title)}</b><small>${litType(k)} · ${esc(auth.slice(0,60))}</small><span class="pd">${esc(t.slice(0,90))}</span></span><span class="arr">→</span></a>`]; } }
       return null; };
   const favs=getFav().map(id=>[id,favTile(id)]).filter(x=>x[1]).sort((a,b)=>a[1][0]-b[1][0]);
-  h+=`<section class="fsec ffav"><div class="fsh"><h2>★ Favourites</h2>${favs.length?`<span class="small">${favs.length} saved in this browser</span>`:""}</div>${favs.length?`<div class="ptiles">${favs.map(([id,t])=>`<div class="favtile">${t[1]}${favBtn(id)}</div>`).join("")}</div>`:`<p class="favempty">Click the ☆ next to a calculator's title, a standard or a book in the libraries to pin it here.</p>`}</section>`;
+  h+=`<section class="fsec ffav"><div class="fsh"><h2>★ Favourites</h2>${favs.length?`<span class="small">${favs.length} saved in this browser</span>`:""}</div>${favs.length?`<div class="ptiles">${favs.map(([id,t])=>`<div class="favtile">${t[1]}${favBtn(id)}</div>`).join("")}</div>`:`<p class="favempty">Click the ☆ next to a calculator's title, a standard, a class rule or a book in the libraries to pin it here.</p>`}</section>`;
   const recent=getRecent().map(id=>vis.find(s=>s.id===id)).filter(Boolean).slice(0,4);
   if(recent.length) h+=`<section class="fsec"><div class="fsh"><h2>Continue where you left off</h2><button type="button" class="linkbtn" id="clrRecent">Clear</button></div><div class="ptiles">${recent.map(tile).join("")}</div></section>`;
   const pop=POPULAR.map(id=>vis.find(s=>s.id===id)).filter(Boolean).filter(s=>!recent.includes(s)).slice(0,6);
@@ -9418,6 +9421,7 @@ function renderSection(sec){
   const RL=relatedOf(sec); if(RL.length) add("related","Related calculations",`<ul class="rel-list">${RL.map(x=>`<li><a href="#${x.id}"><b>${x.t}</b><span class="rel-cat">${esc(x.g)}</span></a><small>${firstSentence(x.intro)}</small></li>`).join("")}</ul>`);
   if(sec.html) add("ref","",sec.html);
   if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}${stdTargets(c).filter(k=>STD_BY_CODE[k]).map(k=>stdExt(k,"↗")).join("")}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
+  if(CLASS_MAP[sec.id]) add("classrules","Class rules (DNV / ABS)",`<table class="stds">${CLASS_MAP[sec.id].map(([c,n])=>{const e=CLASS_INFO.find(x=>x[0]===c);return `<tr><td class="code"><a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${esc(c)}</a>${clsExt(c,"↗")}</td><td>${e?esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")):""}<small>${n}</small></td></tr>`}).join("")}</table><p class="small">For ships and offshore units classed by DNV or ABS. Click a rule for a summary in the <a href="#class-rules">Class Rules library</a>; ↗ opens the rule at the society's website. Always use the edition that applies to the vessel.</p>`);
   if(LIT[sec.id]) add("literature","Relevant literature",`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]} <a class="litlink" href="#lit-${k}" title="Open in the Literature Library">Library ›</a>${litExt(k)}${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. See all of them in the <a href="#literature">Literature Library</a>. Editions change; use the latest available.</p>`);
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
@@ -9499,6 +9503,118 @@ function litUrl(k){
   return ["https://search.worldcat.org/search?q="+encodeURIComponent(it.replace(/\(.*?\)/g,"")+" "+au),"WorldCat"];
 }
 function litExt(k){const [u,l]=litUrl(k); return `<a class="extlink" href="${u}" target="_blank" rel="noopener" title="Look up this reference (opens in a new tab)">${l} ↗</a>`;}
+/* ---- Class rules: DNV and ABS (classification societies) ---- */
+const CLS_BODIES=["DNV","ABS"];
+const CLS_TOPICS={R:"Main class rules – electrical",O:"Offshore units",N:"Additional class notations & guides",G:"Guidance notes"};
+// [code, body, title, topicLetter, scope, "k1|k2", note]
+const CLASS_INFO=[
+["DNV-RU-SHIP Pt.4 Ch.8","DNV","Rules for classification: Ships – Part 4 Systems and components, Chapter 8 Electrical installations","R",
+ "DNV's main-class requirements for electrical installations on ships. Covers electric power supply systems, battery systems, power distribution, switchgear and controlgear assemblies, rotating machines, electrical equipment and cables, hazardous areas, electric propulsion and installation. Sec.2 System design holds most of the system-level requirements used on this site.",
+ "Sec.2 System design: capacity and redundancy of main and emergency power, voltage and frequency tolerances, harmonic distortion limits, protection and selectivity, short-circuit calculation, earthing|Main power must cover normal operation and habitable conditions without the emergency source|Generator transient response, load shedding and preferential tripping|Rotating machines, transformers, semiconductor converters, batteries|Cables: selection, current rating, voltage drop and short-circuit withstand|Switchgear: ratings, internal arc and protection|Electric propulsion and documentation/testing requirements",
+ "Applies to every DNV-classed ship. Numbers quoted on this site (voltage dips, THD, voltage drop) are the common IACS-based values – always confirm against the edition in force for the contract."],
+["DNV-RU-SHIP Pt.4 Ch.9","DNV","Rules for classification: Ships – Part 4 Chapter 9 Control and monitoring systems","R",
+ "Requirements for control, monitoring, alarm and safety systems, including power management (PMS) functions, networks and software change handling.",
+ "Control system design principles and redundancy|Alarm and indication requirements|Power supply to control systems|Network analysis and fault tolerance|Software and hardware change management|Onboard testing",
+ "Relevant when protection, load shedding or synchronising is done in a power management system rather than in discrete relays."],
+["DNV-RU-SHIP Pt.6 Ch.2","DNV","Rules for classification: Ships – Part 6 Additional class notations, Chapter 2 Propulsion, power generation and auxiliary systems","N",
+ "Additional class notations for propulsion and power generation. Includes the battery notations Battery(Power) and Battery(Safety) and requirements for the battery (EES) space and for lithium-ion and electrochemical capacitor systems.",
+ "Battery(Power) – battery used as a source of power for propulsion or main power|Battery(Safety) – battery for other purposes|EES space: ventilation, fire protection, gas detection|Battery system design, installation and certification|Other propulsion and power-generation notations",
+ "Use together with Pt.4 Ch.8 for any vessel with a large battery system (hybrid, plug-in or all-electric)."],
+["DNV-RU-SHIP Pt.6 Ch.3","DNV","Rules for classification: Ships – Part 6 Chapter 3 Navigation, manoeuvring and position keeping","N",
+ "Additional class notations for navigation and position keeping, including dynamic positioning (DP). The DP notations set the redundancy and single-failure requirements for the power plant that feeds the thrusters.",
+ "Dynamic positioning notations and redundancy levels|Power system design for DP: bus-tie configuration, fault ride-through, closed-bus operation|FMEA and proving trials|Position reference and control system requirements",
+ "Drives the generator, protection and short-circuit studies on DP vessels – the worst-case failure decides what the remaining plant must handle."],
+["DNV-OS-D201","DNV","Offshore standard – Electrical installations","O",
+ "DNV's electrical standard for mobile offshore units and floating offshore installations. It covers the same scope as the ship rules (power supply, battery systems, distribution, switchgear, rotating machines, equipment and cables, hazardous areas, electric propulsion and installation), adapted to offshore units.",
+ "System design: power supply capacity, redundancy, voltage and frequency quality|Protection, selectivity and short-circuit|Earthing of HV and LV systems|Switchgear, machines, transformers, converters and cables|Hazardous area installations|Electric propulsion and DP power systems",
+ "Use for rigs, FPSOs and other offshore units classed by DNV; for ships use DNV-RU-SHIP Pt.4 Ch.8."],
+["DNV-OS-D202","DNV","Offshore standard – Automation, safety and telecommunication systems","O",
+ "Requirements for automation, safety and telecommunication systems on offshore units – the offshore counterpart of the ship rules on control and monitoring.",
+ "Design principles for automation and safety systems|Power supply to control and safety systems|Alarm, monitoring and shutdown functions|Software and network requirements",
+ "Relevant when power management, load shedding or emergency shutdown logic is part of the electrical design."],
+["ABS MVR Pt.4 Ch.8","ABS","Rules for Building and Classing Marine Vessels – Part 4 Vessel Systems and Machinery, Chapter 8 Electrical Systems","R",
+ "ABS main-class requirements for electrical systems on marine vessels. Sec.1 General Provisions, Sec.2 System Design, Sec.3 Electrical Equipment and Sec.5 Special Systems. Clauses are referred to as 4-8-2/…, 4-8-3/… and so on.",
+ "4-8-1 General provisions, definitions and plans to submit|4-8-2 System design: power sources, distribution, protection, voltage/frequency and harmonic quality, short-circuit, earthing|4-8-3 Electrical equipment: generators, motors, transformers, switchboards, converters, cables, batteries|4-8-5 Special systems: high voltage, electric propulsion and other special installations",
+ "Applies to every ABS-classed vessel. Read together with the ABS requirement documents for batteries, DC distribution and hybrid systems where relevant."],
+["ABS MOU Pt.4 Ch.3","ABS","Rules for Building and Classing Mobile Offshore Units – Part 4 Chapter 3 Electrical Installations","O",
+ "ABS electrical requirements for mobile offshore units (drilling rigs, jack-ups, semi-submersibles and similar). The offshore counterpart of MVR Part 4 Chapter 8.",
+ "System design and power supply for offshore units|Protection and short-circuit|Earthing and hazardous areas|Electrical equipment and cables|Drilling and DP power systems",
+ "Use for ABS-classed MOUs; for ships use the Marine Vessel Rules."],
+["ABS 150","ABS","Guidance Notes on Control of Harmonics in Electrical Power Systems","G",
+ "Explains harmonics in shipboard and offshore power systems for designers – from the physics of harmonics to mitigation and practical testing. Written mainly with variable-frequency drives in mind.",
+ "Sources of harmonics: drives and other non-linear loads|Effects on generators, cables, transformers and equipment|Harmonic limits and how to assess them|Mitigation: multi-pulse rectifiers, filters, active front ends|Measurement and testing",
+ "Guidance, not rules – but a good basis for the harmonic study that ABS and DNV both expect when drives make up a large part of the load."],
+["ABS 275","ABS","Requirements for Use of Lithium-ion Batteries in the Marine and Offshore Industries","N",
+ "ABS requirements for lithium-ion battery systems on vessels and offshore units (formerly a Guide). Covers the battery space, cell and module design, cooling, control and monitoring, and batteries used as the main source of electrical power.",
+ "Battery space arrangement, ventilation and fire protection|Cell and module requirements, materials, cooling|Battery management system: control, monitoring, alarm and safety|Battery system used as main source of electrical power|Testing and certification",
+ "Apply with MVR Pt.4 Ch.8. Sizing, short-circuit and arc-flash of the battery itself are on this site's battery and DC pages."],
+["ABS 293","ABS","Requirements for Direct Current (DC) Power Distribution Systems for Marine and Offshore Applications","N",
+ "ABS requirements for DC distribution systems on vessels and offshore units. For AC-side power quality (harmonics, frequency) it refers back to MVR Part 4 Chapter 8 and MOU Part 4 Chapter 3.",
+ "DC system architecture and earthing|DC short-circuit current and protection|Converters and DC switchgear|Selectivity and fault isolation|Power quality at the AC interface",
+ "Relevant for DC-grid vessels and battery hybrids – see the DC short-circuit and DC arc-flash pages."],
+["ABS 319","ABS","Requirements for Hybrid and All-Electric Power Systems for Marine and Offshore Applications","N",
+ "ABS requirements for hybrid and all-electric power systems combining generators, batteries, supercapacitors, fuel cells and shore power. Used in conjunction with the Marine Vessel Rules or MOU Rules.",
+ "Hybrid system configurations and operating modes|Energy and power management|Power sources: batteries, supercapacitors, fuel cells, renewables|Redundancy and failure analysis|Plans and documents to submit",
+ "One of a series with ABS 275 (Li-ion batteries) and ABS 293 (DC distribution)."],
+["ABS 191","ABS","Guide for Dynamic Positioning Systems","N",
+ "ABS requirements for the design and testing of dynamic positioning systems, aligned with the IMO DP guidelines. Vessels are classed by redundancy and single-failure criteria, analysed in an FMEA and tested.",
+ "DP notations and redundancy levels|DP system design: power, thrusters, control|Electrical power system and bus configuration for DP|FMEA and testing|Enhanced notations (e.g. EHS-E for electrical and power)",
+ "Like the DNV DP notations, this sets the worst-case failure the generators, protection and short-circuit levels must survive."]
+];
+// Which rules apply to which calculator page: [code, "what to check there"]
+const D8="DNV-RU-SHIP Pt.4 Ch.8", D9="DNV-RU-SHIP Pt.4 Ch.9", D62="DNV-RU-SHIP Pt.6 Ch.2", D63="DNV-RU-SHIP Pt.6 Ch.3", DO="DNV-OS-D201", A8="ABS MVR Pt.4 Ch.8", AO="ABS MOU Pt.4 Ch.3";
+const CL_CAB=[[D8,"Cable selection, current rating at 45 °C ambient, voltage drop"],[A8,"4-8-3 cables; 4-8-2 voltage drop"],[DO,"Offshore units"]];
+const CL_SC=[[D8,"Sec.2: short-circuit calculation and equipment ratings"],[A8,"4-8-2 short-circuit and protective devices"],[DO,"Offshore units"],[AO,"Offshore units"]];
+const CL_PROT=[[D8,"Sec.2: protection and selectivity for essential services"],[A8,"4-8-2 protection and coordination"],[DO,"Offshore units"]];
+const CL_HARM=[[D8,"Sec.2: harmonic distortion limits"],[A8,"4-8-2 harmonic distortion"],["ABS 150","Harmonic study and mitigation guidance"]];
+const CL_GEN=[[D8,"Sec.2: generator capacity, transient voltage and frequency"],[A8,"4-8-2 power sources; 4-8-3 generators"],[DO,"Offshore units"]];
+const CL_DRV=[[D8,"Semiconductor converters and harmonics"],[A8,"4-8-3 semiconductor converters; 4-8-5 electric propulsion"],["ABS 150","Drive harmonics"]];
+const CLASS_MAP={
+  "voltage-drop":CL_CAB,"cable-size":CL_CAB,"cable-ampacity":CL_CAB,"cable-selection":CL_CAB,"vd-short-cable":CL_CAB,
+  "cable-adiabatic":[[D8,"Cables must withstand the short-circuit until protection clears"],[A8,"4-8-3 cable short-circuit rating"]],
+  "cable-charging":[[D8,"HV systems: earth-fault current and earthing"],[A8,"4-8-5 high voltage systems"]],
+  "vd-umbilical":[[DO,"Offshore units: voltage drop and cables"],[D8,"Voltage drop and cable selection"]],
+  "vd-transformer":[[D8,"Voltage tolerances at consumers"],[A8,"4-8-2 voltage variation"]],
+  "sc-estimate":CL_SC,"iec-60909":CL_SC,"iec-61363":CL_SC,"sc-unbalanced":CL_SC,"per-unit":[[D8,"Short-circuit calculation"],[A8,"4-8-2 short-circuit"]],
+  "breaker-rating":[[D8,"Making and breaking capacity of switchgear"],[A8,"4-8-2 and 4-8-3 switchboards and breakers"],[DO,"Offshore units"]],
+  "busbar-forces":[[D8,"Switchgear and controlgear assemblies: short-circuit strength"],[A8,"4-8-3 switchboards"]],
+  "dc-short-circuit":[[D8,"Battery systems: short-circuit and protection"],["ABS 293","DC short-circuit and protection"],["ABS 275","Battery system protection"],[D62,"Battery(Power) / Battery(Safety)"]],
+  "arc-flash-ieee1584":[[D8,"Switchgear: internal arc requirements"],[A8,"4-8-3 switchboards; 4-8-5 high voltage"]],
+  "arc-flash-dc":[["ABS 293","DC switchgear and protection"],["ABS 275","Battery safety"],[D62,"Battery systems"]],
+  "arc-pressure":[[D8,"Switchgear internal arc: switchgear room and pressure relief"],[A8,"4-8-5 high voltage switchgear"]],
+  "harmonic-distortion":CL_HARM,"harmonic-resonance":CL_HARM,"harmonic-filter":CL_HARM,"harmonic-filter-sizing":CL_HARM,
+  "transformer-harmonic-derating":[[D8,"Transformers feeding converters"],["ABS 150","Effect of harmonics on transformers"]],
+  "voltage-unbalance":[[D8,"Sec.2: voltage quality"],[A8,"4-8-2 voltage quality"]],
+  "grounding-methods":[[D8,"Sec.2: system earthing, earth-fault current limits"],[A8,"4-8-2 earthing; 4-8-5 high voltage"],[DO,"Offshore units"],[AO,"Offshore units"]],
+  "ngr-sizing":[[D8,"HV neutral earthing"],[A8,"4-8-5 high voltage systems"]],
+  "earth-fault-protection":[[D8,"Earth-fault detection and indication"],[A8,"4-8-2 earth detection"]],
+  "motor-start-voltage":[[D8,"Transient voltage dip when starting large motors"],[A8,"4-8-2 voltage variation"]],
+  "motor-start-methods":[[D8,"Starting arrangements for large motors"],[A8,"4-8-3 motors and controllers"]],
+  "motor-reacceleration":[[D8,"Restart of essential services after voltage dip or blackout"],[A8,"4-8-2 essential services"]],
+  "genset-motor-start":CL_GEN,"generator-step-load":CL_GEN,"generator-stability":CL_GEN,
+  "generator-capability":[[D8,"Generator rating and capacity"],[A8,"4-8-3 generators"]],"generator-pq":[[D8,"Generator rating and capacity"],[A8,"4-8-3 generators"]],
+  "generator-governor":[[D8,"Frequency response of generator sets"],[A8,"4-8-2 frequency variation"]],
+  "generator-excitation":[[D8,"Voltage regulation and transient response"],[A8,"4-8-3 generators: voltage regulation"]],
+  "generator-droop":[[D8,"Parallel operation and load sharing"],[A8,"4-8-3 parallel operation"],[D9,"Power management"]],
+  "generator-protection":[[D8,"Generator protection incl. reverse power for parallel sets"],[A8,"4-8-2 generator protection"],[DO,"Offshore units"]],
+  "ufls":[[D8,"Load shedding / preferential tripping"],[A8,"4-8-2 preferential tripping"],[D9,"Power management"],["DNV-OS-D202","Offshore units: power management"]],
+  "sync-check":[[D8,"Synchronising of generators"],[A8,"4-8-3 parallel operation"],[D9,"Power management"],["DNV-OS-D202","Offshore units: power management"]],
+  "protection-coordination":CL_PROT,"protection-siprotec5":CL_PROT,"selectivity":CL_PROT,
+  "motor-protection":[[D8,"Motor protection"],[A8,"4-8-2 motor branch circuit protection"]],
+  "transformer-2w":[[D8,"Transformers for essential services, redundancy"],[A8,"4-8-3 transformers"]],
+  "transformer-parallel":[[D8,"Transformers for essential services, redundancy"],[A8,"4-8-3 transformers"]],
+  "transformer-inrush":[[D8,"Transformer protection"],[A8,"4-8-2 transformer protection"]],
+  "rectifier":CL_DRV,"frequency-converter":CL_DRV,"lv-drive":CL_DRV,"mv-drive":[...CL_DRV,[D63,"DP vessels: thruster drives"],["ABS 191","DP power systems"]],
+  "battery-sizing":[[D62,"Battery(Power) / Battery(Safety)"],["ABS 275","Li-ion battery systems"],["ABS 319","Hybrid power systems"]],
+  "battery":[[D62,"Battery notations"],["ABS 275","Li-ion battery systems"]],
+  "transient-stability":[[D63,"DP: fault ride-through of the power plant"],["ABS 191","DP power systems"]]
+};
+const CLS_USED={}; for(const [id,l] of Object.entries(CLASS_MAP)) for(const [c] of l) (CLS_USED[c]=CLS_USED[c]||new Set()).add(id);
+const clsSlug=c=>"cls-"+c.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-+$/,"");
+const CLS_SITE={DNV:["dnv.com","DNV"],ABS:["eagle.org","ABS"]};
+function clsExt(code,label){const b=(CLASS_INFO.find(e=>e[0]===code)||[])[1]; if(!b) return ""; const st=CLS_SITE[b];
+  return `<a class="extlink" href="${ddgLucky("site:"+st[0]+" "+(b==="ABS"?"ABS "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/ – .*/,""):code))}" target="_blank" rel="noopener" title="Find ${esc(code)} on the ${st[1]} website (free download)">${label==="↗"?"↗":(label||st[1])+" ↗"}</a>`;}
+
 function stdCard(e){
   const [code,body,title,topic,scope,keys,note]=e, used=[...(STD_USED[code]||[])].map(id=>SECTIONS.find(s=>s.id===id)).filter(Boolean);
   return `<article class="stdcard" id="${stdSlug(code)}" data-body="${esc(body)}" data-q="${esc((code+" "+title+" "+scope+" "+keys).toLowerCase())}">
@@ -9583,6 +9699,43 @@ function renderLiterature(focus){
   return false;
 }
 
+
+/* =====================================================================
+   CLASS RULES LIBRARY PAGE  (#class-rules, #cls-<slug>)
+   ===================================================================== */
+function clsCard(e){
+  const [code,body,title,topic,scope,keys,note]=e, used=[...(CLS_USED[code]||[])].map(id=>SECTIONS.find(s=>s.id===id)).filter(s=>s&&!S.hidden.includes(s.id));
+  return `<article class="stdcard clscard" id="${clsSlug(code)}" data-body="${body}" data-q="${esc((code+" "+title+" "+scope+" "+keys+" "+note).toLowerCase())}">
+    <div class="shead"><span class="scode">${esc(code)}</span><span class="sbody">${body}</span>${favBtn(clsSlug(code))}</div>
+    <h3>${esc(title)}</h3><p>${esc(scope)}</p>
+    <div class="skeys"><b>Key content</b><ul>${keys.split("|").map(k=>`<li>${esc(k)}</li>`).join("")}</ul></div>
+    <p class="snote"><b>In practice:</b> ${esc(note)}</p>
+    ${used.length?`<div class="sused"><b>Used on this site</b>${used.map(s=>`<a href="#${s.id}">${s.t}</a>`).join("")}</div>`:""}
+    <p class="sext">${clsExt(code,"Rule document at "+CLS_SITE[body][1])}</p>
+  </article>`;
+}
+function renderClassRules(focus){
+  const groups=Object.entries(CLS_TOPICS).map(([k,name])=>[k,name,CLASS_INFO.filter(e=>e[3]===k)]).filter(g=>g[2].length);
+  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Class Rules (DNV &amp; ABS)</p>
+    <h1>Class Rules – DNV &amp; ABS</h1><p class="lead">The ${CLASS_INFO.length} classification-society rules and guides behind the marine and offshore side of this site: what each one covers, its key content and which calculators it applies to. Calculator pages list the relevant rules under “Class rules (DNV / ABS)”.</p>
+    <div class="stdtools"><div class="inp"><input id="clsq" type="search" placeholder="Filter rules… (e.g. harmonics, battery, DP)" aria-label="Filter class rules"></div>
+    <div class="stdchips"><button type="button" class="on" data-b="">All</button>${CLS_BODIES.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
+    <p class="small">Both societies publish their rules free of charge (DNV at rules.dnv.com, ABS at eagle.org). Rules are revised every year — check the edition that applies to the contract or the vessel's keel-laying date. Summaries are for orientation and do not replace the rules; values quoted on calculator pages are typical IACS-based figures.</p>`;
+  h+=groups.map(([k,name,list])=>`<section class="stdgrp" data-t="${k}"><h2 id="ct-${k}">${esc(name)} <span class="small">(${list.length})</span></h2>${list.map(clsCard).join("")}</section>`).join("");
+  h+=`<p class="stdnone" hidden>No rules match the filter.</p>`+footer()+`</article>`;
+  h+=`<aside class="toc"><b>Topics</b>${groups.map(([k,name])=>`<button type="button" data-to="ct-${k}">${esc(name)}</button>`).join("")}</aside></div>`;
+  mainEl.innerHTML=h;
+  mainEl.querySelectorAll(".toc [data-to]").forEach(b=>b.onclick=()=>document.getElementById(b.dataset.to).scrollIntoView({behavior:"smooth",block:"start"}));
+  let by="";
+  const apply=()=>{ const q=$("#clsq").value.trim().toLowerCase(); let c=0;
+    mainEl.querySelectorAll(".clscard").forEach(e=>{ const ok=(!q||e.dataset.q.includes(q))&&(!by||e.dataset.body===by); e.hidden=!ok; if(ok) c++; });
+    mainEl.querySelectorAll(".stdgrp").forEach(g=>g.hidden=![...g.querySelectorAll(".clscard")].some(e=>!e.hidden));
+    mainEl.querySelector(".stdnone").hidden=c>0; };
+  $("#clsq").addEventListener("input",apply);
+  mainEl.querySelectorAll(".stdchips button").forEach(b=>b.onclick=()=>{ by=b.dataset.b; mainEl.querySelectorAll(".stdchips button").forEach(x=>x.classList.toggle("on",x===b)); apply(); });
+  if(focus){ const el=document.getElementById(focus); if(el){ requestAnimationFrame(()=>{ el.scrollIntoView({block:"start"}); el.classList.add("flash"); setTimeout(()=>el.classList.remove("flash"),2200); }); return true; } }
+  return false;
+}
 /* =====================================================================
    ABOUT PAGE  (#about)
    ===================================================================== */
@@ -9607,7 +9760,7 @@ function renderAbout(){
     <li><b>Grounding &amp; earthing</b> — neutral earthing methods, resistors, Petersen coils and earth electrodes.</li>
     <li><b>Equipment</b> — transformers, generators (capability, decrement, governor and excitation models, stability, PSS, protection) and drives.</li>
     <li><b>Energy &amp; renewables</b> — energy cost, batteries, VFD savings, PV strings and EV charging.</li>
-    <li><b>Libraries</b> — the <a href="#standards">Standards Library</a> explains every standard used, and the <a href="#literature">Literature Library</a> lists the textbooks, papers and guides behind the methods.</li>
+    <li><b>Libraries</b> — the <a href="#standards">Standards Library</a> explains every standard used, and the <a href="#literature">Literature Library</a> lists the textbooks, papers and guides behind the methods. The <a href="#class-rules">Class Rules</a> page covers the DNV and ABS rules for ships and offshore units, and calculator pages list the rules that apply to them.</li>
   </ul>
 
   <h2 id="a-page">How a calculator page works</h2>
@@ -9656,6 +9809,7 @@ function route(){
   else if(cat && catList().includes(cat)){ openUp(cat); renderCategory(cat); }
   else if(par){ NAV_OPEN[par]=true; saveNav(); renderParent(par); }
   else if(id==="about"){ renderAbout(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
+  else if(id==="class-rules"||id.startsWith("cls-")){ const scrolled=renderClassRules(id.startsWith("cls-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else if(id==="literature"||id.startsWith("lit-")){ const scrolled=renderLiterature(id.startsWith("lit-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else if(id==="standards"||id.startsWith("std-")){ const scrolled=renderStandards(id.startsWith("std-")?id:null); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
   else renderHome();
