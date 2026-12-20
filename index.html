@@ -9144,7 +9144,7 @@ function renderNav(){
   const onStd=cur==="standards"||cur.startsWith("std-");
   h+=`<div class="grp stdnav${onStd?" cur":""}"><span class="tog"></span><a class="gn${onStd?" on":""}" href="#standards">${icon("Standards Library","ni")}<span>Standards Library</span></a><span class="cnt">${STD_INFO.length}</span></div>`;
   const onCls=cur==="class-rules"||cur.startsWith("cls-");
-  h+=`<div class="grp stdnav${onCls?" cur":""}"><span class="tog"></span><a class="gn${onCls?" on":""}" href="#class-rules">${icon("Class Rules","ni")}<span>Class Rules (DNV / ABS)</span></a><span class="cnt">${CLASS_INFO.length}</span></div>`;
+  h+=`<div class="grp stdnav${onCls?" cur":""}"><span class="tog"></span><a class="gn${onCls?" on":""}" href="#class-rules">${icon("Class Rules","ni")}<span>Class Rules</span></a><span class="cnt">${CLASS_INFO.length}</span></div>`;
   const onLit=cur==="literature"||cur.startsWith("lit-");
   h+=`<div class="grp stdnav litnav${onLit?" cur":""}"><span class="tog"></span><a class="gn${onLit?" on":""}" href="#literature">${icon("Literature Library","ni")}<span>Literature Library</span></a><span class="cnt">${Object.keys(REFS).length}</span></div>`;
   const onAbout=cur==="about";
@@ -9213,7 +9213,7 @@ function siteFooter(){
   return `<footer class="sitefoot"><div class="fcols">
     <div><div class="fbrand"><span class="logo">⚡</span> ${esc(S.title)}</div><p>${esc(S.subtitle)}</p><p class="small">Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</p></div>
     <div><b>Calculators</b>${cats.map(([n,h])=>`<a href="${h}">${esc(n)}</a>`).join("")}</div>
-    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a><a href="#class-rules">Class Rules (DNV / ABS)</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
+    <div><b>Resources</b><a href="#standards">Standards Library</a><a href="#literature">Literature Library</a><a href="#class-rules">Class Rules</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
   </div></footer>`;
 }
 function renderHome(){
@@ -9238,7 +9238,7 @@ function renderHome(){
     ${quick.length?`<div class="fquick"><span>Popular:</span>${quick.map(([id,n])=>`<a href="#${id}">${n}</a>`).join("")}</div>`:""}
     <div class="fcta"><a class="btn pri" href="#browse" onclick="document.getElementById('browse').scrollIntoView({behavior:'smooth'});return false">Browse calculators ↓</a><a class="btn" href="#standards">Standards Library</a></div>
   </div><div class="fh-art">${HERO_SVG}</div></section>
-  <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${Object.keys(REFS).length}</b>books &amp; papers</a><a href="#class-rules" class="statlink"><b>${CLASS_INFO.length}</b>DNV &amp; ABS rules</a><span><b>100%</b>free, in your browser</span></div>`;
+  <div class="stats fstats"><span><b>${nCalc}</b>calculators</span><span><b>${catList().length}</b>categories</span><a href="#standards" class="statlink"><b>${nStd}</b>standards explained</a><a href="#literature" class="statlink"><b>${Object.keys(REFS).length}</b>books &amp; papers</a><a href="#class-rules" class="statlink"><b>${CLASS_INFO.length}</b>class rules</a><span><b>100%</b>free, in your browser</span></div>`;
   if(!vis.length){ mainEl.innerHTML=h+`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p></div>`; wireFront(); return; }
   const favTile=id=>{ const sec=vis.find(s=>s.id===id); if(sec) return [0,tile(sec)];
       if(id.startsWith("std-")){ const e=STD_INFO.find(x=>stdSlug(x[0])===id); if(e) return [1,`<a class="ptile" href="#${id}"><span class="ico">§</span><span class="pt"><b>${esc(e[0])}</b><small>Standard · ${esc(e[1])}</small><span class="pd">${esc(e[2]).slice(0,90)}</span></span><span class="arr">→</span></a>`]; }
@@ -9421,7 +9421,7 @@ function renderSection(sec){
   const RL=relatedOf(sec); if(RL.length) add("related","Related calculations",`<ul class="rel-list">${RL.map(x=>`<li><a href="#${x.id}"><b>${x.t}</b><span class="rel-cat">${esc(x.g)}</span></a><small>${firstSentence(x.intro)}</small></li>`).join("")}</ul>`);
   if(sec.html) add("ref","",sec.html);
   if(STDS[sec.id]) add("standards","Standards",`<table class="stds">${STDS[sec.id].map(([c,t,n])=>`<tr><td class="code">${stdLinks(c)}${stdTargets(c).filter(k=>STD_BY_CODE[k]).map(k=>stdExt(k,"↗")).join("")}</td><td>${t}<small>${n}</small></td></tr>`).join("")}</table><p class="small">Click a standard for a detailed explanation in the <a href="#standards">Standards Library</a>. Titles are shortened — always use the current edition of each standard.</p>`);
-  if(CLASS_MAP[sec.id]) add("classrules","Class rules (DNV / ABS)",`<table class="stds">${CLASS_MAP[sec.id].map(([c,n])=>{const e=CLASS_INFO.find(x=>x[0]===c);return `<tr><td class="code"><a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${esc(c)}</a>${clsExt(c,"↗")}</td><td>${e?esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")):""}<small>${n}</small></td></tr>`}).join("")}</table><p class="small">For ships and offshore units classed by DNV or ABS. Click a rule for a summary in the <a href="#class-rules">Class Rules library</a>; ↗ opens the rule at the society's website. Always use the edition that applies to the vessel.</p>`);
+  if(CLASS_MAP[sec.id]) add("classrules","Class rules",`<table class="stds">${[...CLASS_MAP[sec.id]].sort((a,b)=>(a[0].startsWith("IACS")?0:1)-(b[0].startsWith("IACS")?0:1)).map(([c,n])=>{const e=CLASS_INFO.find(x=>x[0]===c);return `<tr><td class="code"><a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${esc(c)}</a>${clsExt(c,"↗")}</td><td>${e?esc(e[2].replace(/^Rules for (classification|Building and Classing)[^–]*– /,"")):""}<small>${n}</small></td></tr>`}).join("")}${clsHasMain(sec.id)?`<tr><td class="code">${CLS_OTHERS.map(([c,b])=>`<a class="stdlink" href="#${clsSlug(c)}" title="Read more about ${esc(c)}">${b}</a>${clsExt(c,"↗")}`).join(" · ")}</td><td>Same topic in the Lloyd’s Register, Bureau Veritas and ClassNK rules<small>LR Pt 6 Ch 2 · BV NR467 Pt C Ch 2 · ClassNK Part H</small></td></tr>`:""}</table><p class="small">For ships and offshore units. IACS unified requirements apply under every IACS member society. Click a rule for a summary in the <a href="#class-rules">Class Rules library</a>; ↗ opens it at the society's website. Always use the edition that applies to the vessel.</p>`);
   if(LIT[sec.id]) add("literature","Relevant literature",`<ol class="lit">${LIT[sec.id].map(([k,n])=>`<li>${REFS[k]} <a class="litlink" href="#lit-${k}" title="Open in the Literature Library">Library ›</a>${litExt(k)}${n?`<small>${n}</small>`:""}</li>`).join("")}</ol><p class="small">Books, papers and guides for further reading — not standards. See all of them in the <a href="#literature">Literature Library</a>. Editions change; use the latest available.</p>`);
   if(sec.tips) add("notes","Notes",`<ul class="notes-list">${sec.tips.map(t=>`<li>${t}</li>`).join("")}</ul>`);
   add("mynotes","My notes",`<textarea class="notes" id="notes" placeholder="Your own notes for this section — saved in this browser.">${esc(S.notes[sec.id]||"")}</textarea>`);
@@ -9504,10 +9504,42 @@ function litUrl(k){
 }
 function litExt(k){const [u,l]=litUrl(k); return `<a class="extlink" href="${u}" target="_blank" rel="noopener" title="Look up this reference (opens in a new tab)">${l} ↗</a>`;}
 /* ---- Class rules: DNV and ABS (classification societies) ---- */
-const CLS_BODIES=["DNV","ABS"];
-const CLS_TOPICS={R:"Main class rules – electrical",O:"Offshore units",N:"Additional class notations & guides",G:"Guidance notes"};
+const CLS_BODIES=["IACS","DNV","ABS","LR","BV","ClassNK"];
+const CLS_TOPICS={I:"IACS unified requirements (all member societies)",R:"Main class rules – electrical",O:"Offshore units",N:"Additional class notations & guides",G:"Guidance notes"};
 // [code, body, title, topicLetter, scope, "k1|k2", note]
 const CLASS_INFO=[
+["LR Ships Pt 6 Ch 2","LR","Lloyd’s Register Rules and Regulations for the Classification of Ships – Part 6 Control, Electrical, Refrigeration and Fire, Chapter 2 Electrical Engineering","R",
+ "Lloyd’s Register's main-class requirements for electrical engineering on ships: system design, power sources, distribution, protection, equipment, cables, electric propulsion and testing. Incorporates the IACS unified requirements (E-series).",
+ "System design: main and emergency power, voltage and frequency variations, harmonics|Protection, discrimination and short-circuit|Earthing and high-voltage systems|Generators, motors, transformers, converters, batteries|Cables: selection, rating and installation|Electric propulsion and testing",
+ "Applies to LR-classed ships. Values follow IACS UR E5 / E11 / E24; confirm in the edition that applies to the vessel."],
+["BV NR467 Pt C Ch 2","BV","Bureau Veritas NR467 Rules for the Classification of Steel Ships – Part C Machinery, Electricity, Automation and Fire Protection, Chapter 2 Electrical Installations","R",
+ "Bureau Veritas' main-class requirements for electrical installations on seagoing steel ships. The rules are issued in January and July editions, each listing the new IACS unified requirements, interpretations and recommendations taken into Chapter 2.",
+ "General: application, documentation to submit, definitions|System design: power supply, distribution, voltage and frequency, harmonics, protection|Rotating machines and transformers|Semiconductor converters and battery systems|Cables, location and installation|Electric propulsion plant and testing",
+ "Applies to BV-classed ships; inland vessels use NR217 Part C Ch 2 and naval ships NR483. Check which edition (January / July) applies."],
+["ClassNK Part H","ClassNK","ClassNK (Nippon Kaiji Kyokai) Rules for the Survey and Construction of Steel Ships – Part H Electrical Installations","R",
+ "ClassNK's main-class requirements for electrical installations, published together with the matching Guidance for the Survey and Construction of Steel Ships Part H, which gives the interpretations.",
+ "General requirements and plans to submit|System design, voltage and frequency, protection|Generators, motors, transformers, switchboards|Cables and installation|Electric propulsion and high voltage|Tests after installation",
+ "Applies to ClassNK-classed ships. Read the Rules together with the Guidance (Part H) of the same edition."],
+["IACS UR E5","IACS","IACS Unified Requirement E5 – Voltage and frequency variations","I",
+ "Sets the voltage and frequency variations that electrical appliances on the main and emergency systems must work with. Every IACS society writes it into its own rules, so it is the common basis for the dip and frequency checks on this site.",
+ "AC frequency: ±5 % permanent, ±10 % transient for 5 s|AC voltage: +6 % / −10 % permanent, ±20 % transient for 1.5 s|DC and battery-supplied systems: separate limits|Applies to equipment supplied from main and emergency systems",
+ "The transient limits are what generator step-load and motor-starting studies are checked against."],
+["IACS UR E11","IACS","IACS Unified Requirement E11 – Unified requirements for systems with voltages above 1 kV up to 15 kV","I",
+ "The common requirements for shipboard high-voltage systems: nominal voltage up to 15 kV, segregation from LV equipment, clearances, neutral earthing, protection, equipment and cables.",
+ "Nominal system voltage not above 15 kV|HV/LV segregation in enclosures|Air clearances and creepage distances|System earthing and earth-fault detection|HV switchgear, machines, transformers and cables|Installation and testing",
+ "Base document for HV earthing, NGR sizing and HV switchgear on ships."],
+["IACS UR E13","IACS","IACS Unified Requirement E13 – Test requirements for rotating machines","I",
+ "Type and routine tests that generators and motors for essential services must pass, including temperature rise, overload, short-circuit and dielectric tests.",
+ "Type tests and routine tests|Temperature rise and overload|Short-circuit capability of generators|Dielectric and insulation-resistance tests|Verification of voltage regulation",
+ "Relevant when generator data (reactances, decrement, regulation) is taken from test reports."],
+["IACS UR E21","IACS","IACS Unified Requirement E21 – Requirements for uninterruptible power system (UPS) units as alternative and/or transitional power","I",
+ "Requirements for UPS units used as an alternative or transitional source of power for essential and emergency services: design, location, battery capacity and testing.",
+ "UPS types and definitions|Battery capacity and autonomy|Location and ventilation|Alarms and monitoring|Performance and testing",
+ "Use with the battery sizing page when a UPS provides transitional emergency power."],
+["IACS UR E24","IACS","IACS Unified Requirement E24 – Harmonic distortion for ship electrical distribution system including harmonic filters","I",
+ "Requires monitoring of harmonic distortion on ships where harmonic filters are installed on the main busbars, so that filter deterioration is detected early. Filters for single-application drives such as pump motors are excluded.",
+ "Applies where harmonic filters are fitted on main busbars|Distortion measured under seagoing conditions and recorded|Re-measurement after changes to the distribution system or consumers|Existing ships: measurement at periodical surveys",
+ "Applies on top of the THD limit in each society's rules (typically 8 %)."],
 ["DNV-RU-SHIP Pt.4 Ch.8","DNV","Rules for classification: Ships – Part 4 Systems and components, Chapter 8 Electrical installations","R",
  "DNV's main-class requirements for electrical installations on ships. Covers electric power supply systems, battery systems, power distribution, switchgear and controlgear assemblies, rotating machines, electrical equipment and cables, hazardous areas, electric propulsion and installation. Sec.2 System design holds most of the system-level requirements used on this site.",
  "Sec.2 System design: capacity and redundancy of main and emergency power, voltage and frequency tolerances, harmonic distortion limits, protection and selectivity, short-circuit calculation, earthing|Main power must cover normal operation and habitable conditions without the emergency source|Generator transient response, load shedding and preferential tripping|Rotating machines, transformers, semiconductor converters, batteries|Cables: selection, current rating, voltage drop and short-circuit withstand|Switchgear: ratings, internal arc and protection|Electric propulsion and documentation/testing requirements",
@@ -9566,15 +9598,16 @@ const D8="DNV-RU-SHIP Pt.4 Ch.8", D9="DNV-RU-SHIP Pt.4 Ch.9", D62="DNV-RU-SHIP P
 const CL_CAB=[[D8,"Cable selection, current rating at 45 °C ambient, voltage drop"],[A8,"4-8-3 cables; 4-8-2 voltage drop"],[DO,"Offshore units"]];
 const CL_SC=[[D8,"Sec.2: short-circuit calculation and equipment ratings"],[A8,"4-8-2 short-circuit and protective devices"],[DO,"Offshore units"],[AO,"Offshore units"]];
 const CL_PROT=[[D8,"Sec.2: protection and selectivity for essential services"],[A8,"4-8-2 protection and coordination"],[DO,"Offshore units"]];
-const CL_HARM=[[D8,"Sec.2: harmonic distortion limits"],[A8,"4-8-2 harmonic distortion"],["ABS 150","Harmonic study and mitigation guidance"]];
-const CL_GEN=[[D8,"Sec.2: generator capacity, transient voltage and frequency"],[A8,"4-8-2 power sources; 4-8-3 generators"],[DO,"Offshore units"]];
+const CL_HARM=[[D8,"Sec.2: harmonic distortion limits"],[A8,"4-8-2 harmonic distortion"],["IACS UR E24","Monitoring where harmonic filters are fitted"],["ABS 150","Harmonic study and mitigation guidance"]];
+const CL_GEN=[["IACS UR E5","Transient voltage ±20 % / 1.5 s, frequency ±10 % / 5 s"],[D8,"Sec.2: generator capacity, transient voltage and frequency"],[A8,"4-8-2 power sources; 4-8-3 generators"],[DO,"Offshore units"]];
 const CL_DRV=[[D8,"Semiconductor converters and harmonics"],[A8,"4-8-3 semiconductor converters; 4-8-5 electric propulsion"],["ABS 150","Drive harmonics"]];
 const CLASS_MAP={
+  "generator-decrement":[["IACS UR E13","Generator short-circuit test"]],
   "voltage-drop":CL_CAB,"cable-size":CL_CAB,"cable-ampacity":CL_CAB,"cable-selection":CL_CAB,"vd-short-cable":CL_CAB,
   "cable-adiabatic":[[D8,"Cables must withstand the short-circuit until protection clears"],[A8,"4-8-3 cable short-circuit rating"]],
-  "cable-charging":[[D8,"HV systems: earth-fault current and earthing"],[A8,"4-8-5 high voltage systems"]],
+  "cable-charging":[["IACS UR E11","HV systems above 1 kV"],[D8,"HV systems: earth-fault current and earthing"],[A8,"4-8-5 high voltage systems"]],
   "vd-umbilical":[[DO,"Offshore units: voltage drop and cables"],[D8,"Voltage drop and cable selection"]],
-  "vd-transformer":[[D8,"Voltage tolerances at consumers"],[A8,"4-8-2 voltage variation"]],
+  "vd-transformer":[["IACS UR E5","Permanent voltage +6 % / −10 %"],[D8,"Voltage tolerances at consumers"],[A8,"4-8-2 voltage variation"]],
   "sc-estimate":CL_SC,"iec-60909":CL_SC,"iec-61363":CL_SC,"sc-unbalanced":CL_SC,"per-unit":[[D8,"Short-circuit calculation"],[A8,"4-8-2 short-circuit"]],
   "breaker-rating":[[D8,"Making and breaking capacity of switchgear"],[A8,"4-8-2 and 4-8-3 switchboards and breakers"],[DO,"Offshore units"]],
   "busbar-forces":[[D8,"Switchgear and controlgear assemblies: short-circuit strength"],[A8,"4-8-3 switchboards"]],
@@ -9585,16 +9618,16 @@ const CLASS_MAP={
   "harmonic-distortion":CL_HARM,"harmonic-resonance":CL_HARM,"harmonic-filter":CL_HARM,"harmonic-filter-sizing":CL_HARM,
   "transformer-harmonic-derating":[[D8,"Transformers feeding converters"],["ABS 150","Effect of harmonics on transformers"]],
   "voltage-unbalance":[[D8,"Sec.2: voltage quality"],[A8,"4-8-2 voltage quality"]],
-  "grounding-methods":[[D8,"Sec.2: system earthing, earth-fault current limits"],[A8,"4-8-2 earthing; 4-8-5 high voltage"],[DO,"Offshore units"],[AO,"Offshore units"]],
-  "ngr-sizing":[[D8,"HV neutral earthing"],[A8,"4-8-5 high voltage systems"]],
+  "grounding-methods":[["IACS UR E11","HV system earthing"],[D8,"Sec.2: system earthing, earth-fault current limits"],[A8,"4-8-2 earthing; 4-8-5 high voltage"],[DO,"Offshore units"],[AO,"Offshore units"]],
+  "ngr-sizing":[["IACS UR E11","HV neutral earthing and earth-fault detection"],[D8,"HV neutral earthing"],[A8,"4-8-5 high voltage systems"]],
   "earth-fault-protection":[[D8,"Earth-fault detection and indication"],[A8,"4-8-2 earth detection"]],
-  "motor-start-voltage":[[D8,"Transient voltage dip when starting large motors"],[A8,"4-8-2 voltage variation"]],
+  "motor-start-voltage":[["IACS UR E5","Transient voltage limit during motor start"],[D8,"Transient voltage dip when starting large motors"],[A8,"4-8-2 voltage variation"]],
   "motor-start-methods":[[D8,"Starting arrangements for large motors"],[A8,"4-8-3 motors and controllers"]],
   "motor-reacceleration":[[D8,"Restart of essential services after voltage dip or blackout"],[A8,"4-8-2 essential services"]],
   "genset-motor-start":CL_GEN,"generator-step-load":CL_GEN,"generator-stability":CL_GEN,
-  "generator-capability":[[D8,"Generator rating and capacity"],[A8,"4-8-3 generators"]],"generator-pq":[[D8,"Generator rating and capacity"],[A8,"4-8-3 generators"]],
-  "generator-governor":[[D8,"Frequency response of generator sets"],[A8,"4-8-2 frequency variation"]],
-  "generator-excitation":[[D8,"Voltage regulation and transient response"],[A8,"4-8-3 generators: voltage regulation"]],
+  "generator-capability":[["IACS UR E13","Generator tests and regulation"],[D8,"Generator rating and capacity"],[A8,"4-8-3 generators"]],"generator-pq":[[D8,"Generator rating and capacity"],[A8,"4-8-3 generators"]],
+  "generator-governor":[["IACS UR E5","Frequency ±5 % permanent, ±10 % for 5 s"],[D8,"Frequency response of generator sets"],[A8,"4-8-2 frequency variation"]],
+  "generator-excitation":[["IACS UR E5","Voltage +6/−10 % permanent, ±20 % for 1.5 s"],[D8,"Voltage regulation and transient response"],[A8,"4-8-3 generators: voltage regulation"]],
   "generator-droop":[[D8,"Parallel operation and load sharing"],[A8,"4-8-3 parallel operation"],[D9,"Power management"]],
   "generator-protection":[[D8,"Generator protection incl. reverse power for parallel sets"],[A8,"4-8-2 generator protection"],[DO,"Offshore units"]],
   "ufls":[[D8,"Load shedding / preferential tripping"],[A8,"4-8-2 preferential tripping"],[D9,"Power management"],["DNV-OS-D202","Offshore units: power management"]],
@@ -9604,16 +9637,18 @@ const CLASS_MAP={
   "transformer-2w":[[D8,"Transformers for essential services, redundancy"],[A8,"4-8-3 transformers"]],
   "transformer-parallel":[[D8,"Transformers for essential services, redundancy"],[A8,"4-8-3 transformers"]],
   "transformer-inrush":[[D8,"Transformer protection"],[A8,"4-8-2 transformer protection"]],
-  "rectifier":CL_DRV,"frequency-converter":CL_DRV,"lv-drive":CL_DRV,"mv-drive":[...CL_DRV,[D63,"DP vessels: thruster drives"],["ABS 191","DP power systems"]],
-  "battery-sizing":[[D62,"Battery(Power) / Battery(Safety)"],["ABS 275","Li-ion battery systems"],["ABS 319","Hybrid power systems"]],
-  "battery":[[D62,"Battery notations"],["ABS 275","Li-ion battery systems"]],
+  "rectifier":CL_DRV,"frequency-converter":CL_DRV,"lv-drive":CL_DRV,"mv-drive":[...CL_DRV,["IACS UR E11","Systems above 1 kV"],[D63,"DP vessels: thruster drives"],["ABS 191","DP power systems"]],
+  "battery-sizing":[["IACS UR E21","UPS as alternative / transitional power"],[D62,"Battery(Power) / Battery(Safety)"],["ABS 275","Li-ion battery systems"],["ABS 319","Hybrid power systems"]],
+  "battery":[["IACS UR E21","UPS autonomy"],[D62,"Battery notations"],["ABS 275","Li-ion battery systems"]],
   "transient-stability":[[D63,"DP: fault ride-through of the power plant"],["ABS 191","DP power systems"]]
 };
-const CLS_USED={}; for(const [id,l] of Object.entries(CLASS_MAP)) for(const [c] of l) (CLS_USED[c]=CLS_USED[c]||new Set()).add(id);
+const CLS_OTHERS=[["LR Ships Pt 6 Ch 2","LR"],["BV NR467 Pt C Ch 2","BV"],["ClassNK Part H","ClassNK"]];
+const clsHasMain=id=>(CLASS_MAP[id]||[]).some(([c])=>c===D8||c===A8);
+const CLS_USED={}; for(const id in CLASS_MAP) if(clsHasMain(id)) for(const [c] of CLS_OTHERS) (CLS_USED[c]=CLS_USED[c]||new Set()).add(id); for(const [id,l] of Object.entries(CLASS_MAP)) for(const [c] of l) (CLS_USED[c]=CLS_USED[c]||new Set()).add(id);
 const clsSlug=c=>"cls-"+c.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/-+$/,"");
-const CLS_SITE={DNV:["dnv.com","DNV"],ABS:["eagle.org","ABS"]};
+const CLS_SITE={DNV:["dnv.com","DNV"],ABS:["eagle.org","ABS"],LR:["lr.org","Lloyd’s Register"],BV:["marine-offshore.bureauveritas.com","Bureau Veritas"],ClassNK:["classnk.or.jp","ClassNK"],IACS:["iacs.org.uk","IACS"]};
 function clsExt(code,label){const b=(CLASS_INFO.find(e=>e[0]===code)||[])[1]; if(!b) return ""; const st=CLS_SITE[b];
-  return `<a class="extlink" href="${ddgLucky("site:"+st[0]+" "+(b==="ABS"?"ABS "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/ – .*/,""):code))}" target="_blank" rel="noopener" title="Find ${esc(code)} on the ${st[1]} website (free download)">${label==="↗"?"↗":(label||st[1])+" ↗"}</a>`;}
+  return `<a class="extlink" href="${ddgLucky("site:"+st[0]+" "+(b==="DNV"?code:b==="ABS"?"ABS "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/ – .*/,""):b==="IACS"?code+" "+(CLASS_INFO.find(e=>e[0]===code)[2]).replace(/^.*? – /,""):(CLASS_INFO.find(e=>e[0]===code)[2])))}" target="_blank" rel="noopener" title="Find ${esc(code)} on the ${st[1]} website (free download)">${label==="↗"?"↗":(label||st[1])+" ↗"}</a>`;}
 
 function stdCard(e){
   const [code,body,title,topic,scope,keys,note]=e, used=[...(STD_USED[code]||[])].map(id=>SECTIONS.find(s=>s.id===id)).filter(Boolean);
@@ -9716,11 +9751,11 @@ function clsCard(e){
 }
 function renderClassRules(focus){
   const groups=Object.entries(CLS_TOPICS).map(([k,name])=>[k,name,CLASS_INFO.filter(e=>e[3]===k)]).filter(g=>g[2].length);
-  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Class Rules (DNV &amp; ABS)</p>
-    <h1>Class Rules – DNV &amp; ABS</h1><p class="lead">The ${CLASS_INFO.length} classification-society rules and guides behind the marine and offshore side of this site: what each one covers, its key content and which calculators it applies to. Calculator pages list the relevant rules under “Class rules (DNV / ABS)”.</p>
-    <div class="stdtools"><div class="inp"><input id="clsq" type="search" placeholder="Filter rules… (e.g. harmonics, battery, DP)" aria-label="Filter class rules"></div>
+  let h=`<div class="secwrap"><article class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> Class Rules</p>
+    <h1>Class Rules – IACS, DNV, ABS, LR, BV &amp; ClassNK</h1><p class="lead">The ${CLASS_INFO.length} classification-society rules and guides behind the marine and offshore side of this site: the IACS unified requirements that all member societies apply, and the main electrical rules of DNV, ABS, Lloyd’s Register, Bureau Veritas and ClassNK. Each card says what the rule covers, its key content and which calculators it applies to. Calculator pages list the relevant rules under “Class rules”.</p>
+    <div class="stdtools"><div class="inp"><input id="clsq" type="search" placeholder="Filter rules… (e.g. harmonics, battery, E24, DP)" aria-label="Filter class rules"></div>
     <div class="stdchips"><button type="button" class="on" data-b="">All</button>${CLS_BODIES.map(b=>`<button type="button" data-b="${b}">${b}</button>`).join("")}</div></div>
-    <p class="small">Both societies publish their rules free of charge (DNV at rules.dnv.com, ABS at eagle.org). Rules are revised every year — check the edition that applies to the contract or the vessel's keel-laying date. Summaries are for orientation and do not replace the rules; values quoted on calculator pages are typical IACS-based figures.</p>`;
+    <p class="small">IACS and all these societies publish their rules free of charge on their websites. Rules are revised every year — check the edition that applies to the contract or the vessel's keel-laying date. Summaries are for orientation and do not replace the rules; values quoted on calculator pages are typical IACS-based figures.</p>`;
   h+=groups.map(([k,name,list])=>`<section class="stdgrp" data-t="${k}"><h2 id="ct-${k}">${esc(name)} <span class="small">(${list.length})</span></h2>${list.map(clsCard).join("")}</section>`).join("");
   h+=`<p class="stdnone" hidden>No rules match the filter.</p>`+footer()+`</article>`;
   h+=`<aside class="toc"><b>Topics</b>${groups.map(([k,name])=>`<button type="button" data-to="ct-${k}">${esc(name)}</button>`).join("")}</aside></div>`;
@@ -9760,7 +9795,7 @@ function renderAbout(){
     <li><b>Grounding &amp; earthing</b> — neutral earthing methods, resistors, Petersen coils and earth electrodes.</li>
     <li><b>Equipment</b> — transformers, generators (capability, decrement, governor and excitation models, stability, PSS, protection) and drives.</li>
     <li><b>Energy &amp; renewables</b> — energy cost, batteries, VFD savings, PV strings and EV charging.</li>
-    <li><b>Libraries</b> — the <a href="#standards">Standards Library</a> explains every standard used, and the <a href="#literature">Literature Library</a> lists the textbooks, papers and guides behind the methods. The <a href="#class-rules">Class Rules</a> page covers the DNV and ABS rules for ships and offshore units, and calculator pages list the rules that apply to them.</li>
+    <li><b>Libraries</b> — the <a href="#standards">Standards Library</a> explains every standard used, and the <a href="#literature">Literature Library</a> lists the textbooks, papers and guides behind the methods. The <a href="#class-rules">Class Rules</a> page covers the IACS, DNV, ABS, Lloyd’s Register, Bureau Veritas and ClassNK rules for ships and offshore units, and calculator pages list the rules that apply to them.</li>
   </ul>
 
   <h2 id="a-page">How a calculator page works</h2>
