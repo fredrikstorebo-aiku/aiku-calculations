@@ -8528,9 +8528,9 @@ FIGS["harmonic-filter-sizing"]={
     return FIG(520,214,b,"The drive's harmonic current divides between the filter branches (C–L–R, each tuned just below a harmonic) and the supply. The lower the filter impedance compared with the supply, the more it absorbs.");})(),
   dfig(v,res){const p=res.plot; if(!p) return ""; const r=p.r, Z=h=>r.ab(r.par(r.Zs(h),r.Zf(h))), Z0=h=>r.ab(r.Zs(h)), ym=Math.max(...Array.from({length:240},(_,i)=>Z(1+i*0.1)).filter(isFinite));
     const g1=XYPLOT({x:[1,25],y:[0,Math.min(ym*1.1,Z0(25)*3)],xl:"harmonic order h",yl:"impedance at the bus (Ω)",xf:z=>fmt(z,"",0),yf:z=>fmt(z,"",0),curves:[[Z0,"dash"],[Z,"a thick2"]],vl:p.ho.map(h=>[h,""])},"Frequency scan: supply alone (dashed) and with the filter (orange). The notches are the tuned branches, the peaks the new parallel resonances"+(r.res.length?" (h = "+r.res.map(h=>fmt(h,"",false)).join(", ")+")":"")+"; dashed lines mark the load harmonics.");
-    const rows=[]; r.rows.forEach(x=>{ const L=ieee519h(p.lim,x.h); rows.push([`h${x.h} without`,x.I/p.IL*100,"%",0],[`h${x.h} with filter${L!=null?" (limit "+L+" %)":""}`,x.Isys/p.IL*100,"%",L!=null&&x.Isys/p.IL*100>L?0:1]); });
+    const rows=[]; r.rows.forEach(x=>{ const L=ieee519h(p.lim,x.h); rows.push([`h${x.h} without`,x.I/p.IL*100,"%",0],[`h${x.h} with (≤ ${L!=null?L+" %":"—"})`,x.Isys/p.IL*100,"%",L!=null&&x.Isys/p.IL*100>L?0:1]); });
     const g2=BARS(rows,"Harmonic current into the supply in % of I_L, without and with the filter; highlighted bars meet the IEEE 519 limit.");
-    const cr=[]; r.br.forEach((b,k)=>b.chk.forEach(([n,x,L])=>cr.push([(p.tn.length>1?"B"+(k+1)+" ":"")+n+" (limit "+L+" %)",x,"%",x<=L?1:0])));
+    const cr=[]; r.br.forEach((b,k)=>b.chk.forEach(([n,x,L])=>cr.push([(p.tn.length>1?"B"+(k+1)+" ":"")+n+" (≤ "+L+" %)",x,"%",x<=L?1:0])));
     const g3=BARS(cr,"Capacitor duty in % of the nameplate rating against the IEEE 18 limits (highlighted = within the limit).");
     return g1+g2+g3;}
 };
