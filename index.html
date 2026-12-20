@@ -574,6 +574,7 @@ nav .grp a.gn{display:flex;align-items:center;gap:9px}
 .rel-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.rel-list li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:var(--panel)}.rel-list a{text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}.rel-list .rel-cat{order:-1}.rel-list a:hover b{color:var(--accent)}.rel-list .rel-cat{font-size:.72rem;color:var(--muted);white-space:nowrap;text-transform:uppercase;letter-spacing:.04em}.rel-list small{display:block;color:var(--muted);margin-top:4px;line-height:1.4;font-size:.82rem}
 @media print{.rel-chips{display:none}}
 .sed{font:600 .72rem/1 var(--mono,monospace);padding:3px 6px;border-radius:4px;background:var(--soft,#f2f2f2);color:var(--muted,#666);margin-left:8px}.sedition{margin:2px 0 8px;font-size:.88rem;color:var(--muted,#555)}td.code .edn{display:block;font-size:.74rem;font-weight:500;line-height:1.35;color:var(--muted,#666);margin-top:3px}
+.scard{min-width:0;max-width:100%}.scard .cf{overflow-x:auto;max-width:100%}.tblwrap{overflow-x:auto;max-width:100%}.tblwrap .settab{font-size:.8rem}.tblwrap .settab td,.tblwrap .settab th{padding-left:5px;padding-right:5px}
 .rulenote{display:block;margin-top:4px;font-size:.8rem;color:var(--muted)}.rulenote b{color:var(--text)}
 .extlink{font-size:.78rem;white-space:nowrap;margin-left:6px}.sext{margin:8px 0 0}.sext .extlink{margin:0;font-size:.85rem}table.stds .code .extlink{display:inline-block;margin-left:4px}
 .litlink{font-size:.78rem;white-space:nowrap;margin-left:4px}.litref{margin:6px 0 4px;line-height:1.5}.litused ul{margin:6px 0 0;padding-left:1.1em}.litused li{margin:2px 0;font-size:.88rem}.litused li span{color:var(--muted)}.litused a{display:inline;margin:0;padding:0;border:0;background:none}
@@ -753,6 +754,11 @@ const ieee519=r=>IEEE519_ROWS.find(x=>r<x.max);
 function ieee519h(lim,h){ if(h<2||h>50) return null; let L=lim.v[h<11?0:h<17?1:h<23?2:h<35?3:4]; if(h%2===0&&h<=6) L*=0.5; return L; }
 // |Z| of (R + jhXs) in parallel with (−jXc/h)
 function hZ(h,Xs,Xc,R){const b=h*Xs, d=-Xc/h; return Math.hypot(-b*d,R*d)/Math.hypot(R,b+d);}
+// IEC 60092-352 (ed. 3, Table B): single-core copper, continuous service, 45 °C ambient; 400–630 mm² a.c. values
+const MCR_A=[1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300,400,500,630];
+const MCR={60:[10,17,23,29,40,54,71,88,110,135,164,189,218,248,292,336,380,430,470],70:[15,21,29,37,51,68,90,111,138,171,207,239,275,313,369,424,490,550,610],
+  85:[21,28,38,49,67,91,120,148,184,228,276,319,367,418,492,565,630,680,740],90:[23,30,40,52,72,96,127,157,196,242,293,339,389,444,522,601,670,720,780],
+  95:[26,32,43,55,76,102,135,166,208,256,310,359,412,470,553,636,725,810,900]};
 function fail(msg){ throw new Error(msg); }
 function pfCheck(pf, name){ if(pf <= 0 || pf > 1) fail((name||"Power factor") + " must be between 0 and 1."); }
 
@@ -6057,6 +6063,289 @@ const SECTIONS = [
   tips:["Single-phase 7.4 kW chargers draw 32 A on one phase — spread them across the phases.","Check the voltage drop and the selectivity with the upstream protection for the total current.","Bidirectional (V2G) chargers also feed power back — check generator connection rules."]
 },
 /* ---------------- REFERENCE ---------------- */
+/* ---------------- MARINE & OFFSHORE ---------------- */
+{
+  id:"marine-ela", g:"Marine & Offshore", t:"Electrical Load Analysis (Ship & Offshore)",
+  kw:"electrical load analysis ela load balance load table ship offshore operating modes sea going manoeuvring harbour dp station keeping emergency generator sizing diversity utilisation factor number of generators n+1 solas",
+  intro:"A load table for a ship or offshore unit: power demand in each operating mode (sea, manoeuvring, harbour, DP) and emergency, with the number of generators that must run, their loading and the one-generator-in-reserve check.",
+  f:[
+    ["P<sub>mode</sub> = k<sub>d</sub> · Σ P<sub>i</sub> · k<sub>u,i</sub>","Demand in an operating mode: rated power × utilisation factor, summed and multiplied by the diversity factor"],
+    ["Q<sub>mode</sub> = k<sub>d</sub> · Σ P<sub>i</sub> · k<sub>u,i</sub> · tan φ<sub>i</sub>, &nbsp; S = √(P² + Q²)","Reactive and apparent power"],
+    ["n = ⌈ P<sub>mode</sub> / (P<sub>G</sub> · λ<sub>max</sub>) ⌉","Generators to run so that none is loaded above λ<sub>max</sub>"],
+    ["n<sub>max</sub> + 1 ≤ N<sub>installed</sub>","One generator in reserve in every mode (SOLAS II-1/41 and class)"]
+  ],
+  vars:[["P<sub>i</sub>","Rated (absorbed) power of load group i","kW"],["k<sub>u,i</sub>","Utilisation (load) factor of group i in the mode","%"],["k<sub>d</sub>","Diversity (simultaneity) factor","—"],["P<sub>G</sub>","Generator rating","kW"],["λ<sub>max</sub>","Maximum planned loading per generator","%"],["N","Generators installed","—"]],
+  calc:{
+    hint:"One value per load group in each list, in the same order (separate with spaces). The names are separated by “;”.",
+    inputs:[
+      {k:"names",label:"Load groups",type:"text",def:"Propulsion motors; Bow thrusters; Deck cranes; ER auxiliaries; HVAC; Galley & hotel; Lighting; Nav & comms"},
+      {k:"P",label:"Rated power P<sub>i</sub>",unit:"kW",type:"list",def:"3200 800 400 350 300 150 60 20"},
+      {k:"pf",label:"Power factor cos φ",type:"list",def:"0.85 0.85 0.8 0.85 0.85 0.95 0.95 0.9"},
+      {k:"ks",label:"Utilisation – sea-going",unit:"%",type:"list",def:"80 0 0 70 70 60 70 100"},
+      {k:"km",label:"Utilisation – manoeuvring",unit:"%",type:"list",def:"50 80 0 70 70 60 70 100"},
+      {k:"kh",label:"Utilisation – harbour",unit:"%",type:"list",def:"0 0 60 40 60 70 70 50"},
+      {k:"kp",label:"Utilisation – DP / station keeping",unit:"%",type:"list",def:"60 70 0 70 70 60 70 100"},
+      {k:"ke",label:"Emergency consumers",unit:"% of P",type:"list",def:"0 0 0 15 0 0 30 100",hint:"Share of each group fed from the emergency switchboard"},
+      {k:"kd",label:"Diversity factor k<sub>d</sub>",p:false,def:0.9},
+      {k:"Pg",label:"Generator rating P<sub>G</sub>",unit:"kW",p:false,def:1500},
+      {k:"Ng",label:"Generators installed N",p:false,def:4},
+      {k:"lm",label:"Maximum planned loading λ<sub>max</sub>",unit:"%",p:false,def:85},
+      {k:"Pe",label:"Emergency generator rating",unit:"kW",p:false,def:250}
+    ],
+    compute(v){
+      const n=v.P.length, lists=["pf","ks","km","kh","kp","ke"];
+      for(const k of lists) if(v[k].length!==n) fail("Every list must have one value per load group ("+n+" values).");
+      if(v.P.some(x=>!(x>=0))) fail("Rated powers must be zero or positive.");
+      v.pf.forEach(x=>pfCheck(x));
+      for(const k of ["ks","km","kh","kp","ke"]) if(v[k].some(x=>!(x>=0&&x<=100))) fail("Utilisation factors must be between 0 and 100 %.");
+      if(!(v.kd>0&&v.kd<=1)) fail("Diversity factor must be between 0 and 1.");
+      if(!(v.Pg>0&&v.Ng>=1&&Number.isInteger(v.Ng)&&v.lm>0&&v.lm<=100&&v.Pe>=0)) fail("Check the generator data (rating > 0, whole number installed, loading 1–100 %).");
+      const nm=(v.names||"").split(";").map(x=>x.trim()).filter(Boolean); const names=v.P.map((_,i)=>nm[i]||"Load "+(i+1));
+      const tan=v.pf.map(p=>Math.sqrt(1-p*p)/p);
+      const modes=[["Sea-going",v.ks],["Manoeuvring",v.km],["Harbour",v.kh],["DP / station keeping",v.kp]].map(([l,k])=>{
+        const P=v.kd*v.P.reduce((s,p,i)=>s+p*k[i]/100,0), Q=v.kd*v.P.reduce((s,p,i)=>s+p*k[i]/100*tan[i],0), S=Math.hypot(P,Q);
+        const g=P>0?Math.ceil(P/(v.Pg*v.lm/100)-1e-9):0; return {l,P,Q,S,g,ld:g?P/(g*v.Pg)*100:0,cos:S>0?P/S:1,row:v.P.map((p,i)=>p*k[i]/100)}; });
+      const Pem=v.P.reduce((s,p,i)=>s+p*v.ke[i]/100,0), gmax=Math.max(...modes.map(m=>m.g)), worst=modes.reduce((a,b)=>b.P>a.P?b:a);
+      const out=modes.map(m=>({l:m.l,v:`${fmt(m.P*1e3,"W")} · ${fmt(m.S*1e3,"VA")} (cos φ ${m.cos.toFixed(2)}) → ${m.g} × ${fmt(v.Pg*1e3,"W")} at ${m.ld.toFixed(0)} %`,b:m===worst?1:0}));
+      out.push({l:"Largest demand",v:worst.P*1e3,u:"W",b:1},{l:"Generators needed (largest mode)",v:String(gmax),b:1});
+      out.push({l:"One generator in reserve",v:gmax+1<=v.Ng?`✓ ${gmax} running + 1 standby ≤ ${v.Ng} installed`:`✗ ${gmax} needed + 1 standby > ${v.Ng} installed — add a generator or reduce the load`,b:1});
+      out.push({l:"Emergency demand",v:Pem*1e3,u:"W"},{l:"Emergency generator",v:v.Pe>0&&Pem<=v.Pe?`✓ ${fmt(Pem*1e3,"W")} ≤ ${fmt(v.Pe*1e3,"W")} (${(Pem/v.Pe*100).toFixed(0)} %)`:`✗ ${fmt(Pem*1e3,"W")} exceeds ${fmt(v.Pe*1e3,"W")}`});
+      out.plot={modes,names,Pg:v.Pg,Ng:v.Ng,lm:v.lm,Pem,Pe:v.Pe,P:v.P,ke:v.ke};
+      return out;
+    }
+  },
+  ex:`<p>A diesel-electric offshore vessel has eight load groups, four 1500 kW generators and a 250 kW emergency generator. In sea-going mode the propulsion motors run at 80 % (2560 kW), the engine-room auxiliaries and HVAC at 70 %, the hotel at 60 %, lighting at 70 % and navigation at 100 %: 3167 kW in total. With a diversity factor of 0.9 the demand is <b>2.85 MW</b> (3.33 MVA at cos φ 0.85).</p>
+  <p>With a planned maximum loading of 85 %, each generator may carry 1275 kW, so 2850 / 1275 = 2.24 → <b>3 generators</b> run at 63 %. Manoeuvring (2.56 MW) and DP (2.78 MW) also need three, the harbour (645 kW) one. Three running plus one in reserve equals the four installed, so the vessel meets the <b>one-generator-in-reserve</b> requirement.</p>
+  <p>The emergency consumers — 15 % of the auxiliaries, 30 % of the lighting and all navigation and communication — add up to <b>90.5 kW</b>, 36 % of the emergency generator.</p>`,
+  text:`<p>The <b>electrical load analysis</b> (ELA, load balance) is the first electrical document for a ship or offshore unit. It lists every consumer group with its absorbed power and, for each operating mode, a <b>utilisation factor</b> — how much of the rated power the group draws in that mode. The sum, multiplied by a <b>diversity factor</b> for loads that do not peak together, is the demand the generators must supply.</p>
+  <p>The number of generators to run follows from the planned maximum loading, typically 80–90 % so there is margin for load steps and motor starts. SOLAS II-1/41 and the class rules require that the main source of power can supply the services for normal operation <b>with any one generator out of service</b> — so in every mode at least one generator more than needed must be installed.</p>
+  <p>The emergency switchboard is analysed separately: the emergency generator must carry every consumer the rules list for the emergency source (emergency lighting, fire and bilge pumps, steering gear for some ship types, navigation and communication) for the required period.</p>`,
+  tips:["Use absorbed (shaft or input) power, not motor nameplate output — for motors divide output by efficiency.","Utilisation factors of 0 for a mode mean the group is off; use 100 % for continuous consumers such as navigation equipment.","Check the motor-start and step-load pages for the largest single consumer as well — a balanced ELA does not guarantee the generators can start the largest motor.","For DP vessels, combine this with the DP worst-case failure page: after the worst single failure the remaining generators must still carry the DP load."]
+},
+{
+  id:"shore-connection", g:"Marine & Offshore", t:"Shore Connection (HV Shore Power)",
+  kw:"shore connection shore power cold ironing hvsc iec ieee 80005-1 onshore power supply ops alternative maritime power 6.6 kv 11 kv frequency converter isolation transformer plug socket cable reel earthing resistor short circuit",
+  intro:"Size a high-voltage shore connection: current and number of plug/cable sets, voltage drop from the shore supply to the ship, short-circuit current at the ship's switchboard, capacitive earth-fault current and the earthing resistor, and whether a frequency converter is needed.",
+  f:[
+    ["I = S / (√3 · U)","Rated current of the connection"],
+    ["Z = U² / S″<sub>k</sub> + u<sub>k</sub> · U² / S<sub>T</sub> + (R′ + jX′) · L","Impedance from the shore network to the ship's switchboard"],
+    ["I″<sub>k</sub> = c · U / (√3 · |Z|), &nbsp; c = 1.1","Shore contribution to the short-circuit current at the ship's switchboard"],
+    ["ΔU ≈ (R · P + X · Q) / U","Voltage drop at full load"],
+    ["I<sub>CE</sub> = 3 · (U / √3) · ω · ΣC, &nbsp; I<sub>R</sub> ≥ I<sub>CE</sub>","Capacitive earth-fault current of ship and shore cables, and the resistor current that limits transient overvoltages"]
+  ],
+  vars:[["S","Ship's demand during the shore connection","VA"],["U","Connection voltage (IEC/IEEE 80005-1: 6.6 kV or 11 kV)","V"],["S″<sub>k</sub>","Short-circuit power of the shore network","VA"],["S<sub>T</sub>, u<sub>k</sub>","Shore (isolation) transformer rating and impedance","VA, %"],["R′, X′, L","Shore and ship cable data and length","Ω/km, km"],["ΣC","Total capacitance per phase of all galvanically connected cables","µF"]],
+  calc:{
+    hint:"The isolation transformer separates the ship's HV system from the shore network, so earthing and earth-fault current are set on the ship side.",
+    inputs:[
+      {k:"S",label:"Ship's demand S",unit:"VA",def:"6.5M"},
+      {k:"pf",label:"Power factor cos φ",p:false,def:0.85},
+      {k:"U",label:"Connection voltage U",unit:"V",def:"11k"},
+      {k:"fs",label:"Shore frequency",type:"select",options:[["50","50 Hz"],["60","60 Hz"]],def:"50"},
+      {k:"fv",label:"Ship frequency",type:"select",options:[["60","60 Hz"],["50","50 Hz"]],def:"60"},
+      {k:"Sk",label:"Shore network S″<sub>k</sub>",unit:"VA",def:"250M"},
+      {k:"ST",label:"Shore transformer S<sub>T</sub>",unit:"VA",def:"8M"},
+      {k:"uk",label:"Transformer u<sub>k</sub>",unit:"%",p:false,def:6},
+      {k:"xr",label:"Source X/R",p:false,def:10},
+      {k:"L",label:"Cable length (shore + ship)",unit:"km",p:false,def:0.6},
+      {k:"R1",label:"Cable resistance R′",unit:"Ω/km",p:false,def:0.1},
+      {k:"X1",label:"Cable reactance X′",unit:"Ω/km",p:false,def:0.11},
+      {k:"Is",label:"Rated current per plug/cable set",unit:"A",p:false,def:500,hint:"Check the plug and socket rating (IEC 62613-2) and the cable"},
+      {k:"Ik",label:"Ship switchboard short-circuit rating",unit:"A",def:"25k"},
+      {k:"C",label:"Cable capacitance per phase ΣC",unit:"µF",p:false,def:2.5,hint:"Ship HV cables + shore connection cable"}
+    ],
+    compute(v){
+      if(!(v.S>0&&v.U>0&&v.Sk>0&&v.ST>0&&v.uk>0&&v.xr>0&&v.L>=0&&v.R1>=0&&v.X1>=0&&v.Is>0&&v.Ik>0&&v.C>=0)) fail("Enter positive values.");
+      pfCheck(v.pf);
+      const I=v.S/(SQ3*v.U), n=Math.ceil(I/v.Is-1e-9), f=+v.fv, w=2*Math.PI*f;
+      const ang=Math.atan(v.xr), Zs=v.U*v.U/v.Sk, ZT=v.uk/100*v.U*v.U/v.ST, R=(Zs+ZT)*Math.cos(ang)+v.R1*v.L, X=(Zs+ZT)*Math.sin(ang)+v.X1*v.L, Z=Math.hypot(R,X);
+      const Ik=1.1*v.U/(SQ3*Z), P=v.S*v.pf, Q=v.S*Math.sqrt(1-v.pf*v.pf), dU=(R*P+X*Q)/(v.U*v.U)*100;
+      const Ice=3*v.U/SQ3*w*v.C*1e-6, IR=Math.max(Ice,1), RN=v.U/SQ3/IR;
+      const out=[{l:"Rated current",v:I,u:"A",b:1},{l:"Plug/cable sets needed",v:`${n} × ${fmt(v.Is,"A")}`,b:1},
+        {l:"Transformer loading",v:(v.S/v.ST*100).toFixed(0)+" %"+(v.S<=v.ST?" ✓":" ✗ above rating")},
+        {l:"Voltage drop at full load",v:dU,u:"%",e:0,b:1},
+        {l:"Short-circuit current at the ship's switchboard (from shore)",v:Ik,u:"A",b:1},
+        {l:"Switchboard rating",v:Ik<=v.Ik?`✓ ${fmt(Ik,"A")} ≤ ${fmt(v.Ik,"A")}`:`✗ ${fmt(Ik,"A")} exceeds ${fmt(v.Ik,"A")} — higher transformer u<sub>k</sub> or a reactor`},
+        {l:"Capacitive earth-fault current I<sub>CE</sub>",v:Ice,u:"A"},
+        {l:"Neutral earthing resistor (I<sub>R</sub> ≥ I<sub>CE</sub>)",v:`${fmt(IR,"A")} · ${fmt(RN,"Ω")}`},
+        {l:"Frequency",v:v.fs===v.fv?`✓ Same frequency (${v.fs} Hz)`:`Converter needed: shore ${v.fs} Hz → ship ${v.fv} Hz, rated ≥ ${fmt(v.S,"VA")}`,b:1}];
+      out.plot={R,X,Zs,ZT,L:v.L,Ik,dU,n,I,fs:v.fs,fv:v.fv};
+      return out;
+    }
+  },
+  ex:`<p>A container ship needs 6.5 MVA at cos φ 0.85 at berth. The port supplies 11 kV, 50 Hz from a 250 MVA network through an 8 MVA isolation transformer (u<sub>k</sub> 6 %), and 0.6 km of cable to the ship's 60 Hz switchboard.</p>
+  <p>The current is 6.5 MVA / (√3 · 11 kV) = <b>341 A</b> — one 500 A plug and cable set is enough. The network contributes 0.48 Ω and the transformer 0.91 Ω; with the cable R = 0.20 Ω and X = 1.45 Ω. The voltage drop at full load is (0.20 · 5.53 MW + 1.45 · 3.42 Mvar) / (11 kV)² = <b>5.0 %</b>, so the transformer tap should be set to compensate. The short-circuit current at the ship's switchboard is 1.1 · 11 kV / (√3 · 1.46 Ω) = <b>4.77 kA</b>, well within its 25 kA rating.</p>
+  <p>With 2.5 µF per phase of connected cable, the capacitive earth-fault current is 3 · 6351 V · 2π · 60 · 2.5 µF = <b>18.0 A</b>, so the neutral earthing resistor must pass at least that: 354 Ω. As the ship is 60 Hz and the port 50 Hz, a frequency converter of at least 6.5 MVA is needed.</p>`,
+  text:`<p>A <b>shore connection</b> lets a ship at berth switch off its diesel generators and take power from the quay. IEC/IEEE 80005-1 standardises high-voltage shore connections (HVSC): 6.6 kV or 11 kV, a shore-side <b>isolation transformer</b>, standard plugs and sockets (IEC 62613), a cable management system, and interlocks so that the ship's generators and the shore supply are only paralleled briefly during a seamless transfer — or not at all with a blackout transfer.</p>
+  <p>The study checks four things. The <b>current</b> sets how many plug/cable sets are needed. The <b>voltage drop</b> through the network, transformer and cables must keep the ship's busbar within its tolerance. The <b>short-circuit current</b> from shore must not exceed the ratings of the ship's switchboard — which was designed for its own generators. And the <b>earthing</b>: the ship's HV system is normally resistance-earthed, and the resistor current must exceed the capacitive earth-fault current of all connected cables so transient overvoltages stay limited.</p>
+  <p>Many ships are 60 Hz while European ports supply 50 Hz, so the shore installation often includes a <b>static frequency converter</b> rated for the ship's demand.</p>`,
+  tips:["Ship demand at berth is usually far below the installed generator capacity — use measured or ELA harbour-mode values.","Container ships typically need 2–8 MVA, cruise ships 10–20 MVA at berth; cruise connections often use several cable sets in parallel.","The shore short-circuit level can exceed what the ship's switchboard was rated for — a transformer with higher u<sub>k</sub> limits it.","With a frequency converter the short-circuit current is limited by the converter, typically 1–2 × its rated current."]
+},
+{
+  id:"marine-cable-rating", g:"Marine & Offshore", t:"Marine Cable Rating (IEC 60092-352)",
+  kw:"marine cable rating current carrying capacity ship cable offshore iec 60092-352 45 °c ambient 90 °c xlpe epr hf bunching 0.85 correction factor single core multicore cable sizing voltage drop 6 %",
+  intro:"Current-carrying capacity of ship and offshore cables from the IEC 60092-352 tables (45 °C ambient), with ambient, multicore and bunching corrections, and the smallest cross-section that meets both current and voltage drop.",
+  f:[
+    ["I<sub>z</sub> = I<sub>0</sub> · k<sub>c</sub> · k<sub>θ</sub> · k<sub>b</sub> · n","Corrected current-carrying capacity"],
+    ["k<sub>θ</sub> = √[(θ<sub>c</sub> − θ<sub>a</sub>) / (θ<sub>c</sub> − 45)]","Ambient temperature correction (reference 45 °C)"],
+    ["k<sub>c</sub> = 1 (single core), 0.85 (2 core), 0.70 (3 or 4 core)","Multicore factor applied to the single-core rating"],
+    ["k<sub>b</sub> = 0.85 when more than six loaded cables are bunched without free air","Bunching correction"],
+    ["ΔU = √3 · I · L · (R′ cos φ + X′ sin φ) ≤ ΔU<sub>max</sub>","Voltage drop (class / IEC 60092: typically 6 %)"]
+  ],
+  vars:[["I<sub>0</sub>","Tabulated rating of a single-core cable at 45 °C (IEC 60092-352)","A"],["θ<sub>c</sub>","Maximum conductor temperature of the insulation","°C"],["θ<sub>a</sub>","Ambient air temperature","°C"],["n","Cables in parallel per phase","—"]],
+  calc:{
+    hint:"Ratings from IEC 60092-352 for copper conductors, continuous service, 45 °C reference ambient.",
+    inputs:[
+      {k:"I",label:"Design current I<sub>B</sub>",unit:"A",p:false,def:180},
+      {k:"ins",label:"Conductor temperature",type:"select",options:[["90","90 °C — XLPE, HEPR, HF 90"],["85","85 °C — EPR, HF 85"],["70","70 °C — PVC"],["60","60 °C — rubber, PVC 60"],["95","95 °C — special"]],def:"90"},
+      {k:"cores",label:"Cable type",type:"select",options:[["3","3 or 4 core"],["2","2 core"],["1","Single core"]],def:"3"},
+      {k:"amb",label:"Ambient temperature",unit:"°C",p:false,def:45},
+      {k:"bun",label:"Installation",type:"select",options:[["0","≤ 6 cables bunched, or with free air"],["1","More than 6 loaded cables bunched"]],def:"0"},
+      {k:"n",label:"Cables in parallel n",p:false,def:1},
+      {k:"U",label:"Line voltage U",unit:"V",p:false,def:690},
+      {k:"L",label:"Length",unit:"m",p:false,def:60},
+      {k:"pf",label:"Power factor cos φ",p:false,def:0.85},
+      {k:"vd",label:"Maximum voltage drop",unit:"%",p:false,def:6}
+    ],
+    compute(v){
+      if(!(v.I>0&&v.n>=1&&Number.isInteger(v.n)&&v.U>0&&v.L>0&&v.vd>0)) fail("Enter positive values (whole number of parallel cables).");
+      pfCheck(v.pf); const tc=+v.ins; if(!(v.amb<tc-1)) fail("The ambient temperature must be below the conductor temperature.");
+      const T=MCR[v.ins], kc={1:1,2:0.85,3:0.70}[v.cores], kt=Math.sqrt((tc-v.amb)/(tc-45)), kb=v.bun==="1"?0.85:1, k=kc*kt*kb*v.n;
+      const Iz=i=>T[i]*k, sinp=Math.sqrt(1-v.pf*v.pf), R=a=>0.0172*(1+0.00393*(tc-20))/a*1000;
+      const du=i=>SQ3*v.I/v.n*v.L/1000*(R(MCR_A[i])*v.pf+0.08*sinp)/v.U*100;
+      let iI=MCR_A.findIndex((a,i)=>Iz(i)>=v.I); if(iI<0) fail("No size up to 630 mm² carries this current — use more parallel cables.");
+      let iV=MCR_A.findIndex((a,i)=>du(i)<=v.vd); if(iV<0) fail("No size meets the voltage drop — use parallel cables or a shorter route.");
+      const sel=Math.max(iI,iV), A=MCR_A[sel];
+      const out=[{l:"Correction factors",v:`k<sub>c</sub> ${kc.toFixed(2)} · k<sub>θ</sub> ${kt.toFixed(3)} · k<sub>b</sub> ${kb.toFixed(2)}${v.n>1?" · n "+v.n:""} = ${k.toFixed(3)}`},
+        {l:"Smallest size for the current",v:`${MCR_A[iI]} mm² — I<sub>z</sub> = ${fmt(Iz(iI),"A")}`},
+        {l:"Smallest size for the voltage drop",v:`${MCR_A[iV]} mm² — ΔU = ${du(iV).toFixed(2)} %`},
+        {l:"Selected cross-section",v:(v.n>1?v.n+" × ":"")+A+" mm²",b:1},
+        {l:"Current-carrying capacity I<sub>z</sub>",v:Iz(sel),u:"A",b:1},
+        {l:"Loading I<sub>B</sub> / I<sub>z</sub>",v:v.I/Iz(sel)*100,u:"%",e:0},
+        {l:"Voltage drop",v:du(sel),u:"%",e:0,b:1},
+        {l:"Governing criterion",v:iV>iI?"Voltage drop":"Current-carrying capacity"}];
+      out.plot={T,k,sel,iI,iV,I:v.I,amb:v.amb,tc,cores:v.cores};
+      return out;
+    }
+  },
+  ex:`<p>A 690 V feeder carries 180 A over 60 m in a three-core 90 °C (XLPE / HF) cable in an engine room at 45 °C. The single-core rating is multiplied by 0.70 for a three-core cable; the ambient equals the reference, so k<sub>θ</sub> = 1.</p>
+  <p>The smallest size that carries 180 A is <b>95 mm²</b>: 293 A · 0.70 = <b>205 A</b> (70 mm² gives only 169 A). The voltage drop would allow 10 mm² (5.2 %), so the current rating governs. In 95 mm² the drop is only <b>0.65 %</b>, and the cable is loaded to 88 % of its capacity.</p>
+  <p>If the cable ran in a bundle of more than six loaded cables, the factor 0.85 would bring 95 mm² down to 174 A and 120 mm² (202 A) would be needed.</p>`,
+  text:`<p>Ship and offshore cables are rated to <b>IEC 60092-352</b>, not to the land-based IEC 60364-5-52 tables. The reference ambient is <b>45 °C</b> — engine rooms and machinery spaces are hot — and the tables give one rating per insulation temperature class and cross-section for cables in free air, with simple factors for multicore cables and bunching.</p>
+  <p>The single-core value is reduced to 0.85 for two-core and 0.70 for three- and four-core cables. When more than six cables that may be fully loaded at the same time are bunched without free air circulation, a further factor of 0.85 applies. A different ambient temperature is handled with the square-root rule, which reproduces the correction-factor table of the standard.</p>
+  <p>Class rules then add the voltage-drop limit — typically 6 % from the switchboard to any consumer under normal conditions — and the short-circuit withstand of the cable (see the adiabatic page).</p>`,
+  tips:["IEC 60092-352 edition 4.0 (2025) revised the tables — check the edition your class society applies.","For 400 mm² and larger, a.c. values are lower than d.c. values because of skin effect; the table here uses the a.c. values.","Short-time (half-hour, one-hour) and intermittent duty allow higher currents — see the graphs in IEC 60092-352.","Cables in the same bundle as hot pipes or exhaust trunks need a higher ambient."]
+},
+{
+  id:"dp-wcf", g:"Marine & Offshore", t:"DP Worst-Case Failure & Bus-Tie Ride-Through",
+  kw:"dynamic positioning dp worst case failure wcf wcfdi redundancy dp2 dp3 closed bus tie open bus switchboard section loss generator trip thrusters fault ride through load step voltage dip imo msc.1/circ.1580 imca m103 fmea",
+  intro:"Check a DP power plant against its worst single failure: loss of each switchboard section or of one generator, the thrust still available, the loading of the surviving generators, and the load step and voltage dip they see when the bus-tie is closed.",
+  f:[
+    ["P<sub>th</sub> = P<sub>th,rated</sub> · τ<sup>1.5</sup>","Thruster power at a fraction τ of its rated thrust (power ∝ thrust<sup>1.5</sup>)"],
+    ["τ′ = τ · ΣT / ΣT<sub>rem</sub>, &nbsp; T<sub>i</sub> ∝ P<sub>i</sub><sup>2/3</sup>","Thrust fraction the remaining thrusters must deliver after the failure"],
+    ["λ = P<sub>rem</sub> / (n<sub>rem</sub> · P<sub>G</sub>)","Loading of the surviving generators"],
+    ["ΔU ≈ x′<sub>d</sub> · s / (1 + x′<sub>d</sub> · s), &nbsp; s = ΔP / P<sub>G</sub>","Transient voltage dip for a load step s (per unit of the generator)"]
+  ],
+  vars:[["τ","Thrust demand before the failure, as a fraction of total installed thrust","—"],["n<sub>rem</sub>","Generators left after the failure","—"],["x′<sub>d</sub>","Generator transient reactance","p.u."],["ΔP","Load picked up by each surviving generator","kW"]],
+  calc:{
+    hint:"One value per switchboard section in each list. All generators are assumed running and sharing load equally on their bus.",
+    inputs:[
+      {k:"g",label:"Generators per section",type:"list",def:"2 2"},
+      {k:"Pg",label:"Generator rating P<sub>G</sub>",unit:"kW",p:false,def:2200},
+      {k:"xd",label:"Transient reactance x′<sub>d</sub>",p:false,def:0.25},
+      {k:"th",label:"Thruster power per section",unit:"kW",type:"list",def:"3600 3600"},
+      {k:"ho",label:"Other load per section",unit:"kW",type:"list",def:"350 350"},
+      {k:"tau",label:"Thrust demand before failure",unit:"% of total",p:false,def:45},
+      {k:"mode",label:"Bus-tie",type:"select",options:[["closed","Closed (common bus)"],["open","Open (split bus)"]],def:"closed"},
+      {k:"lm",label:"Maximum generator loading after failure",unit:"%",p:false,def:100},
+      {k:"st",label:"Maximum load step the engines accept",unit:"% of P<sub>G</sub>",p:false,def:50},
+      {k:"dl",label:"Permitted transient voltage dip",unit:"%",p:false,def:15}
+    ],
+    compute(v){
+      const N=v.g.length; if(N<2) fail("Enter at least two switchboard sections.");
+      if(v.th.length!==N||v.ho.length!==N) fail("Each list needs one value per section ("+N+").");
+      if(v.g.some(x=>!(x>=0&&Number.isInteger(x)))||v.g.reduce((a,b)=>a+b,0)<2) fail("Generators per section must be whole numbers (at least two in total).");
+      if(!(v.Pg>0&&v.xd>0&&v.tau>0&&v.tau<=100&&v.lm>0&&v.st>0&&v.dl>0)||v.th.some(x=>!(x>=0))||v.ho.some(x=>!(x>=0))) fail("Enter positive values (thrust demand 1–100 %).");
+      const tau=v.tau/100, Tt=v.th.reduce((s,p)=>s+Math.pow(p,2/3),0), Gt=v.g.reduce((a,b)=>a+b,0);
+      const load=v.th.map((p,i)=>p*Math.pow(tau,1.5)+v.ho[i]), Lt=load.reduce((a,b)=>a+b,0);
+      const before=v.mode==="closed"?v.g.map(()=>Lt/Gt):load.map((l,i)=>v.g[i]?l/v.g[i]:NaN);
+      if(v.mode==="open"&&load.some((l,i)=>!v.g[i]&&l>0)) fail("In open-bus mode every section with load needs at least one generator.");
+      const dip=s=>v.xd*s/(1+v.xd*s)*100, cases=[];
+      for(let k=0;k<N;k++){ const keep=[...Array(N).keys()].filter(i=>i!==k), Tr=keep.reduce((s,i)=>s+Math.pow(v.th[i],2/3),0), tp=Tr>0?tau*Tt/Tr:Infinity;
+        const Pth=keep.reduce((s,i)=>s+v.th[i]*Math.pow(Math.min(tp,1),1.5),0), Prem=Pth+keep.reduce((s,i)=>s+v.ho[i],0), nr=keep.reduce((s,i)=>s+v.g[i],0);
+        const ld=nr?Prem/(nr*v.Pg)*100:Infinity; let step;
+        if(v.mode==="closed") step=nr?(Prem/nr-Lt/Gt)/v.Pg*100:Infinity; else step=Math.max(...keep.map(i=>v.g[i]?((v.th[i]*Math.pow(Math.min(tp,1),1.5)+v.ho[i])/v.g[i]-before[i])/v.Pg*100:0));
+        cases.push({c:"Loss of section "+(k+1),tp:tp*100,ld,step,dip:v.mode==="closed"?dip(Math.max(step,0)/100):NaN,ok:tp<=1&&ld<=v.lm&&(v.mode==="open"||(step<=v.st&&dip(Math.max(step,0)/100)<=v.dl))}); }
+      if(v.mode==="closed"){ const s=Lt/(Gt*(Gt-1))/v.Pg*100, ld=Lt/((Gt-1)*v.Pg)*100; cases.push({c:"Trip of one generator",tp:v.tau,ld,step:s,dip:dip(s/100),ok:ld<=v.lm&&s<=v.st&&dip(s/100)<=v.dl}); }
+      const wc=cases.reduce((a,b)=>(!b.ok&&a.ok)||(b.ok===a.ok&&b.ld>a.ld)?b:a);
+      const out=[{l:"Load before the failure",v:`${fmt(Lt*1e3,"W")} on ${Gt} generators (${(Lt/(Gt*v.Pg)*100).toFixed(0)} % each)`},
+        {l:"Worst case",v:wc.c,b:1},
+        {l:"Thrust needed from the remaining thrusters",v:wc.tp,u:"%",e:0,b:1},
+        {l:"Surviving generator loading",v:wc.ld,u:"%",e:0,b:1},
+        {l:v.mode==="closed"?"Load step on each surviving generator":"Load increase per surviving generator",v:wc.step,u:"% of P<sub>G</sub>",e:0}];
+      if(v.mode==="closed") out.push({l:"Estimated transient voltage dip",v:wc.dip,u:"%",e:0});
+      out.push({l:"Result",v:cases.every(c=>c.ok)?"✓ The plant rides through every single failure checked":"✗ "+cases.filter(c=>!c.ok).map(c=>c.c).join(", ")+" — not acceptable",b:1});
+      out.plot={cases,mode:v.mode,lm:v.lm,st:v.st,dl:v.dl};
+      return out;
+    }
+  },
+  ex:`<p>A DP2 vessel has two switchboard sections, each with two 2200 kW generators, 3600 kW of thrusters and 350 kW of other load, and runs with the bus-tie closed. At 45 % of total thrust the thrusters draw 3600 · 0.45<sup>1.5</sup> = 1087 kW per section, so the plant carries 2.87 MW on four generators — 33 % each.</p>
+  <p>If section 1 is lost, the remaining thrusters must deliver 0.45 · 2 = <b>90 %</b> of their own thrust, which takes 3600 · 0.9<sup>1.5</sup> = 3074 kW. With the other load, the two surviving generators carry 3424 kW: <b>78 %</b> each. Each picks up a step of <b>45 %</b> of its rating instantly, which with x′<sub>d</sub> = 0.25 gives a transient dip of about <b>10 %</b> — inside the 50 % step and 15 % dip limits.</p>
+  <p>The single-generator trip is milder (a 11 % step). The plant therefore rides through its worst-case failure at this thrust demand; above about 50 % demand the remaining thrusters would exceed their capacity.</p>`,
+  text:`<p>A dynamically positioned vessel with redundancy (DP class 2 or 3, IMO MSC.1/Circ.1580) must keep position after its <b>worst-case failure</b> — the single failure that removes the most thrust or power. For the power plant this is usually the loss of a complete switchboard section with its generators and thrusters.</p>
+  <p>After the failure, the remaining thrusters must deliver the same total thrust. Because thruster power rises with thrust to the power 1.5, the surviving thrusters need more than a proportional share of power — this calculator applies that relation. The remaining generators must carry it without exceeding their rating.</p>
+  <p>With the <b>bus-tie open</b>, each section is an independent island: a fault in one cannot spread, and the surviving sections simply take more thrust demand as the DP controller redistributes it. With the <b>bus-tie closed</b> the plant is more fuel efficient, but a fault must be isolated by the bus-tie breaker and the surviving generators instantly pick up the lost load. That load step must be within what the engines accept and the voltage dip within the class limit — otherwise the remaining plant can black out. Closed-bus DP operation therefore needs the protection, generator and thruster ride-through capabilities documented and proven in tests (FMEA, IMCA M 103, class DP notations).</p>`,
+  tips:["Run the case for the highest environmental load the vessel is rated to operate in — the thrust demand before the failure.","Phase-back of thrusters and the PMS's fast load reduction can lower the step on the surviving generators; this calculator shows the step before any such action.","Do not forget the loss of a common system (cooling, fuel, control power) that takes out more than one section.","The voltage-dip estimate ignores AVR action; use the genset motor-start and step-load pages for a time simulation."]
+},
+{
+  id:"it-insulation", g:"Marine & Offshore", t:"IT System Insulation Monitoring & Earth Faults",
+  kw:"it system insulated neutral insulation monitoring device imd iec 61557-8 first fault second fault touch voltage leakage capacitance ship low voltage 690 v 440 v earth fault alarm insulation resistance ohms per volt",
+  intro:"Earth faults in an insulated (IT) system, as used for ship low-voltage networks: first-fault current through the leakage capacitance, touch voltage, insulation monitoring device setting and response time, and the maximum loop impedance for disconnection at a second fault.",
+  f:[
+    ["Y = 1 / R<sub>iso</sub> + j · 3ωC<sub>e</sub>","Admittance of the healthy system to earth (C<sub>e</sub> per phase)"],
+    ["I<sub>d</sub> = U<sub>0</sub> · |Y| / |1 + R<sub>F</sub> · Y|","First-fault current through a fault resistance R<sub>F</sub>"],
+    ["U<sub>T</sub> = R<sub>A</sub> · I<sub>d</sub> ≤ 50 V","Touch voltage on exposed parts (IEC 60364-4-41, 411.6.2)"],
+    ["Z<sub>s</sub> ≤ U / (2 · I<sub>a</sub>)","Second fault, neutral not distributed: loop impedance for disconnection (411.6.4)"],
+    ["τ = R<sub>al</sub> · 3C<sub>e</sub>","Time constant the IMD has to wait out when measuring"]
+  ],
+  vars:[["U<sub>0</sub>","Phase-to-earth voltage U/√3","V"],["C<sub>e</sub>","Leakage capacitance per phase (cables, EMC filters, drives)","µF"],["R<sub>iso</sub>","Insulation resistance of the healthy system","Ω"],["R<sub>A</sub>","Resistance of the protective conductor to earth (hull)","Ω"],["I<sub>a</sub>","Current that operates the protective device within the required time","A"]],
+  calc:{
+    hint:"Low-voltage IT system without distributed neutral, as on most ships.",
+    inputs:[
+      {k:"U",label:"Line voltage U",unit:"V",p:false,def:690},
+      {k:"f",label:"Frequency",unit:"Hz",p:false,def:()=>S.freq},
+      {k:"C",label:"Leakage capacitance per phase C<sub>e</sub>",unit:"µF",p:false,def:3},
+      {k:"Ri",label:"Insulation resistance R<sub>iso</sub>",unit:"Ω",def:"1M"},
+      {k:"Rf",label:"Fault resistance R<sub>F</sub>",unit:"Ω",def:"0",hint:"0 for a bolted fault"},
+      {k:"RA",label:"Protective conductor to earth R<sub>A</sub>",unit:"Ω",p:false,def:0.5},
+      {k:"Ral",label:"IMD alarm setting",unit:"Ω",def:"69k",hint:"Often ≈ 100 Ω/V of the system voltage — check class rules and the IMD manual"},
+      {k:"Ia",label:"Protective device operating current I<sub>a</sub>",unit:"A",p:false,def:2000}
+    ],
+    compute(v){
+      if(!(v.U>0&&v.f>0&&v.C>=0&&v.Ri>0&&v.Rf>=0&&v.RA>0&&v.Ral>0&&v.Ia>0)) fail("Enter positive values (fault resistance may be 0).");
+      const U0=v.U/SQ3, w=2*Math.PI*v.f, G=1/v.Ri, B=3*w*v.C*1e-6;
+      const Id=Rf=>{ const yr=G, yi=B, dr=1+Rf*yr, di=Rf*yi; return U0*Math.hypot(yr,yi)/Math.hypot(dr,di); };
+      const I=Id(v.Rf), Ut=I*v.RA, tau=v.Ral*3*v.C*1e-6, Ial=Id(v.Ral), Zs=v.U/(2*v.Ia);
+      const out=[{l:"First-fault current I<sub>d</sub>",v:I,u:"A",b:1},{l:"of which capacitive (bolted fault)",v:U0*B,u:"A"},
+        {l:"Touch voltage R<sub>A</sub> · I<sub>d</sub>",v:Ut,u:"V",b:1},
+        {l:"Touch voltage check",v:Ut<=50?"✓ ≤ 50 V — the system can stay in service with the first fault (alarm only)":"✗ Above 50 V — improve the bonding (lower R<sub>A</sub>) or disconnect at the first fault"},
+        {l:"Healthy-phase voltage to earth at a bolted fault",v:v.U,u:"V"},
+        {l:"IMD alarm level",v:`${fmt(v.Ral,"Ω")} = ${(v.Ral/v.U).toFixed(0)} Ω/V`},
+        {l:"Fault current at the alarm level",v:Ial,u:"A"},
+        {l:"IMD measuring time constant τ",v:tau,u:"s",b:1},
+        {l:"Second fault: maximum loop impedance Z<sub>s</sub>",v:Zs,u:"Ω",b:1}];
+      if(tau>2) out.push({l:"Note",v:"Large leakage capacitance — the IMD will be slow; choose one rated for the system capacitance."});
+      out.plot={Id,Rf:v.Rf,Ral:v.Ral,Ri:v.Ri,I};
+      return out;
+    }
+  },
+  ex:`<p>A 690 V ship network has 3 µF leakage capacitance per phase (cables plus drive EMC filters) and 1 MΩ insulation resistance. At a bolted earth fault the current through the fault is set by the two healthy phases' capacitance: 3 · 398 V · 2π · 50 · 3 µF = <b>1.13 A</b>.</p>
+  <p>With 0.5 Ω between the faulty equipment and the hull, the touch voltage is only <b>0.56 V</b> — far below 50 V, so the system may stay in service while the crew finds the fault. The IMD set to 69 kΩ (100 Ω/V) alarms when the fault resistance falls below that value, at a fault current of just 5.8 mA. Its measuring time constant is 69 kΩ · 9 µF = <b>0.62 s</b>.</p>
+  <p>If a second fault occurs on another phase before the first is cleared, a protective device with I<sub>a</sub> = 2000 A disconnects in time only if the loop impedance is at most 690 / (2 · 2000) = <b>0.17 Ω</b>.</p>`,
+  text:`<p>Most ships use an <b>insulated (IT) low-voltage system</b>: the neutral is not earthed, so a first earth fault only lets a small current flow — through the capacitance of the healthy phases to the hull — and the system stays in service. Essential consumers keep running while the crew locates the fault. Class rules therefore require an <b>insulation monitoring device</b> (IMD, IEC 61557-8) with an alarm on every insulated system.</p>
+  <p>The first-fault current is set by the leakage capacitance: cables, motor windings and, above all, the EMC filters of frequency converters. On a modern ship with many drives it can reach several amperes. The touch voltage it causes on exposed parts must stay below 50 V, which is easy with steel hull bonding but worth checking for long cable runs and non-metallic structures.</p>
+  <p>The fault must be found and cleared before a <b>second fault</b> on another phase turns it into a phase-to-phase short circuit through the hull. The protective devices must then disconnect like in a TN system, with the loop impedance limited to U/(2·I<sub>a</sub>) when the neutral is not distributed. Large capacitance also slows the IMD, which must wait for the measuring signal to settle — the time constant is the alarm resistance times the capacitance.</p>`,
+  tips:["Drives with EMC filters to earth can raise the leakage capacitance — and the first-fault current — dramatically; specify IT-suitable filters.","A first fault turns the healthy phases into line voltage to earth: equipment insulation must be rated for that.","Locate faults with an insulation fault location system (IFLS) feeding test pulses down each outgoing feeder.","For HV systems use the NGR page — those are normally resistance-earthed with selective earth-fault tripping."]
+},
 {
   id:"reference", g:"Reference", t:"Units, Prefixes & Colour Code",
   kw:"si prefix symbol units resistor colour color code bands",
@@ -6107,6 +6396,8 @@ const INPUT_GROUPS={"harmonic-filter-sizing":{"U":"Supply","P":"Load & power fac
 /* ---- Placement: category of each page, category order and page order (overrides the array order above) ---- */
 /* ---- Relevant literature: books, papers and guides (not standards) ---- */
 const REFS={
+ imo1580:"IMO, <i>Guidelines for Vessels and Units with Dynamic Positioning (DP) Systems</i>, MSC.1/Circ.1580, 2017.",
+ imcam103:"IMCA, <i>Guidelines for the Design and Operation of Dynamically Positioned Vessels</i>, IMCA M 103.",
  nist811:"A. Thompson, B. N. Taylor, <i>Guide for the Use of the International System of Units (SI)</i>, NIST Special Publication 811, 2008.",
  sibrochure:"BIPM, <i>The International System of Units (SI)</i> — the SI Brochure, 9th ed., 2019.",
  alex:"C. K. Alexander, M. N. O. Sadiku, <i>Fundamentals of Electric Circuits</i>, McGraw-Hill.",
@@ -6196,6 +6487,8 @@ const REFS={
 };
 /* ---- Literature summaries: s = summary, k = key content (|-separated), b = best for ---- */
 const LIT_INFO={
+imo1580:{s:"The IMO guidelines that define DP equipment classes 1–3 and the single-failure criterion a DP vessel's power, thruster and control systems must meet.",k:"DP equipment classes 1, 2 and 3|Worst-case failure and redundancy groups|FMEA and proving trials|Fire and flood separation for class 3|Operational requirements",b:"Any DP power system design or worst-case failure analysis."},
+imcam103:{s:"Industry guidance from IMCA on designing and operating DP vessels, including the protection and ride-through needed for closed bus-tie operation.",k:"Redundancy concept and worst-case failure design intent|Power plant configuration and bus-tie operation|Protection and fault ride-through|Testing and trials|Operational guidance",b:"Closed-bus DP power plants and their protection philosophy."},
  alex:{s:"A widely used university textbook on circuit analysis, built around many worked examples, practice problems and computer-aided exercises.",k:"Ohm's and Kirchhoff's laws, nodal and mesh analysis|Thévenin and Norton equivalents|First- and second-order transients|Sinusoidal steady state, phasors and AC power|Three-phase circuits, magnetically coupled circuits, frequency response",b:"Learning or revising circuit theory from the ground up."},
  hughes:{s:"A long-running introductory textbook covering both electrical and electronic engineering at a practical, accessible level.",k:"DC and AC circuit fundamentals|Magnetism, inductance and capacitance|Transformers, DC and AC machines|Power systems and safety|Analogue and digital electronics",b:"A broad first introduction, including for engineers from other disciplines."},
  horowitz:{s:"The classic practical reference on analogue and digital electronic circuit design, written from the designer's point of view with many real circuits and rules of thumb.",k:"Passive components, voltage dividers and Thévenin equivalents|Transistors, op-amps and power supplies|Precision, noise and filters|Digital logic and microcontrollers|Practical tables and component markings",b:"Practical electronics, instrumentation and control circuits."},
@@ -6310,6 +6603,11 @@ const LIT={
  "sc-estimate":[["schlabbach","Practical short-circuit current calculation"],["grainger","Symmetrical faults and the per-unit method"]],
  "iec-60909":[["schlabbach","Detailed treatment of the IEC 60909 method with examples"],["das_psa","Short-circuit calculations to IEC and ANSI methods"]],
  "sc-unbalanced":[["fortescue","The original paper on symmetrical components"],["blackburn_sym","Symmetrical components for fault analysis"],["grainger","Unsymmetrical faults and sequence networks"]],
+ "marine-ela":[["patel","Load analysis and generator sizing for ships"],["das_psa","Load flow and system planning"]],
+ "shore-connection":[["patel","Shore power and shipboard distribution"],["schlabbach","Short-circuit current calculation"]],
+ "marine-cable-rating":[["patel","Shipboard cables and their rating"],["anders","Thermal rating of cables"]],
+ "dp-wcf":[["imo1580","DP equipment classes and the single-failure criterion"],["imcam103","Design and operation of DP vessels, closed bus-tie operation"],["patel","Shipboard power systems for DP and electric propulsion"]],
+ "it-insulation":[["patel","Insulated systems and earth-fault detection on ships"],["seig","Earthing systems and protection against electric shock"]],
  "iec-61363":[["patel","Shipboard power systems and their fault currents"],["schlabbach","Time-dependent short-circuit currents from generators"]],
  "per-unit":[["grainger","Per-unit system and base changes"],["yuen","The MVA method for quick short-circuit calculation"],["glover","Per-unit models of transformers and lines"]],
  "busbar-forces":[["cda","Busbar design, ratings and short-circuit forces"],["schlabbach","Mechanical and thermal effects of short-circuit currents"]],
@@ -6384,6 +6682,11 @@ const LIT={
 };
 /* ---- Related sections: listed one way, made symmetric automatically ---- */
 const REL_SRC={
+ "marine-ela":["generator-step-load","genset-motor-start","dp-wcf","generator-droop"],
+ "shore-connection":["iec-61363","ngr-sizing","cable-charging","transformer-2w"],
+ "marine-cable-rating":["cable-ampacity","cable-selection","cable-adiabatic","vd-short-cable"],
+ "dp-wcf":["generator-step-load","transient-stability","ufls","marine-ela"],
+ "it-insulation":["grounding-methods","earth-fault-protection","loop-impedance","cable-charging"],
  "ohms-law":["resistors","voltage-divider","conductor-resistance","ac-power"],
  "resistors":["voltage-divider","capacitors","inductors"],
  "conversions":["reactance","ohms-law","per-unit","three-phase","arc-flash-ieee1584","motor-accel","power-factor","cable-selection","battery","harmonic-filter"],
@@ -6482,7 +6785,7 @@ const SEC_REMOVED={"voltage-drop":"vd-short-cable"};   // merged pages → their
 const SEC_G={"three-phase":"AC Circuits","transformer":"Transformers","lf-tap":"Transformers","cable-size":"Voltage Drop","loop-impedance":"Protection",
   "energy-cost":"Energy & Renewables","battery":"Energy & Renewables","vfd-savings":"Energy & Renewables","pv-string":"Energy & Renewables","ev-charging":"Energy & Renewables"};
 const CAT_ORDER=["Fundamentals","Capacitors & Inductors","AC Circuits","Cables","Voltage Drop","Load Flow","Short Circuit","Arc Flash","Protection","Motor Starting",
-  "Harmonics & Power Quality","Grounding & Earthing","Transformers","Generators","Drives","Energy & Renewables","Reference"];
+  "Harmonics & Power Quality","Grounding & Earthing","Transformers","Generators","Drives","Marine & Offshore","Energy & Renewables","Reference"];
 const SEC_ORDER=["cable-selection","cable-ampacity","cable-adiabatic","cable-charging",
   "vd-short-cable","cable-size","vd-umbilical","vd-transformer",
   "sc-estimate","iec-60909","sc-unbalanced","iec-61363","per-unit","busbar-forces","dc-short-circuit","breaker-rating",
@@ -6581,6 +6884,11 @@ const STDS={
 "vd-transformer":[["IEC 60076-8","Power transformers – Application guide","Voltage regulation formula"],["IEC 60076-1","Power transformers – General","u_k, losses, tappings and tolerances"],["IEC 60038","IEC standard voltages","Voltage ranges at the supply terminals"],["IEEE C57.12.00","IEEE Standard for General Requirements for Liquid-Immersed Distribution, Power, and Regulating Transformers","Regulation and impedance in North American practice"]],
 "sc-estimate":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The international calculation method"],["IEC 60865-1","Short-circuit currents – Calculation of effects – Definitions and calculation methods","Mechanical and thermal effects of short-circuit currents"],["IEC 60947-2","Low-voltage switchgear and controlgear – Circuit-breakers","Breaking capacities Icu, Ics and short-time withstand Icw"],["IEC 62271-100","High-voltage switchgear and controlgear – Alternating-current circuit-breakers","MV/HV breaker ratings, including the DC component"],["IEEE 551","IEEE Recommended Practice for Calculating AC Short-Circuit Currents in Industrial and Commercial Power Systems","The ANSI/IEEE calculation approach"],["IEEE 3002.3","IEEE Recommended Practice for Conducting Short-Circuit Studies and Analysis of Industrial and Commercial Power Systems","How to carry out a short-circuit study"]],
 "iec-60909":[["IEC 60909-0","Short-circuit currents in three-phase a.c. systems – Calculation of currents","The method used in this section"],["IEC TR 60909-1","… Factors for the calculation of short-circuit currents according to IEC 60909-0","Background to c, κ and K<sub>T</sub>"],["IEC TR 60909-2","… Data of electrical equipment for short-circuit current calculations","Typical impedance data for equipment"],["IEC 60909-3","… Currents during two separate simultaneous line-to-earth short circuits and partial short-circuit currents flowing through earth","Earth-fault currents and current through earth"],["IEC TR 60909-4","… Examples for the calculation of short-circuit currents","Worked examples to check calculations"],["IEC 60865-1","Short-circuit currents – Calculation of effects","Forces on busbars and thermal effects"],["IEEE 551 / IEEE C37.010","IEEE Violet Book / Application guide for AC high-voltage circuit breakers rated on a symmetrical current basis","North American equivalent methods and breaker application"]],
+"marine-ela":[["IEC 60092-201","Electrical installations in ships – System design – General","Sources of power, load analysis and the number of generators"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Power supply design for offshore units"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","Voltage and frequency variations, definitions"]],
+"shore-connection":[["IEC/IEEE 80005-1","Utility connections in port – High voltage shore connection (HVSC) systems – General requirements","Voltages, isolation transformer, earthing, interlocks, plugs and cables"],["IEC 62613-2","Plugs, socket-outlets and ship couplers for high-voltage shore connection systems – Dimensional compatibility","Plug and socket types and ratings"],["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents","Short-circuit currents at the ship's switchboard"]],
+"marine-cable-rating":[["IEC 60092-352","Electrical installations in ships – Choice and installation of electrical cables","Current-carrying capacities at 45 °C and correction factors used here"],["IEC 60092-201","Electrical installations in ships – System design – General","Voltage drop and system design"],["IEC 60228","Conductors of insulated cables","Conductor resistance"]],
+"dp-wcf":[["IEC 60092-201","Electrical installations in ships – System design – General","Power supply redundancy and generator arrangement"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore power system design"],["ISO 8528-5","Reciprocating internal combustion engine driven AC generating sets – Part 5: Generating sets","Load acceptance of the engines (load steps)"]],
+"it-insulation":[["IEC 61557-8","Electrical safety in low voltage distribution systems up to 1 000 V a.c. and 1 500 V d.c. – Equipment for testing, measuring or monitoring of protective measures – Part 8: Insulation monitoring devices for IT systems","Insulation monitoring devices"],["IEC 60364-4-41","Low-voltage electrical installations – Protection against electric shock","IT system: 411.6, touch voltage and second-fault disconnection"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Earth-fault indication and protection on ships"]],
 "iec-61363":[["IEC 61363-1","Electrical installations of ships and mobile and fixed offshore units – Procedures for calculating short-circuit currents in three-phase a.c.","The method used in this section"],["IEC 60092-101","Electrical installations in ships – Definitions and general requirements","General requirements for ship installations"],["IEC 60092-202","Electrical installations in ships – System design – Protection","Use of short-circuit calculations for protection and selectivity"],["IEC 61892-2","Mobile and fixed offshore units – Electrical installations – System design","Offshore system design requirements"],["IEC 60034-4-1","Rotating electrical machines – Methods for determining electrically excited synchronous machine quantities from tests","How X″<sub>d</sub>, X′<sub>d</sub>, T″<sub>d</sub>, T′<sub>d</sub> are measured"],["IEEE 45.1","IEEE Recommended Practice for Electrical Installations on Shipboard – Design","Shipboard design practice, including fault calculations"]],
 "arc-flash-ieee1584":[["IEEE 1584","IEEE Guide for Performing Arc-Flash Hazard Calculations (2018)","The model used in this section"],["IEEE 1584.1","IEEE Guide for the Specification of Scope and Deliverables for an Arc-Flash Hazard Calculation Study","What an arc flash study should contain"],["IEEE C37.20.7","IEEE Guide for Testing Switchgear Rated Up to 52 kV for Internal Arcing Faults","Arc-resistant switchgear testing"],["IEC 62271-200","High-voltage switchgear and controlgear – AC metal-enclosed switchgear > 1 kV ≤ 52 kV","Internal arc classification (IAC) of MV switchgear"],["IEC TR 61641","Enclosed low-voltage switchgear and controlgear assemblies – Guide for testing under conditions of arcing due to internal fault","Internal arc testing of LV assemblies"],["IEC 61482-1-1 / 61482-2","Live working – Protective clothing against the thermal hazards of an electric arc","Arc rating (ATPV/ELIM) test methods and clothing requirements"],["NFPA 70E (related)","Standard for Electrical Safety in the Workplace","Risk assessment, arc flash boundary and PPE selection"]],
 "arc-flash-lee":[["IEEE 1584","IEEE Guide for Performing Arc-Flash Hazard Calculations","Preferred model within its range; Lee is used outside it"],["NFPA 70E Annex D (related)","Incident energy and arc flash boundary calculation methods","Presents the Lee method (D.2)"],["IEC 61482-1-1 / 61482-2","Live working – Protective clothing against the thermal hazards of an electric arc","Arc rating of protective clothing"],["IEC 62271-200","High-voltage switchgear and controlgear – AC metal-enclosed switchgear > 1 kV ≤ 52 kV","Internal arc classification for MV equipment"]],
@@ -7422,6 +7730,10 @@ const STD_INFO=[
  "A class 1 meter has about ±1 % error at normal load."],
 
 /* ---------- Ships & offshore ---------- */
+["IEC 60092-352","IEC","Electrical installations in ships – Part 352: Choice and installation of electrical cables","O","Selection and installation of power, control and instrumentation cables on ships and offshore units, including the current-carrying capacities at 45 °C ambient and their correction factors.","Current-carrying capacities for 60, 70, 85, 90 and 95 °C conductors at 45 °C ambient|Multicore factors (0.85 two-core, 0.70 three/four-core)|Bunching factor 0.85 for more than six loaded cables|Short-time and intermittent duty corrections|Installation and segregation rules","The marine counterpart of IEC 60364-5-52; class rules refer to it for cable sizing."],
+["IEC/IEEE 80005-1","IEC","Utility connections in port – Part 1: High voltage shore connection (HVSC) systems – General requirements","O","Design, installation and testing of high-voltage shore connection systems for ships at berth: shore and ship equipment, interfaces and safety.","6.6 kV and 11 kV nominal voltages|Isolation transformer and neutral earthing|Equipotential bonding and safety circuits|Plugs, sockets and cable management|Interlocking and transfer of load|Ship-type specific annexes (cruise, container, ro-ro, tanker)","Required by many ports and by class shore-power notations."],
+["IEC 62613-2","IEC","Plugs, socket-outlets and ship couplers for high-voltage shore connection (HVSC) systems – Part 2: Dimensional compatibility and interchangeability requirements","O","Dimensions and ratings of the plugs and sockets used for HVSC, so ships and ports from different suppliers fit together.","Standard plug and socket types|Rated currents and voltages|Pilot and earthing contacts|Interchangeability","Used together with IEC/IEEE 80005-1."],
+["IEC 60092-201","IEC","Electrical installations in ships – Part 201: System design – General","O","General system design of ship electrical installations: sources of power, distribution, system earthing and the calculations that support them.","System study and calculations|Sources of electrical power and their arrangement|Distribution systems|System earthing|Starting from dead ship condition","The base system-design part of the IEC 60092 series."],
 ["IEC 60092-101","IEC","Electrical installations in ships – Part 101: Definitions and general requirements","O",
  "General requirements and definitions for electrical installations in ships.",
  "Design environmental conditions (ambient 45 °C, inclination)|Voltage and frequency variations|General safety requirements",
@@ -8396,6 +8708,57 @@ FIGS["cable-charging"]={
     return XYPLOT({x:[0,lm],y:[0,p.k*lm*1.1],xl:"cable length (km)",yl:"earth-fault current, isolated (A)",curves:[[l=>p.k*l,"a thick2"]],hl:[[10,"≈ 10 A self-extinguishing limit"]],pts:[[p.L,p.k*p.L,fmt(p.k*p.L,"A")]]},
       "Capacitive earth-fault current against cable length. Above about 10 A arcing earth faults no longer extinguish by themselves.");}
 };
+/* ---- Marine & Offshore diagrams ---- */
+const GEN_C=(x,y,l)=>`<circle class="w" cx="${x}" cy="${y}" r="16"/>`+T(x,y+5,l||"G","ts");
+const LOADBOX=(x,y,l)=>`<rect class="w bg" x="${x-34}" y="${y}" width="68" height="26" rx="4"/>`+T(x,y+17,l,"ts");
+FIGS["marine-ela"]={
+  fig:FIG(520,230,P("M40 110H330","thick2")+[70,130,190,250].map(x=>P(`M${x} 62V110`)+GEN_C(x,46)).join("")+T(345,114,"main switchboard","ts","start")+
+    [60,120,180,240,300].map((x,i)=>P(`M${x} 110V150`)+LOADBOX(x,150,["prop.","thr.","pumps","HVAC","hotel"][i])).join("")+
+    P("M380 170H500","thick2")+P("M440 120V170")+GEN_C(440,104,"EG")+T(440,200,"emergency switchboard","ts")+P("M300 110H380V170","dash")+T(400,140,"interconnector","ts m","start"),
+    "Main generators feed the main switchboard; the emergency generator feeds the emergency switchboard, which is normally supplied from the main switchboard through the interconnector."),
+  dfig(v,res){ const p=res.plot; if(!p) return "";
+    const cap=p.Ng*p.Pg, b=BARS(p.modes.map(m=>[m.l,m.P*1e3,"W",m.g===Math.max(...p.modes.map(x=>x.g))]).concat([["Emergency",p.Pem*1e3,"W",false],["Installed (N × P_G)",cap*1e3,"W",false]]),"Demand per operating mode against the installed generator capacity.");
+    const kw=x=>x>0?Math.round(x).toLocaleString(S.locale):"—";
+    const tb=`<div class="tblwrap"><table class="settab"><tr><th>kW</th><th>P</th>${["Sea","Man.","Harb.","DP"].map(h=>`<th>${h}</th>`).join("")}<th>Emerg.</th></tr>`+
+      p.names.map((n,i)=>`<tr><td>${esc(n)}</td><td>${kw(p.P[i])}</td>${p.modes.map(m=>`<td>${kw(m.row[i])}</td>`).join("")}<td>${kw(p.P[i]*p.ke[i]/100)}</td></tr>`).join("")+
+      `<tr class="sg"><td>× diversity → total</td><td></td>${p.modes.map(m=>`<td><b>${kw(m.P)}</b></td>`).join("")}<td><b>${kw(p.Pem)}</b></td></tr>`+
+      `<tr><td>Generators running</td><td></td>${p.modes.map(m=>`<td>${m.g} × ${m.ld.toFixed(0)} %</td>`).join("")}<td>${p.Pe>0?(p.Pem/p.Pe*100).toFixed(0)+" %":"—"}</td></tr></table></div>`;
+    return b+tb; }
+};
+FIGS["shore-connection"]={
+  fig:FIG(520,190,P("M30 90H110","thick2")+T(70,80,"shore grid","ts")+`<circle class="w" cx="140" cy="90" r="18"/><circle class="w" cx="162" cy="90" r="18"/>`+T(151,130,"isolation transformer","ts")+
+    P("M180 90H300","thick2")+(v=>v)(`<rect class="w bg" x="290" y="80" width="20" height="20" rx="3"/>`)+T(300,70,"plug & socket","ts")+P("M310 90 C 340 140, 370 140, 400 90","a thick2")+T(355,150,"ship cable (reel)","ts")+
+    P("M400 60V130","thick2")+T(410,64,"ship HV","ts","start")+T(410,78,"switchboard","ts","start")+P("M240 90V120")+`<rect class="w bg" x="230" y="120" width="20" height="16" rx="2"/>`+T(240,152,"NGR","ts"),
+    "HV shore connection to IEC/IEEE 80005-1: shore supply, isolation transformer with neutral earthing resistor, plug and socket, ship cable and the ship's HV switchboard."),
+  dfig(v,res){ const p=res.plot; if(!p) return ""; const zc=Math.hypot(p.R,p.X)-0; return BARS([["Shore network",p.Zs,"Ω",false],["Transformer",p.ZT,"Ω",true],["Total |Z|",Math.hypot(p.R,p.X),"Ω",false]],`Impedance between the shore network and the ship. The transformer usually dominates, and sets the ${fmt(p.Ik,"A")} short-circuit current at the ship's switchboard.`); }
+};
+FIGS["marine-cable-rating"]={
+  fig:FIG(520,170,[0,1,2,3,4,5,6,7].map(i=>`<circle class="w${i<7?"":" a"}" cx="${110+i*30}" cy="90" r="12"/>`).join("")+P("M90 106H350","thick2")+T(220,136,"more than six loaded cables bunched → × 0.85","ts")+T(220,40,"reference ambient 45 °C (IEC 60092-352)","ts ta")+
+    T(420,80,"I_z = I₀ · k_c · k_θ · k_b","tm","middle"),"Ship cables are rated for 45 °C ambient air; bunching more than six loaded cables without free air reduces the rating."),
+  dfig(v,res){ const p=res.plot; if(!p) return ""; const a=Math.max(0,p.sel-3), b=Math.min(MCR_A.length-1,p.sel+3), rows=[];
+    for(let i=a;i<=b;i++) rows.push([MCR_A[i]+" mm²",p.T[i]*p.k,"A",i===p.sel]);
+    return BARS(rows,`Corrected current-carrying capacity (${p.cores==="1"?"single core":p.cores==="2"?"2 core":"3/4 core"}, ${p.tc} °C, ambient ${p.amb} °C) around the selected size; the design current is ${fmt(p.I,"A")}.`); }
+};
+FIGS["dp-wcf"]={
+  fig:FIG(520,220,P("M40 90H235","thick2")+P("M285 90H480","thick2")+`<rect class="w bg" x="245" y="80" width="30" height="20" rx="3"/>`+T(260,70,"bus-tie","ts")+
+    [80,170,330,420].map(x=>P(`M${x} 56V90`)+GEN_C(x,40)).join("")+[110,200,360,450].map(x=>P(`M${x} 90V130`)+`<circle class="w" cx="${x}" cy="146" r="16"/>`+T(x,151,"T","ts")).join("")+
+    T(140,200,"section 1","ts m")+T(380,200,"section 2","ts m")+P("M300 30L470 175","a dash")+T(470,190,"worst-case failure","ts ta","end"),
+    "Two-section DP power plant. The worst-case failure removes one section with its generators and thrusters; the other must hold position alone."),
+  dfig(v,res){ const p=res.plot; if(!p) return "";
+    return `<div class="tblwrap"><table class="settab"><tr><th>Failure</th><th>Thrust from remaining</th><th>Generator loading</th><th>${p.mode==="closed"?"Load step":"Load increase"}</th>${p.mode==="closed"?"<th>Voltage dip</th>":""}<th></th></tr>`+
+      p.cases.map(c=>`<tr><td>${c.c}</td><td>${isFinite(c.tp)?c.tp.toFixed(0)+" %":"—"}${c.tp>100?" ✗":""}</td><td>${isFinite(c.ld)?c.ld.toFixed(0)+" %":"—"}${c.ld>p.lm?" ✗":""}</td><td>${isFinite(c.step)?c.step.toFixed(0)+" %":"—"}${p.mode==="closed"&&c.step>p.st?" ✗":""}</td>${p.mode==="closed"?`<td>${isFinite(c.dip)?c.dip.toFixed(1)+" %":"—"}${c.dip>p.dl?" ✗":""}</td>`:""}<td>${c.ok?"✓":"✗"}</td></tr>`).join("")+
+      `</table></div><p class="small">Limits: thrust ≤ 100 % of the remaining thrusters, generator loading ≤ ${p.lm} %${p.mode==="closed"?`, load step ≤ ${p.st} %, dip ≤ ${p.dl} %`:""}.</p>`; }
+};
+FIGS["it-insulation"]={
+  fig:FIG(520,220,[50,80,110].map((y,i)=>P(`M40 ${y}H400`,"thick2")+T(30,y+4,["L1","L2","L3"][i],"ts","end")).join("")+
+    [160,200,240].map((x,i)=>P(`M${x} ${[50,80,110][i]}V150`)+P(`M${x-8} 150H${x+8}M${x-8} 156H${x+8}`)+P(`M${x} 156V185`)).join("")+T(200,140,"C_e","ts m")+
+    P("M60 185H460","m")+T(470,189,"hull","ts m","start")+P("M330 50V120","a")+`<rect class="w bg" x="322" y="120" width="16" height="26" rx="2"/>`+T(346,136,"R_F","ts a","start")+P("M330 146V185","a")+
+    `<rect class="w bg" x="410" y="62" width="46" height="30" rx="4"/>`+T(433,82,"IMD","ts")+P("M433 92V185","dash"),
+    "Insulated (IT) system: a first earth fault closes the circuit only through the leakage capacitance of the healthy phases; the IMD measures the insulation resistance to the hull."),
+  dfig(v,res){ const p=res.plot; if(!p) return ""; const xm=Math.max(3*p.Ral,10);
+    return XYPLOT({x:[0,xm],y:[0,p.Id(0)*1.1],xl:"fault resistance R_F (Ω)",yl:"first-fault current (A)",curves:[[r=>p.Id(r),"a thick2"]],vl:[[p.Ral,"IMD alarm"]],pts:[[p.Rf,p.I,fmt(p.I,"A")]]},
+      "First-fault current against the fault resistance. Below the alarm setting the IMD signals the fault while the system stays in service."); }
+};
 FIGS["transformer-inrush"]={
   fig:FIG(520,190,(()=>{let d=""; for(let i=0;i<=400;i++){const t=i/400*0.12, ph=2*Math.PI*50*t, fl=1-Math.cos(ph)+0.7, sat=Math.max(0,fl-1.2)*Math.exp(-t/0.08); d+=(i?"L":"M")+(60+i*1.0).toFixed(1)+" "+(160-sat*60).toFixed(1);} return P(d,"a thick2");})()+P("M60 160H470","m")+T(470,176,"time","ts m","end")+T(260,40,"unidirectional current pulses, decaying over cycles to seconds","ts ta"),
     "Inrush current: when the core saturates in every half-cycle of one polarity, the current rises in large, one-sided pulses that decay as the flux offset dies away."),
@@ -9131,7 +9494,7 @@ const SVG_BOLT=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14
 const SVG_GND=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9M4 12h16M7 16.5h10M10 21h4"/></svg>`;
 const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3.5-4 5-3"/></svg>`;
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
-const ICON={"Base":"Ω","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
+const ICON={"Marine & Offshore":"⚓","Base":"Ω","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
   "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
   "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶","Class Rules":"⚓","About":"i"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
@@ -9326,7 +9689,7 @@ function inputHTML(i){
   const lab=`<label for="in-${i.k}">${i.label}${i.hint?`<small>${i.hint}</small>`:""}</label>`;
   if(i.type==="select")
     return `<div class="row" data-row="${i.k}">${lab}<div class="inp"><select id="in-${i.k}" name="${i.k}">${i.options.map(([v,l])=>`<option value="${v}"${v===d?" selected":""}>${l}</option>`).join("")}</select></div></div>`;
-  return `<div class="row" data-row="${i.k}">${lab}<div class="inp"><input id="in-${i.k}" name="${i.k}" value="${esc(d)}" inputmode="${i.type==="list"?"text":"decimal"}" autocomplete="off" spellcheck="false"${i.opt?' placeholder="—"':""}>${unit?`<span class="u">${esc(unit)}</span>`:""}</div></div>`;
+  return `<div class="row" data-row="${i.k}">${lab}<div class="inp"><input id="in-${i.k}" name="${i.k}" value="${esc(d)}" inputmode="${i.type==="list"||i.type==="text"?"text":"decimal"}" autocomplete="off" spellcheck="false"${i.opt?' placeholder="—"':""}>${unit?`<span class="u">${esc(unit)}</span>`:""}</div></div>`;
 }
 
 /* Show only the inputs that the current selections use (input.show receives the raw form values) */
@@ -9363,8 +9726,9 @@ function readInputs(sec, form){
   applyShow(sec, form);
   for(const i of sec.calc.inputs){
     const raw=form.elements[i.k].value.trim(), name=inputName(sec,i);
-    if(i.show&&form.querySelector(`[data-row="${i.k}"]`)?.hidden){ v[i.k]=i.type==="select"?raw:(raw===""?null:(i.type==="list"?null:parseNum(raw,i.p!==false))); continue; }
+    if(i.show&&form.querySelector(`[data-row="${i.k}"]`)?.hidden){ v[i.k]=i.type==="select"||i.type==="text"?raw:(raw===""?null:(i.type==="list"?null:parseNum(raw,i.p!==false))); continue; }
     if(i.type==="select"){ v[i.k]=raw; continue; }
+    if(i.type==="text"){ v[i.k]=raw; continue; }
     if(i.type==="list"){
       const arr=raw.split(/[\s,;]+/).filter(Boolean).map(p=>parseNum(p,true));
       if(!arr.length) fail(`Enter at least one value in “${name}”.`);
@@ -9383,7 +9747,7 @@ function readInputs(sec, form){
 function exState(sec, form, res){
   const note=$("#exnote"), live=$("#exlive"); if(!note||!live) return;
   const same=(i,raw)=>{ const d=String(typeof i.def==="function"?i.def():(i.def??"")).trim();
-    if(i.type==="select"||i.type==="list") return raw===d;
+    if(i.type==="select"||i.type==="list"||i.type==="text") return raw===d;
     if(raw===""||d==="") return raw===d;
     const a=parseNum(raw,i.p!==false), b=parseNum(d,i.p!==false); return a!=null&&b!=null&&Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(b)); };
   const ch=sec.calc.inputs.filter(i=>{ const row=form.querySelector(`[data-row="${i.k}"]`); return !(row&&row.hidden)&&!same(i,form.elements[i.k].value.trim()); });
@@ -9392,7 +9756,7 @@ function exState(sec, form, res){
   setNote("exnote",`This example uses the default inputs. You have changed ${ch.length} value${ch.length>1?"s":""}, so the calculator shows your own case — compared with the example below. <button type="button" class="btn" id="exload">Load the example inputs</button>`);
   if(!note.dataset.bound){ note.dataset.bound=1; note.addEventListener("click",e=>{ if(e.target.id==="exload") $("#resetCalc").click(); }); }
   let exr=null; try{ const d={}; for(const i of sec.calc.inputs){ const x=String(typeof i.def==="function"?i.def():(i.def??"")).trim();
-      d[i.k]=i.type==="select"?x:i.type==="list"?x.split(/[\s,;]+/).filter(Boolean).map(q=>parseNum(q,true)):(x===""?null:parseNum(x,i.p!==false)); }
+      d[i.k]=i.type==="select"||i.type==="text"?x:i.type==="list"?x.split(/[\s,;]+/).filter(Boolean).map(q=>parseNum(q,true)):(x===""?null:parseNum(x,i.p!==false)); }
     exr=sec.calc.compute(d); }catch(e){ exr=null; }
   const dv=i=>{ const d=typeof i.def==="function"?i.def():(i.def??""); if(i.type==="select") return (i.options.find(o=>o[0]===String(d))||[,d])[1]; return d===""?"—":esc(String(d))+(i.unit?" "+esc(typeof i.unit==="function"?i.unit():i.unit):""); };
   const cv=i=>{ const r=form.elements[i.k].value.trim(); if(i.type==="select") return (i.options.find(o=>o[0]===r)||[,r])[1]; return r===""?"—":esc(r)+(i.unit?" "+esc(typeof i.unit==="function"?i.unit():i.unit):""); };
@@ -9618,6 +9982,11 @@ const CL_HARM=[[D8,"Sec.2: harmonic distortion limits"],[A8,"4-8-2 harmonic dist
 const CL_GEN=[["IACS UR E5","Transient voltage ±20 % / 1.5 s, frequency ±10 % / 5 s"],[D8,"Sec.2: generator capacity, transient voltage and frequency"],[A8,"4-8-2 power sources; 4-8-3 generators"],[DO,"Offshore units"]];
 const CL_DRV=[[D8,"Semiconductor converters and harmonics"],[A8,"4-8-3 semiconductor converters; 4-8-5 electric propulsion"],["ABS 150","Drive harmonics"]];
 const CLASS_MAP={
+  "marine-ela":[[D8,"Sec.2: capacity of main and emergency power, one generator in reserve"],[A8,"4-8-2 sources of power"],[DO,"Offshore units"],[AO,"Offshore units"]],
+  "shore-connection":[[D8,"HV systems and shore connection"],[A8,"4-8-5 high voltage systems"],["IACS UR E11","HV systems above 1 kV"]],
+  "marine-cable-rating":[[D8,"Cables: current rating at 45 °C, voltage drop"],[A8,"4-8-3 cables"],[DO,"Offshore units"]],
+  "dp-wcf":[[D63,"DP notations: redundancy and worst-case failure"],["ABS 191","DP power systems"],[D8,"Power supply redundancy"]],
+  "it-insulation":[[D8,"Earth-fault detection on insulated systems"],[A8,"4-8-2 earth detection"],[DO,"Offshore units"]],
   "generator-decrement":[["IACS UR E13","Generator short-circuit test"]],
   "voltage-drop":CL_CAB,"cable-size":CL_CAB,"cable-ampacity":CL_CAB,"cable-selection":CL_CAB,"vd-short-cable":CL_CAB,
   "cable-adiabatic":[[D8,"Cables must withstand the short-circuit until protection clears"],[A8,"4-8-3 cable short-circuit rating"]],
@@ -9700,7 +10069,7 @@ const STD_ED={
 "IEC 60269-2":"2013 + A1:2016, A2:2024","UL 1561":"5th edition (2011)","IEC 60896-21":"2004","IEEE C37.012":"2014","IEC 61000-4-34":"2005 + A1:2009",
 "IEC 61000-4-11":"2020","SEMI F47":"F47-0706","IEC 61000-2-8":"2002","IEEE 1346":"1998","IEC 60076-16":"2018","IEC 60034-25":"2014","IEEE 3002.2":"2018",
 "IEEE 399":"1997 (Brown Book)","ISO 50001":"2018","EU 2019/1781":"2019, amended by (EU) 2021/341","IEC 62052-11":"2020","IEC 62053-21":"2020",
-"IEC 60092-101":"2018","IEC 60092-202":"2016","IEC 61892-2":"2019","IEEE 45.1":"2017","IEEE 605":"2008"
+"IEC 60092-101":"2018","IEC 60092-352":"2025 (ed. 4.0; tables here from ed. 3, 2005)","IEC/IEEE 80005-1":"2019 + A1:2022","IEC 62613-2":"2016","IEC 60092-201":"2019","IEC 60092-202":"2016","IEC 61892-2":"2019","IEEE 45.1":"2017","IEEE 605":"2008"
 };
 const CLS_ED={
 "IACS UR E5":"Rev.1 Sep 2005","IACS UR E11":"Rev.4 Feb 2021","IACS UR E13":"Latest revision – see IACS list","IACS UR E21":"Corr.1 Jun 2022","IACS UR E24":"Rev.1 Dec 2018",
@@ -9754,9 +10123,9 @@ function renderStandards(focus){
    LITERATURE LIBRARY PAGE  (#literature, #lit-<key>)
    ===================================================================== */
 const LIT_TOPICS={F:"Fundamentals & units",Y:"Power system analysis",D:"Dynamics & stability",S:"Short circuit & switching",P:"Protection",A:"Arc flash & internal arcs",C:"Cables & installations",Q:"Power quality & harmonics",G:"Grounding & earthing",T:"Transformers",M:"Machines & generator sets",L:"Power electronics & drives",R:"Energy, storage & renewables"};
-const LIT_TOPIC_OF={F:"alex hughes horowitz steinmetz nist811 sibrochure",Y:"grainger glover saadat vancutsem milano das_psa yuen fortescue blackburn_sym",D:"kundur anderson machowski demello larsen exc1981 turb1973 hydro1992 rowen ufls",S:"schlabbach greenwood garzon cda",P:"blackburn horowitzph npag ziegler_diff siprotec reimert mason zocholl berdy",A:"das_arc lee dnf doan ammerman cigre602 zhang",C:"anders neher moore ietosg ietgn6 seig abbqt1",Q:"arrillaga dugan bollen kusko pillay das_harm",G:"willheim dunki tagg dawalibi",T:"heathcote kulkarni harlow swift",M:"fitzgerald chapman boldea_im krause walker boldea_sg cummins kohler patel",L:"mohan erickson holmes wu bose persson europump",R:"masters luque linden ieaev"};
+const LIT_TOPIC_OF={F:"alex hughes horowitz steinmetz nist811 sibrochure",Y:"grainger glover saadat vancutsem milano das_psa yuen fortescue blackburn_sym",D:"imo1580 imcam103 kundur anderson machowski demello larsen exc1981 turb1973 hydro1992 rowen ufls",S:"schlabbach greenwood garzon cda",P:"blackburn horowitzph npag ziegler_diff siprotec reimert mason zocholl berdy",A:"das_arc lee dnf doan ammerman cigre602 zhang",C:"anders neher moore ietosg ietgn6 seig abbqt1",Q:"arrillaga dugan bollen kusko pillay das_harm",G:"willheim dunki tagg dawalibi",T:"heathcote kulkarni harlow swift",M:"fitzgerald chapman boldea_im krause walker boldea_sg cummins kohler patel",L:"mohan erickson holmes wu bose persson europump",R:"masters luque linden ieaev"};
 const LIT_PAPERS=new Set("steinmetz fortescue yuen lee dnf doan ammerman zhang neher pillay dunki dawalibi swift demello larsen exc1981 turb1973 hydro1992 rowen berdy ufls persson".split(" "));
-const LIT_GUIDES=new Set("npag siprotec ietosg ietgn6 seig abbqt1 cda cigre602 cummins kohler ieaev nist811 sibrochure".split(" "));
+const LIT_GUIDES=new Set("imo1580 imcam103 npag siprotec ietosg ietgn6 seig abbqt1 cda cigre602 cummins kohler ieaev nist811 sibrochure".split(" "));
 const litType=k=>LIT_PAPERS.has(k)?"Paper":LIT_GUIDES.has(k)?"Guide":"Book";
 const litTopic=k=>Object.keys(LIT_TOPIC_OF).find(t=>LIT_TOPIC_OF[t].split(" ").includes(k))||"F";
 const LIT_USED={}; for(const [id,arr] of Object.entries(LIT)) for(const [k,n] of arr) (LIT_USED[k]=LIT_USED[k]||[]).push([id,n]);
