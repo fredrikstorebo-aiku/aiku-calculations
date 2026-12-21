@@ -124,6 +124,27 @@ nav .items .subh:first-child{margin-top:2px}
 .wsbox:hover{border-color:var(--accent);text-decoration:none}
 .wsbox b{display:block;font-size:1.6rem;line-height:1.1;margin-bottom:4px}.wsbox span{font-size:.85rem;color:var(--muted)}
 .wsnotes{display:grid;gap:10px}
+.skip{position:absolute;left:12px;top:-60px;z-index:1000;padding:10px 16px;background:var(--accent);color:#fff;border:0;border-radius:0 0 8px 8px;font:600 .9rem var(--sans);cursor:pointer}
+.skip:focus{top:0;outline:3px solid var(--text)}
+main:focus{outline:none}
+.wnlink{display:inline-block;margin:14px 0 0;font-size:.85rem;color:var(--muted)}.wnlink b{display:inline-block;margin-right:6px;padding:2px 7px;border-radius:99px;background:var(--soft);color:var(--accent);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
+.wnlink.unseen b{background:var(--accent);color:#fff}
+.wnitem{border-left:3px solid var(--line);padding:2px 0 2px 18px;margin:24px 0}.wnitem:first-of-type{border-color:var(--accent)}
+.wnitem time{font-size:.8rem;color:var(--muted);font-weight:600}.wnitem h2{margin:2px 0 8px;font-size:1.15rem}.wnitem li{margin:4px 0}
+.gletters{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}.gletters a{min-width:30px;text-align:center;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:.85rem}
+.gltab{width:100%;border-collapse:collapse;font-size:.9rem}.gltab th,.gltab td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
+.gltab thead th{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.gltab .glh th{background:var(--soft);font-size:1rem;padding:6px 10px;scroll-margin-top:80px}
+.gltab .sym{font-family:var(--math);font-size:1.05rem;white-space:nowrap}.gltab .unit{white-space:nowrap;color:var(--muted)}.gltab .glp{font-size:.84rem}
+@media (max-width:700px){.gltab thead{display:none}.gltab tr:not(.glh){display:grid;grid-template-columns:auto 1fr;border-bottom:1px solid var(--line)}.gltab td{border:0;padding:4px 8px}.gltab .glp,.gltab .unit{grid-column:2}.gltab .sym{white-space:normal}}
+.fschips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 6px;align-items:center}.fschips a{padding:5px 11px;border:1px solid var(--line);border-radius:99px;font-size:.85rem;color:var(--text)}
+.fschips a.on{background:var(--accent);border-color:var(--accent);color:#fff}.fschips .btn{margin-left:auto}
+.fsheet h2{display:flex;align-items:center;gap:10px;margin-top:34px}.fsheet h2 .ico{width:30px;height:30px}
+.fsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.fscard{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel);break-inside:avoid;min-width:0}
+.fscard>a{display:block;margin-bottom:6px}.fsf{font-family:var(--math);font-size:.98rem;padding:4px 0;border-top:1px dashed var(--line);overflow-x:auto}
+.fsf small{display:block;font-family:var(--sans);font-size:.75rem;color:var(--muted)}
+@media print{.fsgrid{grid-template-columns:1fr 1fr;gap:6px}.fscard{padding:6px 8px;border-radius:0}.fsheet h2{margin-top:14px}.fsf{font-size:.85rem;padding:2px 0}}
 .wsnote{display:block;padding:12px 16px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--panel);color:var(--text)}
 .wsnote:hover{text-decoration:none;border-color:var(--accent)}
 .wsnote small{display:block;color:var(--muted);font-size:.78rem;margin:1px 0 6px}.wsnote span{display:block;white-space:pre-line;font-size:.9rem;color:var(--muted)}
@@ -410,6 +431,14 @@ th{color:var(--text)}
 .cout{min-width:0}
 .out-h,.live-h{font:700 .72rem/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:16px 0 10px}
 .cout .out-h:first-child{margin-top:4px}
+.out-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.oacts{display:flex;gap:4px;letter-spacing:0;text-transform:none}
+.oacts button{font:600 .72rem/1 var(--sans);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.oacts button:hover{border-color:var(--accent);color:var(--accent)}
+.ca{display:block;font-size:.74rem;font-weight:500;color:var(--accent);margin-top:2px;white-space:normal}.ca.same{color:var(--muted)}
+.res .v .ca{text-align:right}
+.canote{font-size:.78rem;color:var(--muted);margin:0 0 8px;padding:6px 10px;border-left:3px solid var(--accent);background:var(--soft)}
+@media print{.oacts,.canote,.ca{display:none!important}}
 .out{margin:0;border:0;padding:0}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-bottom:10px}
 .kpi{border:1px solid var(--edge);border-left:4px solid var(--accent);padding:9px 12px;display:flex;flex-direction:column;gap:2px;background:var(--panel);min-width:0}
@@ -720,6 +749,7 @@ nav a.isfav::after{content:" ★";color:var(--accent);font-size:.8em}
 </style>
 </head>
 <body>
+<button type="button" class="skip" onclick="const m=document.getElementById('main');m.focus();m.scrollIntoView();">Skip to content</button>
 <header>
   <button class="btn menu-btn" id="menuBtn" aria-label="Show sections">☰</button>
   <a class="brand" href="#home">
@@ -737,7 +767,7 @@ nav a.isfav::after{content:" ★";color:var(--accent);font-size:.8em}
 
 <div class="layout">
   <nav id="nav"></nav>
-  <main id="main"></main>
+  <main id="main" tabindex="-1"></main>
 </div>
 
 <div class="overlay" id="overlay"></div>
@@ -4390,6 +4420,121 @@ const SECTIONS = [
 },
 /* ---------------- ENERGY (extended) ---------------- */
 {
+  id:"neutral-harmonics", g:"Cables", t:"Neutral Sizing with Harmonics",
+  kw:"neutral conductor third harmonic triplen harmonics 4-core 5-core cable sizing reduction factor annex e iec 60364-5-52 led lighting it loads computers switch mode power supplies overloaded neutral",
+  intro:"Size a four- or five-core cable when third-harmonic currents add up in the neutral, using the reduction factors of IEC 60364-5-52 Annex E.",
+  f:[
+    ["I<sub>N</sub> = 3 · h<sub>3</sub> · I<sub>B</sub>","Neutral current: the third harmonics of the three phases are in phase and add up (balanced load)"],
+    ["I<sub>sel</sub> = I<sub>B</sub> / k<sub>h</sub> &nbsp;(h<sub>3</sub> ≤ 33 %) &nbsp;&nbsp; I<sub>sel</sub> = I<sub>N</sub> / k<sub>h</sub> &nbsp;(h<sub>3</sub> > 33 %)","Current used to choose the cable, with the reduction factor k<sub>h</sub> from Annex E"],
+    ["I<sub>z</sub> = I<sub>0</sub> · k<sub>θ</sub> · k<sub>g</sub> ≥ I<sub>sel</sub>","The smallest size whose corrected capacity covers I<sub>sel</sub>"]
+  ],
+  vars:[["h<sub>3</sub>","Third-harmonic content of the phase current","%"],["I<sub>B</sub>","Design (phase) current","A"],["I<sub>N</sub>","Neutral current","A"],
+    ["k<sub>h</sub>","Reduction factor for harmonic currents (1.0 or 0.86)","—"],["I<sub>sel</sub>","Current used to select the cable","A"],
+    ["I<sub>0</sub>","Tabulated capacity for three loaded conductors","A"],["k<sub>θ</sub>","Ambient temperature correction factor","—"],["k<sub>g</sub>","Grouping factor","—"],["I<sub>z</sub>","Corrected current-carrying capacity","A"]],
+  calc:{
+    hint:"Copper four- or five-core cable, balanced three-phase load. Tabulated capacities are the typical IEC 60364-5-52 values used on the Cable Selection page.",
+    inputs:[
+      {k:"IB",label:"Design current per phase I<sub>B</sub>",unit:"A",def:39},
+      {k:"h3",label:"Third-harmonic content h<sub>3</sub>",unit:"% of phase current",p:false,def:40,hint:"Typical: 0–15 % motors and heaters, 15–33 % mixed loads, above 33 % IT equipment, LED lighting and other single-phase electronics"},
+      {k:"meth",label:"Installation (IEC 60364-5-52)",type:"select",options:[["CX","C — clipped direct, XLPE"],["CP","C — clipped direct, PVC"],["EX","E — free air / tray, XLPE"],["EP","E — free air / tray, PVC"]],def:"CP"},
+      {k:"amb",label:"Ambient temperature",unit:"°C",p:false,def:()=>RLV("amb",30)},
+      {k:"kg",label:"Grouping factor k<sub>g</sub>",p:false,def:1}
+    ],
+    compute(v){
+      if(!(v.IB>0)) fail("The design current must be greater than zero.");
+      if(!(v.h3>=0&&v.h3<=100)) fail("The third-harmonic content must be between 0 and 100 %.");
+      if(!(v.kg>0&&v.kg<=1)) fail("The grouping factor must be between 0 and 1.");
+      const SZ=[1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300];
+      const TAB={CP:[17.5,24,32,41,57,76,96,119,144,184,223,259,299,341,403,464],CX:[22,30,40,51,70,94,119,148,180,232,282,328,379,434,514,593],
+                 EP:[18.5,25,34,43,60,80,101,126,153,196,238,276,319,364,430,497],EX:[23,32,42,54,75,100,127,158,192,246,298,346,399,456,538,621]}[v.meth];
+      const tmax=v.meth[1]==="X"?90:70; if(!(v.amb<tmax-5)) fail("Ambient temperature too high for this insulation.");
+      const kt=Math.sqrt((tmax-v.amb)/(tmax-30)), kk=kt*v.kg;
+      const kh=v.h3<=15?1:v.h3<=45?0.86:1, onN=v.h3>33, IN=3*v.h3/100*v.IB, Isel=(onN?IN:v.IB)/kh;
+      const iS=TAB.findIndex(x=>x*kk>=Isel-1e-9), i0=TAB.findIndex(x=>x*kk>=v.IB-1e-9);
+      const band=v.h3<=15?"0–15 %":v.h3<=33?"15–33 %":v.h3<=45?"33–45 %":"above 45 %";
+      return [
+        {l:"Neutral current I<sub>N</sub>",v:IN,u:"A",b:1},
+        {l:"Current for cable selection I<sub>sel</sub>",v:Isel,u:"A",b:1},
+        {l:"Cable size (copper)",v:iS<0?"Above 300 mm² — use parallel cables":SZ[iS],u:iS<0?"":"mm²",e:0,b:1},
+        {l:"Neutral / phase current",v:IN/v.IB*100,u:"%",e:0},
+        {l:"Harmonic band (Annex E)",v:band},
+        {l:"Size selected on",v:onN?"the neutral current":"the phase current"},
+        {l:"Reduction factor k<sub>h</sub>",v:kh,u:"",e:0},
+        {l:"Corrected capacity of that size I<sub>z</sub>",v:iS<0?"—":TAB[iS]*kk,u:"A"},
+        {l:"Size without harmonics",v:i0<0?"Above 300 mm²":SZ[i0],u:i0<0?"":"mm²",e:0},
+        {l:"Temperature factor k<sub>θ</sub>",v:kt,u:"",e:0}
+      ];
+    }
+  },
+  text:`<p>In a balanced three-phase load the fundamental currents cancel in the neutral. Third harmonics do not: the third harmonics of the three phases are in phase with each other, so they add up. With 33 % third harmonic in each phase the neutral carries about as much current as a phase; above that it carries more. Single-phase electronic loads — computers, LED drivers, switch-mode power supplies — are the typical source.</p>
+  <p>A four- or five-core cable is rated for three loaded conductors. When the neutral also carries current, four conductors heat the cable, so IEC 60364-5-52 Annex E gives reduction factors:</p>
+  <table class="settab"><tr><th>Third harmonic h<sub>3</sub></th><th>Size selected on</th><th>Factor k<sub>h</sub></th></tr><tr><td>0–15 %</td><td>Phase current</td><td>1.0</td></tr><tr><td>15–33 %</td><td>Phase current</td><td>0.86</td></tr><tr><td>33–45 %</td><td>Neutral current</td><td>0.86</td></tr><tr><td>above 45 %</td><td>Neutral current</td><td>1.0</td></tr></table>
+  <p>The neutral current is 3 · h<sub>3</sub> · I<sub>B</sub>. Higher triplen harmonics (9th, 15th…) also add in the neutral and are ignored by this simple method. A reduced neutral (smaller than the phase conductors) must not be used when the third-harmonic content exceeds 15 %, and with more than about 33 % the neutral needs overcurrent detection (IEC 60364-4-43).</p>`,
+  ex:`<p>The example of IEC 60364-5-52 Annex E: design current 39 A, four-core PVC cable, method C (6 mm² carries 41 A, 10 mm² 57 A, 16 mm² 76 A).</p>
+  <ul><li>No harmonics: 6 mm².</li><li>20 % third harmonic: 39 / 0.86 = 45 A → 10 mm².</li><li>40 %: I<sub>N</sub> = 39 · 0.4 · 3 = 46.8 A; 46.8 / 0.86 = <b>54.4 A</b> → <b>10 mm²</b>.</li><li>50 %: I<sub>N</sub> = 58.5 A, factor 1.0 → 16 mm².</li></ul>`,
+  tips:["Measure the third-harmonic content with a power-quality analyser on a similar existing installation — nameplate data does not show it.","With mainly single-phase electronic loads expect 30–80 % third harmonic; size the neutral at least equal to the phases.","Check also the transformer: triplen harmonics circulate in a delta winding and add heating (see Transformer Harmonic Derating)."]
+},
+
+{
+  id:"ups-sizing", g:"Energy & Renewables", t:"UPS Sizing",
+  kw:"ups uninterruptible power supply sizing kva kw rating power factor battery autonomy backup time runtime redundancy n+1 modules valve regulated vrla end voltage watts per cell ieee 1184 iec 62040",
+  intro:"Choose the UPS rating in kVA and kW for a load, with growth margin and redundancy, and the battery power per cell for the autonomy you need.",
+  f:[
+    ["P<sub>d</sub> = P · (1 + m) &nbsp;&nbsp; S<sub>d</sub> = P<sub>d</sub> / cos φ","Design load with growth margin m"],
+    ["S<sub>UPS</sub> ≥ max(S<sub>d</sub>, P<sub>d</sub> / PF<sub>UPS</sub>) / k<sub>d</sub>","The UPS must cover both the kVA and the kW of the load; PF<sub>UPS</sub> = kW/kVA rating of the UPS"],
+    ["P<sub>bat</sub> = P<sub>d</sub> / η &nbsp;&nbsp; E = P<sub>bat</sub> · t","Power and energy drawn from the battery"],
+    ["P<sub>cell</sub> = P<sub>bat</sub> · k<sub>age</sub> · k<sub>T</sub> / n","Design power per cell — compare with the battery maker's constant-power table for time t to the end voltage"]
+  ],
+  vars:[["P","Load active power","W"],["cos φ","Load power factor","—"],["m","Growth / design margin","%"],["PF<sub>UPS</sub>","Rated output power factor of the UPS (kW/kVA)","—"],["k<sub>d</sub>","Derating for altitude or temperature","—"],
+    ["η","Efficiency from battery to output (inverter)","—"],["t","Autonomy (backup time)","min"],["n","Number of cells in series","—"],["U<sub>end</sub>","End-of-discharge voltage per cell","V"],["k<sub>age</sub>","Ageing factor (1.25 for end of life)","—"],["k<sub>T</sub>","Temperature factor (1.0 at 25 °C)","—"]],
+  calc:{
+    hint:"Steady-state sizing. Check also inrush and motor starting with the UPS maker, and that the input supply and generator can carry the rectifier and battery charging load.",
+    inputs:[
+      {k:"P",label:"Load active power P",unit:"W",def:"40k"},
+      {k:"pf",label:"Load power factor cos φ",p:false,def:0.9},
+      {k:"m",label:"Growth / design margin m",unit:"%",p:false,def:20},
+      {k:"pfu",label:"UPS rated output power factor PF<sub>UPS</sub>",p:false,def:0.9,hint:"From the data sheet: 0.8 on older units, 0.9 or 1.0 on modern ones"},
+      {k:"kd",label:"Derating k<sub>d</sub> (altitude, temperature)",unit:"%",p:false,def:100},
+      {k:"red",label:"Configuration",type:"select",options:[["N","Single UPS (N)"],["N1","Modular, N+1 redundancy"]],def:"N"},
+      {k:"mod",show:v=>v.red==="N1",label:"Module rating",unit:"VA",def:"20k"},
+      {k:"t",label:"Autonomy t",unit:"min",p:false,def:15},
+      {k:"eta",label:"Inverter efficiency η",unit:"%",p:false,def:94},
+      {k:"n",label:"Cells in series n",p:false,def:240,hint:"Lead-acid: 2 V per cell (e.g. 240 cells = 480 V, or 40 blocks of 12 V = 240 cells)"},
+      {k:"Ue",label:"End-of-discharge voltage U<sub>end</sub>",unit:"V per cell",p:false,def:1.75},
+      {k:"kage",label:"Ageing factor k<sub>age</sub>",p:false,def:1.25},
+      {k:"kT",label:"Temperature factor k<sub>T</sub>",p:false,def:1}
+    ],
+    compute(v){
+      for(const k of ["P","t","n","Ue"]) if(!(v[k]>0)) fail("Enter positive values for the load, autonomy, cells and end voltage.");
+      pfCheck(v.pf); if(!(v.pf>0)) fail("Enter the load power factor as a positive value.");
+      if(!(v.pfu>0&&v.pfu<=1)) fail("The UPS output power factor must be between 0 and 1.");
+      if(!(v.kd>0&&v.kd<=100)) fail("The derating must be between 0 and 100 %.");
+      if(!(v.eta>0&&v.eta<=100)) fail("The efficiency must be between 0 and 100 %.");
+      if(!(v.m>=0)) fail("The margin cannot be negative.");
+      const Pd=v.P*(1+v.m/100), Sd=Pd/v.pf, Sreq=Math.max(Sd,Pd/v.pfu)/(v.kd/100), lim=Sd>=Pd/v.pfu?"kVA (apparent power)":"kW (active power)";
+      const STD=[1,1.5,2,3,5,6,8,10,15,20,30,40,50,60,80,100,120,160,200,250,300,400,500,600,800,1000,1200].map(x=>x*1000);
+      const out=[];
+      let rate;
+      if(v.red==="N1"){ if(!(v.mod>0)) fail("Enter the module rating."); const kmod=v.mod*v.kd/100, nN=Math.ceil(Sd/kmod-1e-9), nP=Math.ceil(Pd/(kmod*v.pfu)-1e-9), nn=Math.max(nN,nP,1); rate=nn*v.mod;
+        out.push({l:"Required UPS rating",v:Sreq,u:"VA",b:1},{l:"Modules (N+1)",v:`${nn} + 1 = ${nn+1} × ${fmt(v.mod,"VA")}`,b:1},{l:"Capacity with one module out",v:rate,u:"VA"}); }
+      else { const st=STD.find(x=>x>=Sreq-1e-6); rate=st||Sreq; out.push({l:"Required UPS rating",v:Sreq,u:"VA",b:1},{l:"Standard size",v:st||"Above 1.2 MVA — parallel units",u:st?"VA":"",b:1}); }
+      const kWcap=rate*v.pfu*v.kd/100, Pb=Pd/(v.eta/100), E=Pb*v.t/60, Iend=Pb/(v.n*v.Ue), Pc=Pb*v.kage*v.kT/v.n;
+      out.push({l:"Design load P<sub>d</sub>",v:Pd,u:"W"},{l:"Design load S<sub>d</sub>",v:Sd,u:"VA"},{l:"Rating set by",v:lim},
+        {l:"Load on the UPS (kVA / kW)",v:`${num(+(Sd/(rate*v.kd/100)*100).toPrecision(3))} % / ${num(+(Pd/kWcap*100).toPrecision(3))} %`},
+        {l:"Battery power P<sub>bat</sub>",v:Pb,u:"W"},{l:"Energy for the autonomy",v:E,u:"Wh"},
+        {l:"Battery voltage at end of discharge",v:v.n*v.Ue,u:"V"},{l:"Battery current at end of discharge",v:Iend,u:"A"},
+        {l:"Design power per cell P<sub>cell</sub>",v:Pc,u:"W",b:1});
+      return out;
+    }
+  },
+  text:`<p>A UPS has two ratings: apparent power (kVA) and active power (kW). Their ratio is the UPS output power factor — 0.8 on older designs, 0.9 or 1.0 on modern ones. The load must fit within both. A load with a high power factor (IT equipment with PFC, cos φ ≈ 0.95–1.0) is usually limited by the kW rating; a load with a low power factor by the kVA rating. Add a margin for growth, and derate for altitude or high ambient temperature as the data sheet states.</p>
+  <p>For redundancy, a modular UPS is sized so that the load is still covered with one module out of service (N+1). Running a UPS at 70–90 % of its rating is common; much lower loading wastes efficiency.</p>
+  <p>The battery is sized for constant power, not constant current: as the voltage falls during discharge the current rises. IEEE 1184 sizes the battery from the power per cell for the autonomy time down to the end voltage, increased by the ageing factor (1.25, so the battery still covers the load at 80 % capacity at end of life) and a temperature factor. Choose the cell or block from the maker's constant-power discharge table. Amp-hour ratings (C10) are not suitable for the short discharge times of a UPS.</p>`,
+  ex:`<p>Load 40 kW at cos φ 0.9 with 20 % margin: P<sub>d</sub> = 48 kW, S<sub>d</sub> = 53.3 kVA. A UPS with output power factor 0.9 needs max(53.3, 48 / 0.9 = 53.3) = <b>53.3 kVA → 60 kVA</b>. Battery for 15 min at 94 % efficiency: P<sub>bat</sub> = 51.1 kW, E = 12.8 kWh. With 240 cells to 1.75 V per cell the end current is 51 064 / 420 = 121.6 A, and the design power per cell is 51 064 · 1.25 / 240 = <b>266 W per cell for 15 min</b>.</p>`,
+  tips:["Check the battery for the full load step at the start of discharge, not only the average power.","Lead-acid capacity falls about 1 % per °C below 25 °C and its life halves for every 8–10 °C above 25 °C — keep battery rooms cool.","On ships and offshore units the UPS is part of the emergency and transitional power: see the class rules for the required autonomy (often 30 min)."]
+},
+
+{
   id:"battery-sizing", g:"Energy & Renewables", t:"Battery Sizing (IEEE 485)",
   kw:"battery sizing ieee 485 duty cycle station battery dc system ups lead acid vrla capacity rating factor kt aging factor temperature correction design margin number of cells end voltage float boost",
   intro:"Size a stationary battery for a DC load duty cycle with the IEEE 485 section method: required ampere-hours with temperature, design and ageing factors, and the number of cells for the allowed voltage window.",
@@ -6455,7 +6600,7 @@ const SECTIONS = [
 ];
 
 /* ---- Input groups of the longer calculators: first input key → group title ---- */
-const INPUT_GROUPS={"harmonic-filter-sizing":{"U":"Supply","P":"Load & power factor","ho":"Harmonics","tn":"Filter branches"},"motor-reacceleration":{"P":"Motor","H":"Load","Sk":"Supply","Ud":"Voltage dip"},
+const INPUT_GROUPS={"ups-sizing":{"P":"Load","pfu":"UPS","t":"Battery"},"neutral-harmonics":{"IB":"Load","meth":"Cable"},"harmonic-filter-sizing":{"U":"Supply","P":"Load & power factor","ho":"Harmonics","tn":"Filter branches"},"motor-reacceleration":{"P":"Motor","H":"Load","Sk":"Supply","Ud":"Voltage dip"},
 "genset-motor-start":{"SG":"Generator","Kp":"AVR","Kpg":"Governor","P":"Motor","Hm":"Load & starting method","Rc":"Feeder, simulation & check"},
 "transient-stability":{"P":"Operating point","xdt":"Network","H":"Machine","fl":"Fault & clearing"},
 "generator-pss":{"P":"Operating point","xd":"Generator","Xe":"Network & machine","KA":"Exciter","Kpss":"PSS1A","dPm":"Disturbance"},
@@ -6647,6 +6792,8 @@ imcam103:{s:"Industry guidance from IMCA on designing and operating DP vessels, 
  ieaev:{s:"The International Energy Agency's annual report on electric vehicles and charging infrastructure.",k:"EV sales and stock|Charging infrastructure trends|Policy developments|Outlook scenarios",b:"Current trends in EV charging."}
 };
 const LIT={
+ "neutral-harmonics":[["dugan","Triplen harmonics and neutral currents in commercial buildings"],["kusko","Harmonic currents in neutral conductors"]],
+ "ups-sizing":[["linden","Lead-acid discharge at high rates, temperature and ageing"],["dugan","UPS and power-quality solutions"]],
  "ohms-law":[["alex","Circuit laws from first principles, with many worked examples"],["hughes","Clear introduction to voltage, current, resistance and power"]],
  "conversions":[["nist811","Conversion factors and rules for using SI units correctly"],["sibrochure","The official definition of the SI units"]],
  "resistors":[["alex","Series–parallel reduction, Δ–Y transformation"],["hughes","Resistor networks for beginners"]],
@@ -6752,6 +6899,8 @@ const LIT={
 };
 /* ---- Related sections: listed one way, made symmetric automatically ---- */
 const REL_SRC={
+ "neutral-harmonics":["cable-selection","cable-ampacity","harmonic-distortion","transformer-harmonic-derating","cable-size"],
+ "ups-sizing":["battery-sizing","battery","generator-step-load","marine-ela"],
  "marine-ela":["generator-step-load","genset-motor-start","dp-wcf","generator-droop"],
  "shore-connection":["iec-61363","ngr-sizing","cable-charging","transformer-2w"],
  "marine-cable-rating":["cable-ampacity","cable-selection","cable-adiabatic","vd-short-cable"],
@@ -6856,13 +7005,13 @@ const SEC_G={"three-phase":"AC Circuits","transformer":"Transformers","lf-tap":"
   "energy-cost":"Energy & Renewables","battery":"Energy & Renewables","vfd-savings":"Energy & Renewables","pv-string":"Energy & Renewables","ev-charging":"Energy & Renewables"};
 const CAT_ORDER=["Fundamentals","Capacitors & Inductors","AC Circuits","Reference","Cables","Voltage Drop","Load Flow","Short Circuit","Arc Flash","Protection","Motor Starting",
   "Harmonics & Power Quality","Grounding & Earthing","Transformers","Generators","Drives","Marine & Offshore","Energy & Renewables"];
-const SEC_ORDER=["cable-selection","cable-ampacity","cable-adiabatic","cable-charging",
+const SEC_ORDER=["cable-selection","cable-ampacity","cable-adiabatic","neutral-harmonics","cable-charging",
   "vd-short-cable","cable-size","vd-umbilical","vd-transformer",
   "sc-estimate","iec-60909","sc-unbalanced","iec-61363","per-unit","busbar-forces","dc-short-circuit","breaker-rating",
   "protection-coordination","protection-siprotec5","earth-fault-protection","transformer-differential","motor-protection","selectivity","ct-sizing","loop-impedance",
   "transformer","transformer-2w","transformer-3w","transformer-parallel","lf-tap","transformer-loading","transformer-harmonic-derating","transformer-inrush",
   "generator-capability","generator-step-load","generator-droop","generator-stability",
-  "energy-cost","battery","battery-sizing","vfd-savings","pv-string","ev-charging"];
+  "energy-cost","battery","battery-sizing","ups-sizing","vfd-savings","pv-string","ev-charging"];
 (()=>{ const idx=new Map(SECTIONS.map((x,k)=>[x,k]));
   const keep=SECTIONS.filter(x=>!SEC_REMOVED[x.id]); keep.forEach(x=>{ if(SEC_G[x.id]) x.g=SEC_G[x.id]; });
   const ci=g=>{ const k=CAT_ORDER.indexOf(g); return k<0?999:k; }, oi=x=>{ const k=SEC_ORDER.indexOf(x.id); return k<0?500+idx.get(x):k; };
@@ -6875,6 +7024,8 @@ const SEC_ORDER=["cable-selection","cable-ampacity","cable-adiabatic","cable-cha
    Titles are shortened; always check the current edition.
    ===================================================================== */
 const STDS={
+"neutral-harmonics":[["IEC 60364-5-52","Low-voltage electrical installations – Wiring systems","Annex E: reduction factors for harmonic currents in four- and five-core cables; neutral cross-section"],["IEC 60364-4-43","Low-voltage electrical installations – Protection against overcurrent","Overcurrent detection in the neutral conductor when harmonics are high"],["IEC 61000-3-2","EMC – Limits for harmonic current emissions (equipment ≤ 16 A per phase)","Harmonic emission of the single-phase equipment that causes the third harmonic"]],
+"ups-sizing":[["IEC 62040-3","Uninterruptible power systems (UPS) – Method of specifying the performance and test requirements","kVA and kW output ratings, output power factor, classification and efficiency"],["IEEE 1184","IEEE Guide for Batteries for Uninterruptible Power Supply Systems","Battery sizing from the power per cell, end voltage, ageing and temperature factors"],["IEEE 485","IEEE Recommended Practice for Sizing Lead-Acid Batteries for Stationary Applications","Ageing factor 1.25 and temperature correction"]],
 "ohms-law":[["IEC 60050-131","International Electrotechnical Vocabulary – Circuit theory","Definitions of voltage, current, resistance and power"],["IEC 80000-6","Quantities and units – Electromagnetism","Quantity names, symbols and SI units"],["IEC 60027-1","Letter symbols to be used in electrical technology – General","Symbols such as U, I, R, P"]],
 "resistors":[["IEC 60050-131","International Electrotechnical Vocabulary – Circuit theory","Series and parallel connection, equivalent resistance"],["IEC 60115-1","Fixed resistors for use in electronic equipment – Generic specification","Ratings, tolerance and power dissipation of resistors"],["IEC 60063","Preferred number series for resistors and capacitors","E-series standard values (E12, E24 …)"]],
 "voltage-divider":[["IEC 60050-131","International Electrotechnical Vocabulary – Circuit theory","Voltage division in series circuits"],["IEC 60115-1","Fixed resistors for use in electronic equipment – Generic specification","Resistor tolerance and temperature coefficient, which set divider accuracy"],["IEC 60063","Preferred number series for resistors and capacitors","Choosing standard values for R₁ and R₂"]],
@@ -7604,6 +7755,14 @@ const STD_INFO=[
  "A good overview before designing a capacitor bank."],
 
 /* ---------- Batteries & DC systems ---------- */
+["IEEE 1184","IEEE","IEEE Guide for Batteries for Uninterruptible Power Supply Systems","B",
+ "Guidance on selecting, sizing and installing batteries for UPS systems, where discharges are short (minutes) and at high rates.",
+ "Constant-power sizing from the watts per cell for the autonomy time to the end voltage|Ageing factor, temperature correction and design margin|Battery types (VRLA, vented lead-acid, NiCd, lithium) for UPS duty|Installation, maintenance and monitoring",
+ "The UPS Sizing calculator gives the design power per cell; select the cell from the maker's constant-power table."],
+["IEC 62040-3","IEC","Uninterruptible power systems (UPS) – Part 3: Method of specifying the performance and test requirements","B",
+ "Defines how UPS performance is specified and tested: output ratings, behaviour on mains failure and return, efficiency and classification.",
+ "Rated output apparent power (kVA) and active power (kW)|Classification VFI / VI / VFD and output waveform|Dynamic output performance classes for load steps and transfers|Efficiency at partial loads",
+ "Check both the kVA and the kW rating of a UPS against the load."],
 ["IEEE 485","IEEE","IEEE Recommended Practice for Sizing Lead-Acid Batteries for Stationary Applications","B",
  "Method for sizing lead-acid batteries from the duty cycle.",
  "Load profile with continuous, non-continuous and momentary loads|Temperature correction, design margin and ageing factor (1.25)|Cell sizing method by sections",
@@ -7888,6 +8047,7 @@ function fmt(x,u,eng){
 }
 const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const strip = s => String(s||"").replace(/<[^>]+>/g," ");
+const tx = s => String(s||"").replace(/<\/?(sub|sup)>/g,"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
 
 /* =====================================================================
    FIGURES — one diagram per section, keyed by section id.
@@ -8845,6 +9005,10 @@ FIGS["transformer-harmonic-derating"]={
     "Non-linear loads draw harmonic currents whose eddy losses in the transformer windings grow with h²."),
   dfig(v,res){const p=res.plot; if(!p) return ""; return BARS(p.rows.map((r,k)=>[r[0]+" harmonic",r[1],"%",k===0]),"Contribution of each harmonic to the h²-weighted losses, % of the fundamental's I²R loss.");}
 };
+FIGS["neutral-harmonics"]={dfig:(v,res)=>{ const g=l=>res.find(r=>tx(r.l).startsWith(l)); const IN=g("Neutral current")?.v, Is=g("Current for cable")?.v, Iz=g("Corrected capacity")?.v;
+  return BARS([["Phase current IB",v.IB,"A"],["Neutral current IN",IN,"A",1],["Selection current Isel",Is,"A",1],...(typeof Iz==="number"?[["Capacity of chosen size Iz",Iz,"A"]]:[])],"Currents compared: the cable must carry the larger of the phase and neutral duty"); }};
+FIGS["ups-sizing"]={dfig:(v,res)=>{ const g=l=>res.find(r=>tx(r.l).startsWith(l)); const Sd=g("Design load Sd")?.v, Sr=g("Required UPS rating")?.v, st=g("Standard size")?.v??g("Capacity with one module out")?.v;
+  return BARS([["Load now",v.P/v.pf,"VA",0,1],["Design load Sd",Sd,"VA",0,1],["Required rating",Sr,"VA",1,1],...(typeof st==="number"?[["Selected UPS",st,"VA",1,1]]:[])],"Apparent power: load, design load and UPS rating"); }};
 FIGS["battery-sizing"]={
   fig:FIG(520,180,(()=>{let s=""; for(let i=0;i<4;i++) s+=BAT(70+i*44,90); return s;})()+P("M54 90H38V140H230V90H218")+T(130,60,"n cells","ts m")+CONV(300,90,"~","=")+P("M228 90H272M328 90H400")+`<rect class="w bg" x="400" y="74" width="70" height="32" rx="4"/>`+T(435,95,"DC loads","ts")+T(300,140,"charger","ts m"),
     "A station battery floats on the charger and supplies the DC loads through their duty cycle when the charger fails."),
@@ -9503,7 +9667,7 @@ const CAT_INFO={
   "Capacitors & Inductors":"Combining capacitors and inductors, stored energy, and the time constants of RC and RL circuits.",
   "AC Circuits":"Reactance, impedance, active/reactive/apparent power, power factor correction, and three-phase power.",
   "Three-Phase":"Power in balanced three-phase systems, star and delta connections, and transformer ratios.",
-  "Cables":"Choosing the conductor: cable selection on all criteria, current-carrying capacity with derating, short-circuit withstand and MV charging current.",
+  "Cables":"Choosing the conductor: cable selection on all criteria, current-carrying capacity with derating, short-circuit withstand, neutral sizing with harmonics and MV charging current.",
   "Voltage Drop":"Voltage at the load for short cables (exact and approximate), long subsea umbilicals with capacitance, and transformers at any power factor.",
   "Protection":"Protection settings and coordination: overcurrent and earth-fault relays, transformer differential, motor and generator protection, fuse and breaker selectivity, CT sizing, loop impedance and under-frequency load shedding.",
   "Short Circuit":"Fault currents to IEC 60909 and IEC 61363 (ships and offshore), unbalanced faults, the per-unit method, busbar forces, DC battery systems and the breaker rating check.",
@@ -9515,7 +9679,7 @@ const CAT_INFO={
   "Load Flow":"Load-flow studies to IEEE 3002.2: power flow and voltage stability between two buses, and voltage along radial feeders.",
   "Transformers":"Ratios and rated currents, two- and three-winding models, parallel operation, tap selection, losses and ageing, harmonic derating and inrush current.",
   "Generators":"Sizing and operation (step loads, rectifier loads, capability, decrement, droop, synchronising) and dynamics and control (governor and excitation models, transient stability, PSS and limiters).",
-  "Energy & Renewables":"Energy use and cost, battery runtime and sizing, VFD savings for pumps and fans, PV string sizing and EV charging load.",
+  "Energy & Renewables":"Energy use and cost, battery runtime and sizing, UPS sizing, VFD savings for pumps and fans, PV string sizing and EV charging load.",
   "Reference":"Metric prefixes, quantities and units, and the resistor colour code.",
   "Marine & Offshore":"Ship and offshore power systems: electrical load analysis, HV shore connection, IEC 60092-352 cable rating, DP worst-case failure and IT-system earth faults."
 };
@@ -9573,7 +9737,7 @@ const SVG_BOLT=`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14
 const SVG_GND=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v9M4 12h16M7 16.5h10M10 21h4"/></svg>`;
 const SVG_WAVE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3.5-4 5-3"/></svg>`;
 const SVG_SUN=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
-const ICON={"Marine & Offshore":"⚓","Fundamentals & Circuits":"Ω","Cables & Voltage Drop":"mm²","Favourites":"★","My notes":"✎","My workspace":"☰","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
+const ICON={"Glossary":"αβ","Formula sheet":"ƒ","What's new":"✦","Marine & Offshore":"⚓","Fundamentals & Circuits":"Ω","Cables & Voltage Drop":"mm²","Favourites":"★","My notes":"✎","My workspace":"☰","Power System Studies":"PS","Equipment":"⚙︎","Fundamentals":"Ω","Capacitors & Inductors":"C","AC Circuits":"~","Three-Phase":"3φ","Cables":"mm²","Protection":"t&gt;",
   "Short Circuit":"I<sub>k</sub>","Arc Flash":SVG_BOLT,"Harmonics & Power Quality":SVG_WAVE,"Grounding & Earthing":SVG_GND,"Motor Starting":"M",
   "Drives":"~/=","Load Flow":"P,Q","Voltage Drop":"ΔU","Transformers":"T","Generators":"G","Energy & Renewables":"kWh","Renewables & EV":SVG_SUN,"Reference":"Σ","Standards Library":"§","Literature Library":"¶","Class Rules":"⚓","System data":"⚙︎","Study report":"▤","About":"i"};
 const icon=(g,cls)=>ICON[g]?`<span class="${cls}"><span>${ICON[g]}</span></span>`:"";
@@ -9606,6 +9770,8 @@ function renderNav(){
   h+=row("standards",cur==="standards"||cur.startsWith("std-"),"Standards Library","Standards",STD_INFO.length);
   h+=row("class-rules",cur==="class-rules"||cur.startsWith("cls-"),"Class Rules","Class rules",CLASS_INFO.length);
   h+=row("literature",cur==="literature"||cur.startsWith("lit-"),"Literature Library","Books &amp; papers",Object.keys(REFS).length," litnav");
+  h+=row("glossary",cur==="glossary","Glossary","Glossary of symbols",0);
+  h+=row("formula-sheet",cur==="formula-sheet","Formula sheet","Formula sheet",0);
   const nSys=Object.values(S.sys||{}).filter(x=>String(x).trim()!=="").length, nRep=getRep().items.length, nFav=getFav().length, nNotes=notedIds().length, wsTo=hashParams()?.get("to");
   h+=`<div class="navh">My workspace</div>`;
   h+=row("workspace",cur==="workspace"&&wsTo!=="notes","Favourites","Favourites",nFav);
@@ -9682,7 +9848,7 @@ function siteFooter(){
   return `<footer class="sitefoot"><div class="fcols">
     <div><div class="fbrand"><span class="logo">⚡</span> ${esc(S.title)}</div><p>${esc(S.subtitle)}</p><p class="small">Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work.</p></div>
     <div><b>Calculators</b>${cats.map(([n,h])=>`<a href="${h}">${esc(n)}</a>`).join("")}</div>
-    <div><b>References &amp; workspace</b><a href="#standards">Standards</a><a href="#class-rules">Class rules</a><a href="#literature">Books &amp; papers</a><a href="#workspace">My workspace</a><a href="#system">System data</a><a href="#report">Study report</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
+    <div><b>References &amp; workspace</b><a href="#standards">Standards</a><a href="#class-rules">Class rules</a><a href="#literature">Books &amp; papers</a><a href="#glossary">Glossary</a><a href="#formula-sheet">Formula sheet</a><a href="#whats-new">What's new</a><a href="#workspace">My workspace</a><a href="#system">System data</a><a href="#report">Study report</a>${SECTIONS.find(x=>x.id==="reference")&&!S.hidden.includes("reference")?`<a href="#reference">Reference tables</a>`:""}<a href="#" onclick="openPanel();return false">Customize</a><a href="#" onclick="qEl.focus();return false">Search <kbd>/</kbd></a><a href="#about">About this site</a></div>
   </div></footer>`;
 }
 function favTile(id){ const vis=visible(), sec=vis.find(s=>s.id===id); if(sec) return [0,tile(sec)];
@@ -9711,6 +9877,7 @@ function renderHome(){
     <div class="fsearch"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <input id="fq" type="search" placeholder="Search calculators, standards, class rules and books…" autocomplete="off" aria-label="Search calculators and references"><kbd>/</kbd>
       <div class="fres" id="fres" hidden></div></div>
+    <a class="wnlink${whatsNewUnseen()?" unseen":""}" href="#whats-new"><b>New</b> ${CHANGES[0][1]} — ${CHANGES[0][0]} →</a>
     ${quick.length?`<div class="fquick"><span>Popular:</span>${quick.map(([id,n])=>`<a href="#${id}">${n}</a>`).join("")}</div>`:""}
   </div><div class="fh-art">${HERO_SVG}</div></section>`;
   if(!vis.length){ mainEl.innerHTML=h+`<p><b>All calculators are hidden.</b> Open <a href="#" onclick="openPanel();return false">Customize → Sections shown</a> and click “Select all” to show them again.</p></div>`; wireFront(); return; }
@@ -9732,12 +9899,14 @@ function renderHome(){
       ${ml("#standards","§","Standards",`${nStd} IEC, IEEE, EN and NFPA standards explained`)}
       ${ml("#class-rules","⚓","Class rules",`${CLASS_INFO.length} IACS, DNV, ABS, LR, BV, ClassNK and Norwegian rules`)}
       ${ml("#literature","¶","Books &amp; papers",`${Object.keys(REFS).length} textbooks, papers and guides`)}
+      ${ml("#glossary","αβ","Glossary &amp; formula sheet","Every symbol explained; every formula on one printable page")}
     </div><div class="mcol"><h3>My workspace</h3>
       ${ml("#system","⚙︎","System data",nSys?`${nSys} values saved`:"Your network values, used by every calculator")}
       ${ml("#report","▤","Study report",nRep?`${nRep} result${nRep===1?"":"s"} collected`:"Collect results and print them as one document")}
       ${ml("#workspace?to=notes","✎","My notes",notedIds().length?`${notedIds().length} page${notedIds().length===1?"":"s"} with notes`:"Notes you write on calculator pages")}
     </div><div class="mcol"><h3>About</h3>
       ${ml("#about","i","About this site","Methods, sources, validation and limits")}
+      ${ml("#whats-new","✦","What's new",`Last update ${CHANGES[0][0]}: ${CHANGES[0][1].toLowerCase()}`)}
       ${FEATURES.slice(0,3).map(([t,d])=>`<p class="mfeat"><b>${t}.</b> ${d}</p>`).join("")}
     </div></section>`;
   h+=siteFooter()+`</div>`;
@@ -9792,6 +9961,68 @@ function renderWorkspace(){
   if(hashParams()?.get("to")==="notes"){ requestAnimationFrame(()=>document.getElementById("ws-notes")?.scrollIntoView({block:"start"})); return true; }
   return false;
 }
+/* =====================================================================
+   GLOSSARY (#glossary) — every symbol used on the site, built from the calculators' variable tables
+   FORMULA SHEET (#formula-sheet) — every formula, grouped by category, printable
+   ===================================================================== */
+const glBase=k=>k.replace(/ℓ/g,"l").normalize("NFD").replace(/\p{M}/gu,"").replace(/^[^\p{L}]+/u,"");
+function glossRows(){ const m=new Map(), vis=new Set(visible().map(s=>s.id));
+  for(const sec of SECTIONS){ if(!vis.has(sec.id)) continue; for(const [sym,mean,unit] of sec.vars||[]){
+    const key=tx(sym); if(!m.has(key)) m.set(key,{sym,key,means:new Map(),units:new Set(),pages:new Map()});
+    const e=m.get(key), mk=tx(mean).toLowerCase(); if(!e.means.has(mk)) e.means.set(mk,mean); if(unit&&unit!=="—") e.units.add(unit); e.pages.set(sec.id,sec); } }
+  const grk=c=>/[α-ωΑ-Ω]/.test(c)?1:0, base=glBase;
+  return [...m.values()].sort((a,b)=>grk(base(a.key)[0]||"")-grk(base(b.key)[0]||"")||base(a.key).localeCompare(base(b.key),"en",{sensitivity:"base"})||a.key.localeCompare(b.key)); }
+function renderGlossary(){
+  const rows=glossRows(), first=e=>{ const c=(glBase(e.key)[0]||"#"); return /[α-ωΑ-Ω]/.test(c)?"Greek":c.toUpperCase(); }, letters=[...new Set(rows.map(first))];
+  let h=`<div class="page gloss"><p class="crumb"><a href="#home">Overview</a> <span>›</span> References <span>›</span> Glossary</p>
+  <h1>Glossary of symbols</h1><p class="lead">All ${rows.length} symbols used in the formulas on this site, with their meaning, unit and the calculators that use them. The same letter can mean different things in different fields — the meanings are listed as each page uses them.</p>
+  <div class="stdtools"><div class="inp"><input type="search" id="glq" placeholder="Filter symbols or meanings… (e.g. impedance, cos φ, kA)" aria-label="Filter the glossary"></div><span class="small" id="glc"></span></div>
+  <p class="gletters">${letters.map(l=>`<a href="#glossary" data-l="${l}">${l}</a>`).join("")}</p>
+  <table class="gltab"><thead><tr><th>Symbol</th><th>Meaning</th><th>Unit</th><th>Used in</th></tr></thead><tbody>`;
+  let cur=null;
+  for(const e of rows){ const L=first(e); if(L!==cur){ cur=L; h+=`<tr class="glh" id="gl-${L}"><th colspan="4">${L}</th></tr>`; }
+    const pages=[...e.pages.values()], means=[...e.means.values()];
+    h+=`<tr data-q="${esc((e.key+" "+means.map(tx).join(" ")+" "+[...e.units].map(tx).join(" ")+" "+pages.map(p=>tx(p.t)).join(" ")).toLowerCase())}"><td class="sym">${RT(e.sym)}</td><td>${means.slice(0,3).join("<br>")}${means.length>3?`<br><small>+${means.length-3} more</small>`:""}</td><td class="unit">${[...e.units].slice(0,3).join(", ")}</td><td class="glp">${pages.slice(0,4).map(p=>`<a href="#${p.id}">${short(p)}</a>`).join(", ")}${pages.length>4?` <small>+${pages.length-4}</small>`:""}</td></tr>`; }
+  h+=`</tbody></table>`+footer()+`</div>`;
+  mainEl.innerHTML=h;
+  const q=$("#glq"), trs=[...mainEl.querySelectorAll(".gltab tbody tr")], cnt=$("#glc");
+  const apply=()=>{ const w=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean); let n=0, lastH=null, hShow=false;
+    for(const tr of trs){ if(tr.classList.contains("glh")){ if(lastH) lastH.hidden=!hShow; lastH=tr; hShow=false; continue; } const ok=w.every(x=>tr.dataset.q.includes(x)); tr.hidden=!ok; if(ok){ n++; hShow=true; } }
+    if(lastH) lastH.hidden=!hShow; cnt.textContent=w.length?`${n} of ${rows.length}`:""; };
+  q.addEventListener("input",apply);
+  mainEl.querySelectorAll(".gletters a").forEach(a=>a.onclick=e=>{ e.preventDefault(); q.value=""; apply(); document.getElementById("gl-"+a.dataset.l)?.scrollIntoView({behavior:"smooth",block:"start"}); });
+}
+function renderFormulaSheet(){
+  const vis=visible(), tops=topItems(vis), want=hashParams()?.get("g")||"";
+  const groups=tops.map(t=>t.p?[t.p,t.cats]:[t.g,[[t.g,t.items]]]);
+  let h=`<div class="page fsheet"><p class="crumb noprint"><a href="#home">Overview</a> <span>›</span> References <span>›</span> Formula sheet</p>
+  <h1>Formula sheet</h1><p class="lead noprint">Every formula on the site on one page, grouped by topic. Pick a topic to shorten the list, then print it or save it as PDF.</p>
+  <div class="fschips noprint"><a href="#formula-sheet" class="${!want?"on":""}">All topics</a>${groups.map(([n])=>`<a href="#formula-sheet?g=${encodeURIComponent(n)}" class="${want===n?"on":""}">${esc(n)}</a>`).join("")}<button type="button" class="btn" onclick="window.print()">Print / PDF</button></div>`;
+  for(const [n,cats] of groups){ if(want&&want!==n) continue;
+    h+=`<h2>${esc(n)}</h2>`;
+    for(const [g,items] of cats){ if(cats.length>1) h+=`<h3>${esc(g)}</h3>`;
+      h+=`<div class="fsgrid">`+items.filter(s=>s.f).map(s=>`<section class="fscard"><a href="#${s.id}"><b>${short(s)}</b></a>${s.f.map(([f,d])=>`<div class="fsf">${RT(f)}${d?`<small>${d}</small>`:""}</div>`).join("")}</section>`).join("")+`</div>`; } }
+  mainEl.innerHTML=h+footer()+`</div>`;
+}
+/* =====================================================================
+   WHAT'S NEW (#whats-new) — newest first; the front page marks entries newer than the last visit
+   ===================================================================== */
+const CHANGES=[
+ ["2026-12-21","Results export and new pages",["Every calculator: <b>Copy</b> (paste into Excel or Word), <b>CSV</b> download, and <b>Set as case A</b> to compare two cases side by side with the difference shown on each result.","New <a href=\"#neutral-harmonics\">Neutral Sizing with Harmonics</a> (IEC 60364-5-52 Annex E, validated against the example of the standard) and <a href=\"#ups-sizing\">UPS Sizing</a> (kVA/kW rating, N+1 modules, battery power per cell to IEEE 1184).","New <a href=\"#glossary\">Glossary of symbols</a> and printable <a href=\"#formula-sheet\">Formula sheet</a>.","Skip-to-content link for keyboard and screen-reader users."]],
+ ["2026-12-20","A tidier site",["Calculator pages start with the calculator; formulas, diagram and explanation are merged under Theory; standards, class rules and books share one References block.","Side menu in three parts: Calculators, References, My workspace. New My workspace page with favourites and all your notes.","Front page: one search over calculators and references; favourites and recent pages first.","Header badge with the active rule set, system data and study-report count."]],
+ ["2026-12-20","Marine, Norway and project tools",["Marine & Offshore category, class rules (IACS, DNV, ABS, LR, BV, ClassNK) and Norwegian regulations (FME, NEK 410, NORSOK E-001).","Rule sets for limits (IEC / IEEE / Marine), system data reused across calculators, and a printable study report.","Validated-against badges, editions for every standard, offline installable app."]],
+ ["2026-12-19","Protection, generators and drives",["15 new pages incl. CT sizing, earth fault, 87T, motor protection, selectivity, unbalanced faults and breaker rating.","Generator governor and excitation models, decrement curve, P–Q diagram, transient stability, PSS and limiters.","Drives category; grouped and hidden inputs; worked examples compared live."]],
+ ["2026-12-18","Libraries and new front page",["Standards and literature libraries; SIPROTEC 5 coordination; transformer and generator calculators; voltage drop category."]],
+ ["2026-12-17","First version",["Fundamentals to arc flash, load flow, motor starting, harmonics, grounding and short circuit — with formulas, diagrams and standards on every page."]]
+];
+const LASTSEEN_KEY="elcalc-seen-v1";
+function renderWhatsNew(){
+  let h=`<div class="page wnew"><p class="crumb"><a href="#home">Overview</a> <span>›</span> What's new</p><h1>What's new</h1><p class="lead">Changes to the site, newest first.</p>`;
+  for(const [d,t,items] of CHANGES) h+=`<section class="wnitem"><time datetime="${d}">${new Date(d+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"})}</time><h2>${t}</h2><ul>${items.map(x=>`<li>${x}</li>`).join("")}</ul></section>`;
+  mainEl.innerHTML=h+footer()+`</div>`;
+  try{ localStorage.setItem(LASTSEEN_KEY,CHANGES[0][0]); }catch(e){}
+}
+const whatsNewUnseen=()=>{ try{ const v=localStorage.getItem(LASTSEEN_KEY); return !v||v<CHANGES[0][0]; }catch(e){ return false; } };
 function renderParent(p){
   const cats=PARENTS[p].cats.filter(g=>catList().includes(g));
   let h=`<div class="page"><p class="crumb"><a href="#home">Overview</a> <span>›</span> ${esc(p)}</p><h1>${esc(p)}</h1><p class="lead">${PARENTS[p].desc}</p>`;
@@ -9813,7 +10044,7 @@ function renderCategory(g){
 }
 
 function footer(){
-  return `<footer>Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work. · <a href="#about">About this site</a></footer>`;
+  return `<footer>Results are for guidance and learning. Verify against the standards and regulations that apply to your installation before doing electrical work. · <a href="#about">About this site</a> · <a href="#whats-new">What's new</a></footer>`;
 }
 
 function inputHTML(i){
@@ -9849,7 +10080,7 @@ function inputsHTML(sec){
   let h=pre.join(""); grp.forEach((g,k)=>{ if(k===first) h+=pair; if(!inCol.has(k)) h+=gh(g,k); }); return h;
 }
 /* Full name of an input, with its group, for messages and comparisons */
-function inputName(sec,i){ const G=INPUT_GROUPS[sec.id]; let g=""; if(G) for(const x of sec.calc.inputs){ if(G[x.k]) g=G[x.k]; if(x===i) break; } return (g?g+" › ":"")+strip(i.label).trim(); }
+function inputName(sec,i){ const G=INPUT_GROUPS[sec.id]; let g=""; if(G) for(const x of sec.calc.inputs){ if(G[x.k]) g=G[x.k]; if(x===i) break; } return (g?g+" › ":"")+tx(i.label); }
 function bindGroups(form){
   form.querySelectorAll(".cgrp").forEach(b=>b.onclick=()=>{ const open=b.getAttribute("aria-expanded")!=="true"; b.setAttribute("aria-expanded",open);
     form.querySelectorAll(`[data-gi="${b.dataset.gh}"]`).forEach(r=>r.classList.toggle("gc",!open)); });
@@ -9898,6 +10129,25 @@ function exState(sec, form, res){
   live.innerHTML=`<div class="exlive-h">Your case</div><table class="exdiff"><tr><th>Changed input</th><th>Example</th><th>Yours</th></tr>${ch.map(i=>`<tr><td>${esc(inputName(sec,i))}</td><td>${dv(i)}</td><td><b>${cv(i)}</b></td></tr>`).join("")}</table>`
     +(res?(key.length?`<table class="exdiff"><tr><th>Key result</th><th>Example</th><th>Yours</th></tr>${key.map(r=>{ const k=key.filter(x=>x.l===r.l).indexOf(r); return `<tr><td>${r.l}</td><td>${fr(exv(r,k))}</td><td><b>${fr(r)}</b></td></tr>`; }).join("")}</table>`:""):`<p class="small">Your inputs give no result — see the message in the calculator.</p>`);
 }
+/* Results export (copy as table, CSV) and case A comparison */
+let LAST=null; const CASE_A={};
+function resTable(sec){ const form=$("#calc"), rows=[["Calculation",tx(sec.t),""],["Date",new Date().toISOString().slice(0,16).replace("T"," ")+" UTC",""],["Site",location.href.split("#")[0],""],["","",""],["INPUTS","",""]];
+  for(const i of sec.calc.inputs){ const row=form.querySelector(`[data-row="${i.k}"]`); if(row&&row.hidden) continue; const el=form.elements[i.k]; if(!el) continue;
+    const val=i.type==="select"?(el.options[el.selectedIndex]?.text||el.value):el.value.trim(); rows.push([inputName(sec,i),val,strip(i.unit||"").trim()]); }
+  rows.push(["","",""],["RESULTS","",""]);
+  if(LAST&&LAST.sec===sec) for(const r of LAST.res) rows.push([tx(r.l),tx(LAST.fv(r)),""]);
+  return rows; }
+function updA(sec){ const b=$("#resA"); if(b) b.textContent=CASE_A[sec.id]?"New case A":"Set as case A"; }
+function wireResActs(sec){
+  $("#resCopy").onclick=async()=>{ const t=resTable(sec).map(r=>r.join("\t")).join("\n");
+    try{ await navigator.clipboard.writeText(t); }catch(e){ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");}catch(_){} ta.remove(); }
+    toast("Inputs and results copied — paste into Excel or Word"); };
+  $("#resCsv").onclick=()=>{ const q=x=>/[",;\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x, t="\ufeff"+resTable(sec).map(r=>r.map(q).join(",")).join("\r\n");
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([t],{type:"text/csv;charset=utf-8"})); a.download=`${sec.id}-${new Date().toISOString().slice(0,10)}.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); };
+  $("#resA").onclick=()=>{ if(!LAST||LAST.sec!==sec) return; const vals={}; for(const r of LAST.res) vals[strip(r.l).trim()]={v:r.v,s:strip(LAST.fv(r)).replace(/\s+/g," ").trim()};
+    CASE_A[sec.id]={vals,t:new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}; updA(sec); runCalc(sec); toast("Case A kept — change the inputs to compare"); };
+  updA(sec);
+}
 function runCalc(sec){
   const form=$("#calc"), out=$("#out");
   const df=$("#dfig"), F=FIGS[sec.id]||{};
@@ -9907,8 +10157,15 @@ function runCalc(sec){
     // Safety net: never show NaN/Infinity — a value that is not defined for these inputs is shown as "—"
     res.forEach(r=>{ if(typeof r.v==="number"&&!isFinite(r.v)){ r.v="— (not defined for these inputs)"; r.u=""; } });
     const fv=r=>fmt(r.v,r.u,r.e===0?false:undefined), big=res.filter(r=>r.b), rest=res.filter(r=>!r.b);
-    out.innerHTML=(big.length?`<div class="kpis">${big.map(r=>`<div class="kpi${typeof r.v==="string"&&strip(String(r.v)).length>14?" txt":""}"><span class="l">${r.l}</span><span class="v">${fv(r)}</span></div>`).join("")}</div>`:"")
-      +rest.map(r=>`<div class="res"><span class="l">${r.l}</span><span class="v">${fv(r)}</span></div>`).join("");
+    LAST={sec,res,fv};
+    const A=CASE_A[sec.id], cmp=r=>{ if(!A) return ""; const a=A.vals[strip(r.l).trim()]; if(a==null) return "";
+      if(typeof r.v!=="number"||typeof a.v!=="number") return a.s===strip(fv(r))?`<span class="ca same">A: same</span>`:`<span class="ca">A: ${esc(a.s)}</span>`;
+      const d=r.v-a.v, rel=a.v!==0?d/Math.abs(a.v)*100:null; if(Math.abs(d)<=1e-12*Math.max(1,Math.abs(a.v))) return `<span class="ca same">A: same</span>`;
+      return `<span class="ca">A: ${esc(a.s)} · Δ ${d>0?"+":"−"}${fmt(Math.abs(d),r.u,r.e===0?false:undefined)}${rel!=null&&isFinite(rel)?` (${rel>0?"+":"−"}${num(+Math.abs(rel).toPrecision(2))} %)`:""}</span>`; };
+    out.innerHTML=(A?`<div class="canote">Comparing with case A (set ${A.t}) · <button type="button" class="linkbtn" id="resAclr">clear</button></div>`:"")
+      +(big.length?`<div class="kpis">${big.map(r=>`<div class="kpi${typeof r.v==="string"&&strip(String(r.v)).length>14?" txt":""}"><span class="l">${r.l}</span><span class="v">${fv(r)}</span>${cmp(r)}</div>`).join("")}</div>`:"")
+      +rest.map(r=>`<div class="res"><span class="l">${r.l}</span><span class="v">${fv(r)}${cmp(r)}</span></div>`).join("");
+    const clr=$("#resAclr"); if(clr) clr.onclick=()=>{ delete CASE_A[sec.id]; updA(sec); runCalc(sec); };
     const first=big.find(r=>typeof r.v==="number")||res.find(r=>typeof r.v==="number");
     if(first) mbar.innerHTML=`<span class="ml">${first.l}</span><span class="mv">${fv(first)}</span><button type="button" onclick="document.getElementById('cout').scrollIntoView({behavior:'smooth',block:'start'})">All results</button>`;
     if(df&&F.dfig){ try{ const g=F.dfig(v,res)||""; df.innerHTML=/NaN|Infinity/.test(g.replace(/isFinite/g,""))?`<p class="small">The live diagram is not available for these inputs.</p>`:g; }catch(e){ df.innerHTML=""; } }
@@ -9929,7 +10186,7 @@ function renderSection(sec){
   if(sec.vars) P.variables=`<table class="vars">${sec.vars.map(([s,m,u])=>`<tr><td class="sym">${RT(s)}</td><td>${m}</td><td class="unit">${u}</td></tr>`).join("")}</table>`;
   if(F.fig) P.diagram=F.fig;
   if(sec.calc) P.calc=`<form class="calc" id="calc" autocomplete="off"><div class="calc-h"><span class="hint">${sec.calc.hint||"Change any value — results update as you type."}${RULE_PAGES.has(sec.id)?`<span class="rulenote">Limits follow the <b>${RULE().name}</b> rule set · <a href="#" onclick="openPanel();return false">change</a></span>`:""}</span><span class="acts"><button type="button" class="btn" id="repAdd" title="Add this calculation to your study report">Add to report</button><button type="button" class="btn" id="shareCalc" title="Copy a link with these values">Share link</button><button type="button" class="btn" id="printCalc" title="Print or save this calculation as PDF">Print</button><button type="button" class="btn" id="resetCalc">Reset</button></span></div>
-    <div class="cgrid${INPUT_COLS[sec.id]||WIDE_OUT.has(sec.id)?" wide":""}"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h">Results</div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`;
+    <div class="cgrid${INPUT_COLS[sec.id]||WIDE_OUT.has(sec.id)?" wide":""}"><div class="cin">${inputsHTML(sec)}</div><div class="cout" id="cout"><div class="out-h"><span>Results</span><span class="oacts"><button type="button" id="resCopy" title="Copy inputs and results as a table (paste into Excel or Word)">Copy</button><button type="button" id="resCsv" title="Download inputs and results as a CSV file">CSV</button><button type="button" id="resA" title="Keep these results as case A and compare as you change the inputs">Set as case A</button></span></div><div class="out" id="out" aria-live="polite"></div>${F.dfig?`<div class="live-h">Live diagram</div><div id="dfig"></div>`:""}</div></div></form>`;
   if(sec.ex) P.example=`${sec.calc?`<div class="exnote" id="exnote"></div>`:""}<div class="ex">${sec.ex}</div>${sec.calc?`<div class="exlive" id="exlive"></div>`:""}`;
   if(sec.text) P.text=sec.text;
   const RL=relatedOf(sec); if(RL.length) P.related=(`<ul class="rel-list">${RL.map(x=>`<li><a href="#${x.id}"><b>${x.t}</b><span class="rel-cat">${esc(x.g)}</span></a><small>${firstSentence(x.intro)}</small></li>`).join("")}</ul>`);
@@ -9974,7 +10231,7 @@ function renderSection(sec){
     form.addEventListener("change",()=>runCalc(sec));
     form.addEventListener("submit",e=>{e.preventDefault();runCalc(sec);});
     $("#resetCalc").onclick=()=>{ if(location.hash.includes("?")) history.replaceState(null,"","#"+sec.id); renderSection(sec); };
-    $("#shareCalc").onclick=()=>shareCalc(sec);
+    $("#shareCalc").onclick=()=>shareCalc(sec); wireResActs(sec);
     $("#repAdd").onclick=()=>addToReport(sec);
     $("#printCalc").onclick=()=>printPage(true);
     runCalc(sec);
@@ -10222,6 +10479,7 @@ const CLASS_MAP={
   "transformer-parallel":[[D8,"Transformers for essential services, redundancy"],[A8,"4-8-3 transformers"]],
   "transformer-inrush":[[D8,"Transformer protection"],[A8,"4-8-2 transformer protection"]],
   "rectifier":CL_DRV,"frequency-converter":CL_DRV,"lv-drive":CL_DRV,"mv-drive":[...CL_DRV,["IACS UR E11","Systems above 1 kV"],[D63,"DP vessels: thruster drives"],["ABS 191","DP power systems"]],
+  "ups-sizing":[["IACS UR E21","UPS as alternative / transitional power"],[D62,"Battery(Power) / Battery(Safety)"],[D8,"Emergency and transitional power, UPS"]],
   "battery-sizing":[["IACS UR E21","UPS as alternative / transitional power"],[D62,"Battery(Power) / Battery(Safety)"],["ABS 275","Li-ion battery systems"],["ABS 319","Hybrid power systems"],["NEK NSPEK 411","Maritime battery systems (Norway)"]],
   "battery":[["IACS UR E21","UPS autonomy"],[D62,"Battery notations"],["ABS 275","Li-ion battery systems"],["NEK NSPEK 411","Maritime battery systems (Norway)"]],
   "transient-stability":[[D63,"DP: fault ride-through of the power plant"],["ABS 191","DP power systems"]]
@@ -10242,7 +10500,7 @@ const STD_ED={
 "ISO 80000-1":"2022","IEC 60050-131":"2002 + amendments","IEC 60027-1":"1992 + A1:1997, A2:2005","IEC 80000-6":"2022","IEEE 260.1":"2004",
 "IEC 60617":"Online database (continuously updated)","IEEE 315":"1975 (R1993)","IEC 60038":"2009 + A1:2021","IEC 60028":"1925","IEC 60062":"2016 + A1:2019",
 "IEC 60063":"2015","IEC 60115-1":"2020","IEC 60384-1":"2021","IEEE 1459":"2010","IEC 60364-1":"2005","IEC 60364-4-41":"2005 + A1:2017",
-"IEC 60364-4-43":"2023","IEC 60364-5-52":"2009","IEC 60364-5-54":"2011","IEC 60364-6":"2016","IEC 60364-7-712":"2017","IEC 60364-7-722":"2018",
+"IEC 60364-4-43":"2023","IEC 60364-5-52":"2009","IEC 62040-3":"2021","IEEE 1184":"2006","IEC 60364-5-54":"2011","IEC 60364-6":"2016","IEC 60364-7-712":"2017","IEC 60364-7-722":"2018",
 "IEC 61439-1":"2020","IEC TR 61641":"2014","IEC 60228":"2023","IEC 60287":"Series; Part 1-1:2023","IEC 60724":"2000","IEC 60949":"1988 + A1:2008",
 "IEEE 835":"1994","IEC TR 61597":"1995","IEC 60898-1":"2015 + A1:2019","IEC 60269-1":"2024","IEC 61008-1":"2024","IEC 61009-1":"2024",
 "IEC 60947-2":"2024","IEC 60947-4-1":"2023","IEC 60947-4-2":"2020 + A1:2024","IEC 61869-2":"2012","IEC 60255-151":"2009","IEC 60255-149":"2013",
@@ -10512,6 +10770,13 @@ function bindRep(){
    ===================================================================== */
 const vnum=(res,re)=>{ const r=res.find(x=>re.test(String(x.l).replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim())); if(!r) return NaN; return typeof r.v==="number"?r.v:parseFloat(strip(String(r.v)).replace(/,/g,"")); };
 const VALID={
+ "neutral-harmonics":[
+  {src:"IEC 60364-5-52:2009, Annex E — example, 20 % third harmonic",desc:"39 A design current, four-core PVC cable, method C, 30 °C",inp:{IB:39,h3:20,meth:"CP",amb:30,kg:1},
+   chk:[["Current for cable selection",r=>vnum(r,/^Current for cable selection/),45.3,"A"],["Cable size",r=>vnum(r,/^Cable size/),10,"mm²"]]},
+  {src:"IEC 60364-5-52:2009, Annex E — example, 40 % third harmonic",desc:"Same cable; sized on the neutral current",inp:{IB:39,h3:40,meth:"CP",amb:30,kg:1},
+   chk:[["Neutral current",r=>vnum(r,/^Neutral current/),46.8,"A"],["Current for cable selection",r=>vnum(r,/^Current for cable selection/),54.4,"A"],["Cable size",r=>vnum(r,/^Cable size/),10,"mm²"]]},
+  {src:"IEC 60364-5-52:2009, Annex E — example, 50 % third harmonic",desc:"Same cable; factor 1.0 on the neutral current",inp:{IB:39,h3:50,meth:"CP",amb:30,kg:1},
+   chk:[["Current for cable selection",r=>vnum(r,/^Current for cable selection/),58.5,"A"],["Cable size",r=>vnum(r,/^Cable size/),16,"mm²"]]}],
  "arc-flash-ieee1584":[
   {src:"IEEE 1584-2018, Annex D.2 — 480 V switchgear",desc:"VCB, 45 kA, 32 mm gap, 610 × 610 × 254 mm enclosure, 609.6 mm working distance, 61.3 ms / 319 ms",
    inp:{V:480,ec:"VCB",Ibf:45000,G:32,D:609.6,T:0.0613,Tmin:0.319,H:610,W:610,Dp:254},
@@ -10561,12 +10826,12 @@ function renderAbout(){
   <h2 id="a-inside">What's inside</h2>
   <ul class="about-list">
     <li><b>Fundamentals &amp; circuits</b> — fundamentals, unit conversions, capacitors and inductors, AC circuits and reference tables.</li>
-    <li><b>Cables &amp; voltage drop</b> — cable selection and rating, short cables, long umbilicals and transformers.</li>
+    <li><b>Cables &amp; voltage drop</b> — cable selection and rating, neutral sizing with harmonics, short cables, long umbilicals and transformers.</li>
     <li><b>Power system studies</b> — load flow, short circuit (IEC 60909, IEC 61363, unbalanced faults), arc flash (IEEE 1584, Lee, Doughty–Neal–Floyd, DC, room pressure), protection, motor starting, harmonics and power quality, and grounding and earthing (neutral earthing, resistors, Petersen coils, earth electrodes).</li>
     <li><b>Equipment</b> — transformers, generators (capability, decrement, governor and excitation models, stability, PSS, protection) and drives.</li>
     <li><b>Marine &amp; offshore</b> — electrical load analysis, HV shore connection, IEC 60092-352 cable rating, DP worst-case failure and IT-system earth faults.</li>
-    <li><b>Energy &amp; renewables</b> — energy cost, batteries, VFD savings, PV strings and EV charging.</li>
-    <li><b>References</b> — three linked pages with one shared filter: <a href="#standards">Standards</a> explains every standard used; <a href="#class-rules">Class rules</a> covers IACS, DNV, ABS, Lloyd’s Register, Bureau Veritas, ClassNK and the Norwegian regulations (NEK 410, DSB FMEA); <a href="#literature">Books &amp; papers</a> lists the textbooks, papers and guides behind the methods. Each calculator page lists the ones that apply to it.</li>
+    <li><b>Energy &amp; renewables</b> — energy cost, batteries, UPS sizing, VFD savings, PV strings and EV charging.</li>
+    <li><b>References</b> — three linked pages with one shared filter: <a href="#standards">Standards</a> explains every standard used; <a href="#class-rules">Class rules</a> covers IACS, DNV, ABS, Lloyd’s Register, Bureau Veritas, ClassNK and the Norwegian regulations (NEK 410, DSB FMEA); <a href="#literature">Books &amp; papers</a> lists the textbooks, papers and guides behind the methods. Each calculator page lists the ones that apply to it. A <a href="#glossary">glossary</a> explains every symbol and the <a href="#formula-sheet">formula sheet</a> puts every formula on one printable page.</li>
     <li><b>My workspace</b> — <a href="#workspace">favourites and notes</a>, <a href="#system">system data</a> that calculators can start from, and a <a href="#report">study report</a> that collects results and prints them as one document. A <b>rule set</b> (General IEC, IEEE / North America or Marine / class) sets the limits that results are checked against; the badge in the header shows which is active.</li>
   </ul>
 
@@ -10580,7 +10845,7 @@ function renderAbout(){
     <li><b>References</b>: the standards, class rules and books that apply, in one block with tabs (it opens in full when printed).</li>
     <li><b>Related calculations</b> and <b>My notes</b>.</li>
   </ol>
-  <p>You can <b>share a link</b> with your inputs, <b>print</b> a one-page calculation, star pages as <b>favourites</b>, write your own notes on each page, and set your defaults (frequency, voltage, units, number format, theme and which sections are shown) under <a href="#" onclick="openPanel();return false">Customize</a>.</p>
+  <p>You can <b>copy</b> the inputs and results as a table or download them as <b>CSV</b>, keep one case as <b>case A</b> and compare it with the next, <b>share a link</b> with your inputs, <b>print</b> a one-page calculation, star pages as <b>favourites</b>, write your own notes on each page, and set your defaults (frequency, voltage, units, number format, theme and which sections are shown) under <a href="#" onclick="openPanel();return false">Customize</a>.</p>
 
   <h2 id="a-accuracy">Accuracy and checking</h2>
   <p>The calculations follow the methods of the cited standards and textbooks. Each page has been checked by:</p>
@@ -10617,6 +10882,8 @@ function route(){
   else if(cat && catList().includes(cat)){ openUp(cat); renderCategory(cat); }
   else if(par){ NAV_OPEN={[par]:true}; saveNav(); renderParent(par); }
   else if(id==="about"){ renderAbout(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
+  else if(id==="whats-new"){ renderWhatsNew(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
+  else if(id==="glossary"||id==="formula-sheet"){ id==="glossary"?renderGlossary():renderFormulaSheet(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
   else if(id==="workspace"){ const sc=renderWorkspace(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!sc) window.scrollTo(0,0); return; }
   else if(id==="system"||id==="report"){ (id==="system"?renderSystem:renderReport)(); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); window.scrollTo(0,0); return; }
   else if(id==="class-rules"||id.startsWith("cls-")){ const scrolled=renderClassRules(id.startsWith("cls-")?id:null); wireRefTabs("clsq",scrolled); renderNav(); navEl.classList.remove("open"); document.querySelector(".navshade")?.classList.remove("on"); if(!scrolled) window.scrollTo(0,0); return; }
